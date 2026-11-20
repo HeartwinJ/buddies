@@ -5,10 +5,14 @@ import { toast } from '../ui.ts';
 import type { GameComponent, GameProps } from './types.ts';
 import { JigsawEngine, type Holder } from './jigsaw/engine.ts';
 import { JigsawLobby } from './jigsaw/JigsawLobby.tsx';
+import { createPointerSender, RemotePointers, type PointerProjection } from './pointer.tsx';
 import './jigsaw.css';
 
 /** How long the completion animation runs before the summary card appears. */
 const WIN_CARD_DELAY_MS = 1700;
+/** Live pointers: everyone at the table shares theirs all the time (~12 Hz), and idle ones fade out. */
+const POINTER_MS = 80;
+const POINTER_IDLE_MS = 5000;
 
 function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -22,21 +26,25 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
   const [help, setHelp] = useState(false);
   const [more, setMore] = useState(false);
   const [holders, setHolders] = useState<Holder[]>([]);
+  const [project, setProject] = useState<PointerProjection>();
   // Finished before we arrived: show the card right away; finished live: after the animation.
   const [showDone, setShowDone] = useState(view.done);
   const [, tick] = useState(0);
   const seated = seats.includes(me);
 
   useEffect(() => {
+    const ptr = createPointerSender('jigsaw', POINTER_MS);
     const engine = new JigsawEngine(canvasRef.current!, {
       act: (a) => act(a),
       actVolatile: (a) => actVolatile(a),
+      pointer: (pos, tap) => (pos ? ptr.move(pos, { tap }) : ptr.hide()),
       toast: (m) => toast(m),
       onLoad: (p) => setLoaded(p),
       onHolders: (h) => setHolders(h),
     });
     engine.setHud(() => [toolbarRef.current, infoRef.current, doneRef.current]);
     engineRef.current = engine;
+    setProject(() => engine.projectPointer);
     const off = onGameEvent((e) => engine.onEvent(e as JigsawEvent));
     return () => {
       off();
@@ -117,6 +125,7 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
   return (
     <div className="jg">
       <canvas ref={canvasRef} className="jg-canvas" aria-label="Jigsaw table" />
+      {project && !view.done && <RemotePointers surface="jigsaw" project={project} idleMs={POINTER_IDLE_MS} layerClass="jg-ptrs" />}
 
       <div className="jg-toolbar" role="toolbar" ref={toolbarRef}>
         <button className="jg-btn" onClick={() => engineRef.current?.fitToggle()} title="Fit to screen (0) — press again to switch between table and picture">

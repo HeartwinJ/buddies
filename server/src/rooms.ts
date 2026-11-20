@@ -26,7 +26,7 @@ export function cleanName(name: unknown): string {
 }
 
 const POINTER_KEY = /^[\w:.-]{1,40}$/;
-const unit = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000 : null);
+const unit = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000 : null);
 
 /** Validates and normalises a client pointer message (see PointerMsg). Returns null if malformed. */
 export function cleanPointer(m: unknown): PointerMsg | null {

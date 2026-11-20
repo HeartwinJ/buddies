@@ -278,14 +278,12 @@ export type JigsawAction =
   | { t: 'move'; g: number; x: number; y: number }
   | { t: 'drop'; g: number; x: number; y: number }
   | { t: 'rot'; g: number; x: number; y: number; rot: number }
-  | { t: 'cur'; x: number; y: number }
   | { t: 'scatter' }
   | { t: 'edges' };
 
 /** game:event payloads. */
 export type JigsawEvent =
   | { t: 'm'; g: number; x: number; y: number }
-  | { t: 'c'; p: PlayerId; x: number; y: number }
   | { t: 'g'; g: number; p: PlayerId }
   | { t: 'snap'; g: number; p: PlayerId; placed: boolean };
 
@@ -582,13 +580,6 @@ export const jigsaw: GameModule<JigsawState, JigsawAction, JigsawView> = {
     if (!a || typeof a !== 'object') return { error: 'Bad action' };
     if (!s.players.includes(playerId)) return { error: 'You are not playing' };
     const t = now();
-
-    if (a.t === 'cur') {
-      if (!finite(a.x, a.y)) return { error: 'Bad position' };
-      const x = round1(Math.min(Math.max(a.x, s.table.x - 200), s.table.x + s.table.w + 200));
-      const y = round1(Math.min(Math.max(a.y, s.table.y - 200), s.table.y + s.table.h + 200));
-      return { state: s, skipView: true, events: [{ to: 'others', data: { t: 'c', p: playerId, x, y } }] };
-    }
 
     if (a.t === 'scatter' || a.t === 'edges') {
       clockTouch(s, t);
