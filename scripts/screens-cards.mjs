@@ -41,9 +41,11 @@ const BOT = {
     }
     return { type: 'pass' };
   },
+  poker: (v) => (v.options ? { type: v.options.canCheck ? 'check' : 'call' } : null),
 };
-const PLAYERS = { gofish: 3, rummy: 3, president: 4 };
-const MOVES = { gofish: 6, rummy: 7, president: 7 };
+const PLAYERS = { gofish: 3, rummy: 3, president: 4, poker: 5 };
+const MOVES = { gofish: 6, rummy: 7, president: 7, poker: 6 };
+const idsOf = (v) => v.players ?? v.seats.map((x) => x.id);
 
 const browser = await chromium.launch();
 const problems = [];
@@ -100,12 +102,12 @@ for (const game of Object.keys(BOT)) {
   if (!st.ok) throw new Error(`${game}: ${st.error}`);
   await wait(200);
   const viewOf = (i) => ({ ...states[i].game.view, me: states[i].you });
-  const seatToBot = (seat) => states.findIndex((s) => s.you === states[0].game.view.players[seat]);
+  const seatToBot = (seat) => states.findIndex((s) => s.you === idsOf(states[0].game.view)[seat]);
   // Play until enough moves were made and it's Alice's turn.
   for (let k = 0; k < 200; k++) {
     const v0 = states[0].game.view;
     const turn = v0.turn;
-    const aliceTurn = v0.players[turn] === states[0].you;
+    const aliceTurn = idsOf(v0)[turn] === states[0].you;
     if (k >= MOVES[game] && aliceTurn) break;
     const b = seatToBot(turn);
     const a = BOT[game](viewOf(b));
@@ -122,6 +124,16 @@ for (const game of Object.keys(BOT)) {
     if (await btn.count()) await btn.click({ position: { x: 8, y: 30 } });
     await page.waitForTimeout(250);
   });
+  if (game === 'poker') {
+    // Check/call the hand down to the showdown.
+    for (let k = 0; k < 60 && states[0].game.view.street !== 'handEnd'; k++) {
+      const b = seatToBot(states[0].game.view.turn);
+      await ack(socks[b], 'game:action', BOT.poker(viewOf(b)));
+      await wait(40);
+    }
+    await wait(200);
+    await shoot(game, tokens[0], c.code, 'showdown');
+  }
   socks.forEach((s) => s.close());
   console.log('shot', game);
 }
