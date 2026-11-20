@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MemoryView } from '../../../shared/games/memory.ts';
 import type { GameProps } from './types.ts';
 import { useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './memory.css';
 
 /** Card height / width. */
@@ -69,6 +70,9 @@ export function Memory({ view, room, me, send, nameOf }: GameProps<MemoryView>) 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Show where the player to move is pointing (the area is always mounted; cards carry data-ptr so the pointer
+  // lands on the same card whatever the layout).
+  const pointers = useSharedPointer(areaRef, { active: myTurn, from: view.seats[view.next] });
   const layout = box ? fit(box.w, box.h, view.rows, view.cols) : null;
 
   const up = new Set(view.up);
@@ -148,6 +152,7 @@ export function Memory({ view, room, me, send, nameOf }: GameProps<MemoryView>) 
               return (
                 <button
                   key={i}
+                  data-ptr={i}
                   type="button"
                   className={cls}
                   style={c.by !== null ? { ['--pc' as string]: colorOf(c.by) } : undefined}
@@ -169,6 +174,7 @@ export function Memory({ view, room, me, send, nameOf }: GameProps<MemoryView>) 
           </div>
         )}
       </div>
+      {pointers}
     </div>
   );
 }
