@@ -1,0 +1,11 @@
+/* Go Fish */
+.gf-felt { justify-content: flex-start; flex-wrap: nowrap; }
+.gf-felt .ct-log { flex: 1; }
+.gf-books { font-variant-numeric: tabular-nums; }
+.gf-booklist { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; }
+.gf-bookrow { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.gf-bookname { font-size: 0.78rem; font-weight: 800; color: var(--muted); margin-right: 4px; white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .gf-felt { gap: 10px; }
+}

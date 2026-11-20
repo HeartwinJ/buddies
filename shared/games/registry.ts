@@ -5,14 +5,17 @@ import { dots } from './dots.ts';
 import { draw } from './draw.ts';
 import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
+import { gofish } from './gofish.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
 import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
 import { oddoneout } from './oddoneout.ts';
+import { president } from './president.ts';
 import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
+import { rummy } from './rummy.ts';
 import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
@@ -26,6 +29,9 @@ export const GAMES: GameModule[] = [
   findmatch,
   ludo,
   boomtown,
+  gofish,
+  rummy,
+  president,
   fourinarow,
   tictactoe,
   dots,

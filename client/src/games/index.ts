@@ -5,14 +5,17 @@ import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
 import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
+import { GoFish } from './GoFish.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
 import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
+import { President } from './President.tsx';
 import { Quiz } from './Quiz.tsx';
 import { Reversi } from './Reversi.tsx';
+import { Rummy } from './Rummy.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
 import { Snakes } from './Snakes.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
@@ -25,14 +28,17 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   draw: Draw,
   findmatch: FindMatch,
   fourinarow: FourInARow,
+  gofish: GoFish,
   gomoku: Gomoku,
   jigsaw: Jigsaw,
   ludo: Ludo,
   mancala: Mancala,
   memory: Memory,
   oddoneout: OddOneOut,
+  president: President,
   quiz: Quiz,
   reversi: Reversi,
+  rummy: Rummy,
   seabattle: SeaBattle,
   snakes: Snakes,
   tictactoe: TicTacToe,

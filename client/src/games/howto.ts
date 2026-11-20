@@ -118,6 +118,57 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  gofish: {
+    goal: 'Collect the most books — sets of all four cards of one rank.',
+    steps: [
+      'Everyone gets 7 cards (5 with 4 or more players); the rest form the pond.',
+      'On your turn, tap a card to choose its rank, pick a player, and ask them for that rank. You can only ask for a rank you already hold.',
+      'If they have any, they must hand over all of them and you go again.',
+      'If not — Go fish! You draw a card from the pond. If it’s the rank you asked for, you go again; otherwise the turn passes.',
+      'Four of a kind is laid down as a book automatically. The game ends when all 13 books are made.',
+    ],
+    tips: [
+      'If your hand runs out you draw a card on your turn; if the pond is empty too, you sit out.',
+      'Everyone can see who asked whom for what — use it to work out who holds which ranks.',
+      'Ties on books share the win.',
+    ],
+  },
+
+  rummy: {
+    goal: 'Be the first to get rid of all your cards by laying them down in sets and runs.',
+    steps: [
+      'Each player gets 10 cards (2 players), 7 (3–4 players) or 6 (5–6 players). One card starts the discard pile.',
+      'Start your turn by drawing: the top card of the stock, or the top card of the discard pile.',
+      'Then you may lay down melds: a set is 3 or 4 cards of the same rank; a run is 3 or more cards in a row of the same suit (A-2-3 and Q-K-A both count, but K-A-2 doesn’t).',
+      'You may also lay off cards onto any meld on the table, yours or anyone’s — select the cards, then tap the meld.',
+      'End your turn by discarding one card. You can’t throw back the card you just took from the discard pile.',
+      'Empty your hand — by melding everything, or with your last discard — to win.',
+    ],
+    tips: [
+      'Select cards in your hand to see what you can do: Lay down meld lights up for a valid set or run, and melds you can add to glow.',
+      'If the stock runs out, the discard pile (except its top card) is shuffled into a new stock. If there’s nothing left to draw, the hand ends and the fewest points left wins.',
+      'Points left in hand at the end: aces 1, number cards their value, J/Q/K 10.',
+      'Use Sort by rank / suit to arrange your hand.',
+    ],
+  },
+
+  president: {
+    goal: 'Get rid of your cards first to become President — also known as “Asshole” or “Scum”.',
+    steps: [
+      'The whole deck is dealt. Cards rank 3 (lowest) up to K, A, and 2 (highest); suits don’t matter.',
+      'The leader plays one card, a pair, three or four of a kind. Round the table, each player must play the same number of cards of a higher rank — or pass.',
+      'Once you pass, you sit out the rest of that trick. When everyone else has passed, whoever played last wins the trick and leads the next one.',
+      'Play until only one player has cards left. Finishing order gives the roles: President, Vice-President, Citizens, Vice-Scum and Scum.',
+      'From round 2 the Scum hands their 2 best cards to the President, who gives back any 2; the Vice-Scum and Vice-President swap 1 the same way. The Scum leads.',
+    ],
+    tips: [
+      'Points each round: the President gets one less than the number of players, down to 0 for the Scum. Most points after the last round wins.',
+      'Round 1 is led by whoever holds the 3♣. With 3 players only the President and Scum swap, 1 card each.',
+      'Tap cards of one rank to select them; cards you can’t beat the table with are dimmed.',
+      'Option: number of rounds (1, 3 or 5).',
+    ],
+  },
+
   fourinarow: {
     goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
     steps: [

@@ -1,0 +1,92 @@
+/* Card table furniture (seats, log, prompt) shared by the card games. */
+.ct {
+  width: 100%; max-width: 1000px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px;
+  align-self: flex-start; min-height: 100%;
+}
+.ct > * { flex: none; }
+.ct-spacer { flex: 1 1 auto; }
+
+.ct-seats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ct-seat {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
+  padding: 6px 12px 6px 6px; border-radius: 999px; font: inherit; color: inherit; text-align: left;
+  border: 2px solid var(--border); background: var(--surface); box-shadow: var(--shadow);
+  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.12s;
+}
+.ct-seat.clickable { cursor: pointer; }
+.ct-seat.clickable:disabled { cursor: default; }
+.ct-seat.clickable:not(:disabled):hover { border-color: color-mix(in srgb, var(--pc) 60%, var(--border)); }
+.ct-seat.active { border-color: var(--pc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 22%, transparent); }
+.ct-seat.sel { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--surface)); transform: translateY(-2px); }
+.ct-seat.out { opacity: 0.55; }
+.ct-seat.away .ct-av { filter: grayscale(1); opacity: 0.6; }
+.ct-av {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--pc); color: #fff; font-weight: 800; font-size: 0.95rem;
+}
+.ct-seat-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.ct-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 13ch; }
+.ct-you { color: var(--muted); font-weight: 600; font-size: 0.85em; }
+.ct-tag { font-size: 0.72rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.ct-seat.active .ct-tag { color: var(--pc); }
+.ct-seat-extra { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+
+/* The felt in the middle of the table. */
+.ct-felt {
+  position: relative; border-radius: 22px; padding: 16px;
+  background: radial-gradient(ellipse at 50% 40%, var(--pc-felt), var(--pc-felt-2));
+  box-shadow: inset 0 0 0 6px rgb(0 0 0 / 12%), inset 0 2px 18px rgb(0 0 0 / 30%);
+  color: #f3fff8;
+  display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; min-height: 150px;
+}
+.ct-felt .pc-pile-label { color: rgb(255 255 255 / 80%); }
+.ct-felt .pc-pile-count { background: rgb(0 0 0 / 25%); color: #fff; }
+.ct-felt .pc-empty { border-color: rgb(255 255 255 / 30%); }
+
+.ct-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.88rem; min-width: 0; }
+.ct-log li { color: var(--muted); overflow-wrap: anywhere; }
+.ct-log li.latest { color: var(--text); font-weight: 600; animation: ct-in 0.25s ease-out; }
+.ct-felt .ct-log li { color: rgb(255 255 255 / 70%); }
+.ct-felt .ct-log li.latest { color: #fff; }
+@keyframes ct-in { from { opacity: 0; transform: translateY(4px); } }
+
+.ct-prompt {
+  text-align: center; font-weight: 700; color: var(--muted); min-height: 1.5em;
+}
+.ct-prompt.mine { color: var(--primary); }
+.ct-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ct-actions .btn { min-height: 42px; }
+.ct-mine {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.ct-mine-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.ct-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+@media (max-width: 600px) {
+  .ct { gap: 8px; }
+  .ct-seats { gap: 6px; }
+  .ct-seat { padding: 4px 10px 4px 4px; gap: 6px; }
+  .ct-av { width: 26px; height: 26px; font-size: 0.8rem; }
+  .ct-name { max-width: 9ch; font-size: 0.9rem; }
+  .ct-felt { padding: 10px; gap: 10px; min-height: 120px; border-radius: 16px; }
+  .ct-log { font-size: 0.82rem; }
+}
+/* Short landscape phones: table on the left, your hand on the right, so nothing needs scrolling. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ct {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-content: start; gap: 6px 10px;
+    max-width: none; min-height: 0;
+  }
+  .ct > * { grid-column: 1; }
+  .ct > .ct-mine { grid-column: 2; grid-row: 1 / span 12; align-self: start; }
+  .ct-spacer { display: none; }
+  .ct-felt { min-height: 0; padding: 8px; gap: 8px; }
+  .ct-felt .ct-log li:not(.latest):not(:nth-last-child(2)) { display: none; }
+  .ct-seat { padding: 3px 8px 3px 3px; }
+  .ct-av { width: 24px; height: 24px; font-size: 0.75rem; }
+  .ct-mine { padding: 6px 8px 8px; gap: 4px; }
+  .ct-prompt { font-size: 0.9rem; }
+  .ct-actions .btn-lg { min-height: 40px; padding: 8px 14px; font-size: 0.95rem; }
+}

@@ -1,0 +1,38 @@
+/* President */
+.pr-head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: center; }
+.pr-round { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.pr-round strong { color: var(--text); }
+.pr-scores { display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: center; font-size: 0.88rem; }
+.pr-score { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pr-score b { font-variant-numeric: tabular-nums; }
+.pr-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); }
+
+.pr-felt { flex-direction: column; gap: 10px; }
+.pr-trick { display: flex; align-items: flex-end; justify-content: center; gap: 14px; min-height: 96px; flex-wrap: wrap; }
+.pr-lead { font-weight: 800; font-size: 1.1rem; opacity: 0.85; align-self: center; }
+.pr-play { display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0.55; }
+.pr-play.top { opacity: 1; }
+.pr-by { font-size: 0.78rem; font-weight: 700; color: rgb(255 255 255 / 85%); }
+.pr-felt .ct-log { align-items: center; text-align: center; }
+
+.pr-swap { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.pr-swap-title { font-weight: 800; font-size: 1.05rem; display: flex; gap: 8px; align-items: center; }
+.pr-swap-row { font-size: 0.9rem; opacity: 0.85; }
+.pr-swap-row.done { opacity: 0.6; }
+.pr-swap-mine { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; font-weight: 700; }
+.pr-swap-mine .pc-row { gap: 3px; }
+.pr-secs { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+.pr-standings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; width: min(420px, 100%); }
+.pr-standings li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgb(0 0 0 / 16%); }
+.pr-standings li.me { background: rgb(255 255 255 / 16%); }
+.pr-place { font-weight: 800; width: 3ch; }
+.pr-sname { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-role { font-size: 0.85rem; white-space: nowrap; }
+.pr-pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+.pr-next { color: var(--muted); align-self: center; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .pr-trick { min-height: 0; gap: 8px; }
+  .pr-head { font-size: 0.85rem; }
+}
