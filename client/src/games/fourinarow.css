@@ -1,0 +1,67 @@
+/* Four in a Row */
+.c4 {
+  --c4-frame: color-mix(in srgb, var(--primary) 22%, var(--surface-2));
+  --c4-hole: var(--bg);
+  width: 100%;
+  container-type: inline-size;
+  display: flex; flex-direction: column; align-items: center;
+}
+.c4-board {
+  /* Fit the stage: never wider than the container, never taller than the viewport allows. */
+  --w: min(560px, 100cqi, calc((100dvh - 300px) * 7 / 6));
+  width: max(var(--w), 240px);
+  aspect-ratio: 7 / 6; flex-shrink: 0;
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 0; padding: calc(var(--w) * 0.015);
+  border-radius: calc(var(--w) * 0.035);
+  background: var(--c4-frame);
+  box-shadow: var(--shadow), inset 0 -4px 0 rgb(0 0 0 / 8%);
+  touch-action: manipulation;
+}
+.c4-col {
+  border: 0; padding: 0; background: transparent; cursor: pointer;
+  display: grid; grid-template-rows: repeat(6, 1fr);
+  border-radius: calc(var(--w) * 0.03);
+  transition: background 0.15s;
+}
+.c4-col:disabled { cursor: default; }
+.c4-col.previewing, .c4-col:not(:disabled):hover { background: color-mix(in srgb, var(--mine, var(--primary)) 12%, transparent); }
+.c4-col:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+
+.c4-slot {
+  position: relative; display: block; margin: 9%;
+  border-radius: 50%; background: var(--c4-hole);
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 18%);
+}
+.c4-disc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pc) 65%, #fff) 0%, var(--pc) 45%, color-mix(in srgb, var(--pc) 80%, #000) 100%);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 15%), 0 1px 2px rgb(0 0 0 / 20%);
+}
+.c4-disc.drop {
+  /* Fall from above the board: each row is ~1 slot height plus its margin. */
+  animation: c4-drop calc(0.12s + var(--rows) * 0.06s) cubic-bezier(0.5, 0, 1, 1) both, c4-bounce 0.18s ease-out calc(0.12s + var(--rows) * 0.06s);
+}
+@keyframes c4-drop { from { transform: translateY(calc(var(--rows) * -122%)); } }
+@keyframes c4-bounce { 40% { transform: translateY(-6%); } }
+.c4-disc.last:not(.win)::after {
+  content: ''; position: absolute; inset: 36%; border-radius: 50%;
+  background: rgb(255 255 255 / 55%);
+}
+.c4-disc.ghost { opacity: 0.35; animation: c4-ghost 1.2s ease-in-out infinite alternate; }
+@keyframes c4-ghost { to { opacity: 0.55; } }
+.c4-board.has-win .c4-disc:not(.win) { opacity: 0.5; }
+.c4-disc.win {
+  z-index: 1;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--pc), 0 0 16px var(--pc);
+  animation: c4-win 0.9s ease-in-out 0.3s infinite alternate;
+}
+@keyframes c4-win { to { transform: scale(0.88); } }
+.c4-hint { margin: 12px 0 0; min-height: 1.4em; text-align: center; }
+
+.c4-disc.drop.win {
+  animation: c4-drop calc(0.12s + var(--rows) * 0.06s) cubic-bezier(0.5, 0, 1, 1) both, c4-win 0.9s ease-in-out 0.5s infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c4-disc.drop, .c4-disc.win, .c4-disc.ghost, .c4-disc.drop.win { animation: none; }
+}

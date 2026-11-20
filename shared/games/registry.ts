@@ -1,11 +1,17 @@
 import type { GameMeta, GameModule } from './types.ts';
 import { checkers } from './checkers.ts';
+import { dots } from './dots.ts';
+import { fourinarow } from './fourinarow.ts';
+import { gomoku } from './gomoku.ts';
 import { seabattle } from './seabattle.ts';
 import { tictactoe } from './tictactoe.ts';
 
 /** All playable games. Add one line per game (keep alphabetical by import name to ease merges). */
 export const GAMES: GameModule[] = [
   checkers,
+  dots,
+  fourinarow,
+  gomoku,
   seabattle,
   tictactoe,
 ];
