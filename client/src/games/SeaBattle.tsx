@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   FLEET,
   SHIP_NAMES,
@@ -14,6 +14,7 @@ import {
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import { toast } from '../ui.ts';
+import { RemotePointers, usePointerSend } from './pointer.tsx';
 import './seabattle.css';
 
 const CELLS = Array.from({ length: SIZE * SIZE }, (_, i) => i);
@@ -61,6 +62,7 @@ function Grid({
   onHover,
   lastCell,
   ariaLabel,
+  gridRef,
 }: {
   marks: Mark[];
   ships?: ShipItem[];
@@ -72,11 +74,12 @@ function Grid({
   onHover?: (i: number | null) => void;
   lastCell?: number | null;
   ariaLabel: string;
+  gridRef?: RefObject<HTMLDivElement | null>;
 }) {
   return (
     <div className={`sb-sea sb-${size}`}>
       {label && <div className="sb-label">{label}</div>}
-      <div className="sb-grid" role="grid" aria-label={ariaLabel} onPointerLeave={() => onHover?.(null)}>
+      <div ref={gridRef} className="sb-grid" role="grid" aria-label={ariaLabel} onPointerLeave={() => onHover?.(null)}>
         {ships.map((s) => (
           <ShipShape key={`${s.kind}-${s.ship.slot}`} {...s} color={color} />
         ))}
@@ -88,6 +91,7 @@ function Grid({
           return (
             <button
               key={i}
+              data-ptr={i}
               className={`sb-cell ${m === 1 ? 'miss' : m === 2 ? 'hit' : ''} ${lastCell === i ? 'last' : ''} ${can ? 'can' : ''}`}
               style={{ gridRow: r + 1, gridColumn: c + 1 }}
               disabled={!can}
@@ -326,6 +330,12 @@ function Battle({
   const own = (1 - enemy) as 0 | 1;
   const myTurn = seated && !over && view.turn === mySeat;
   const [pending, setPending] = useState(false);
+  // Live aim: share where you point on the enemy grid; see where they aim on yours. Surfaces are named after
+  // the board's owner, so spectators see both. Nothing is shared during placement (it would leak ship positions).
+  const enemyRef = useRef<HTMLDivElement>(null);
+  const ownRef = useRef<HTMLDivElement>(null);
+  const aimFrom = over ? '-' : view.seats[view.turn];
+  usePointerSend(enemyRef, { surface: `sea:${view.seats[enemy]}`, active: myTurn });
 
   const shipsFor = (seat: 0 | 1) => {
     const b = view.boards[seat];
@@ -391,6 +401,7 @@ function Battle({
           color={colorOf(enemy)}
           clickable={(i) => myTurn && !pending && view.boards[enemy].shotsOn[i] === 0}
           onCell={fire}
+          gridRef={enemyRef}
           lastCell={ls && ls.by === own ? ls.cell : null}
           ariaLabel={seated ? 'Enemy waters' : `${nameOf(view.seats[enemy])}’s waters`}
           label={
@@ -407,6 +418,7 @@ function Battle({
           size={seated ? 'sm' : 'lg'}
           color={colorOf(own)}
           lastCell={ls && ls.by === enemy ? ls.cell : null}
+          gridRef={ownRef}
           ariaLabel={seated ? 'Your fleet' : `${nameOf(view.seats[own])}’s waters`}
           label={
             <>
@@ -417,6 +429,8 @@ function Battle({
           }
         />
       </div>
+      <RemotePointers target={enemyRef} surface={`sea:${view.seats[enemy]}`} from={aimFrom} />
+      <RemotePointers target={ownRef} surface={`sea:${view.seats[own]}`} from={aimFrom} />
     </div>
   );
 }

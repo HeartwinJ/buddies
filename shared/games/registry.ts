@@ -2,11 +2,13 @@ import type { GameMeta, GameModule } from './types.ts';
 import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
+import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gofish } from './gofish.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
 import { mancala } from './mancala.ts';
+import { memory } from './memory.ts';
 import { oddoneout } from './oddoneout.ts';
 import { president } from './president.ts';
 import { quiz } from './quiz.ts';
@@ -21,6 +23,7 @@ export const GAMES: GameModule[] = [
   draw,
   oddoneout,
   quiz,
+  findmatch,
   gofish,
   rummy,
   president,
@@ -32,6 +35,7 @@ export const GAMES: GameModule[] = [
   mancala,
   seabattle,
   checkers,
+  memory,
 ];
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

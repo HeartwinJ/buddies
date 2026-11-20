@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { N, type CheckersView } from '../../../shared/games/checkers.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './checkers.css';
 
 const CELLS = Array.from({ length: N * N }, (_, i) => i);
@@ -22,6 +23,8 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
   const lastJump = lmPath.length >= 2 && Math.abs(Math.floor(lmPath.at(-1)! / N) - Math.floor(lmPath.at(-2)! / N)) === 2;
   useMoveSound(view.lastMove ? `${view.lastMove.by}:${lmPath.join(',')}` : null, lastJump ? 'capture' : 'move');
   useTurnAlert(myTurn);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn], flip });
 
   // Keep the selection in sync with the server: chains force the jumping piece.
   useEffect(() => {
@@ -85,7 +88,7 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
           </button>
         )}
       </div>
-      <div className="ck-board duo-board" role="grid" aria-label="Checkers board">
+      <div ref={boardRef} className="ck-board duo-board" role="grid" aria-label="Checkers board">
         {CELLS.map((d) => {
           const i = flip ? N * N - 1 - d : d;
           const r = Math.floor(i / N);
@@ -106,6 +109,7 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
             <button
               key={i}
               className={cls}
+              data-ptr={i}
               disabled={!clickable}
               onClick={() => onCell(i)}
               aria-label={`${cellName(i)}${p ? ` ${nameOf(view.seats[p.s])} ${p.k ? 'king' : 'piece'}` : ''}`}
@@ -124,6 +128,7 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
           );
         })}
       </div>
+      {pointers}
     </div>
   );
 }

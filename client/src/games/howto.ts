@@ -66,6 +66,22 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  findmatch: {
+    goal: 'Win the most rounds by being the fastest to spot the match.',
+    steps: [
+      'Each round there is a card in the middle, and you get a card of your own.',
+      'Your card and the middle card have exactly one symbol in common — always exactly one.',
+      'Find it and tap it (on either card). The first player to tap their match wins the round and a point.',
+      'Everyone has a different card, so everyone is hunting for a different symbol.',
+      'After a short look at who found what, the next round starts. Most points at the end wins.',
+    ],
+    tips: [
+      'A wrong tap locks you out for a moment and counts as a miss, so don’t just tap at random.',
+      'Symbols are turned and sized differently on every card — look for the shape, not the size.',
+      'Options: number of rounds. Players who join mid-game get a card from the next round.',
+    ],
+  },
+
   quiz: {
     goal: 'Answer the most questions correctly, as fast as you can.',
     steps: [
@@ -232,6 +248,21 @@ export const HOW_TO: Record<string, HowTo> = {
     tips: [
       'Forced captures (on by default): if you can capture, you must.',
       'Draw rule (on by default): 40 moves in a row with no capture and no ordinary piece moved is a draw.',
+    ],
+  },
+
+  memory: {
+    goal: 'Find the most matching pairs of cards.',
+    steps: [
+      'All cards start face down. On your turn, flip two cards — everyone sees them.',
+      'If they match, the pair is yours and you go again.',
+      'If they don’t match, they stay up for a moment, then flip back and the next player takes a turn.',
+      'When every pair has been found, the player with the most pairs wins.',
+    ],
+    tips: [
+      'Watch everyone’s turns, not just your own — every card that gets flipped is a clue.',
+      'Next up after a miss? Tap a card straight away to skip the wait.',
+      'Options: grid size (8 to 24 pairs) and the pictures on the cards.',
     ],
   },
 };
