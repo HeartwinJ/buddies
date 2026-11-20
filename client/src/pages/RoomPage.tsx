@@ -12,6 +12,7 @@ export function RoomPage({ code }: { code: string }) {
   const [hasName, setHasName] = useState(!!getName());
   const [error, setError] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [focusPref, setFocusPref] = useState(false);
   const { room, kicked, chat } = useNet();
   const me = room?.you;
 
@@ -153,8 +154,12 @@ export function RoomPage({ code }: { code: string }) {
     navigate('/');
   };
 
+  const focus = focusPref && room.status !== 'lobby';
+  const toggleFocus = () => setFocusPref((f) => !f);
+
   return (
-    <div className={`room ${drawer ? 'drawer-open' : ''}`}>
+    <div className={`room ${drawer ? 'drawer-open' : ''} ${focus ? 'focus' : ''}`}>
+      <BrowserFullscreen active={focus} onExit={() => setFocusPref(false)} />
       <header className="topbar">
         <button className="brand" onClick={leave} title="Leave room and go home" aria-label="Buddies home (leaves the room)">
           <img src="/favicon.svg" alt="" width={28} height={28} /> <span>Buddies</span>
@@ -175,11 +180,44 @@ export function RoomPage({ code }: { code: string }) {
           Leave
         </button>
       </header>
-      <main className="room-main">{room.status === 'lobby' ? <Lobby room={room} /> : <GameView room={room} />}</main>
+      <main className="room-main">{room.status === 'lobby' ? <Lobby room={room} /> : <GameView room={room} focus={{ on: focus, toggle: toggleFocus, openChat: () => setDrawer(true), unread }} />}</main>
       <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden />
       <Sidebar room={room} onClose={() => setDrawer(false)} />
     </div>
   );
+}
+
+/**
+ * Mirrors focus mode into the browser's real fullscreen where supported (not iOS Safari, which only allows
+ * fullscreen video — there focus mode is CSS-only). Leaving browser fullscreen (Esc) also leaves focus mode.
+ */
+function BrowserFullscreen({ active, onExit }: { active: boolean; onExit: () => void }) {
+  const entered = useRef(false);
+  const exitRef = useRef(onExit);
+  exitRef.current = onExit;
+  useEffect(() => {
+    const el = document.documentElement;
+    if (active && !document.fullscreenElement && el.requestFullscreen) {
+      el.requestFullscreen({ navigationUI: 'hide' }).then(
+        () => (entered.current = true),
+        () => {},
+      );
+    } else if (!active && entered.current) {
+      entered.current = false;
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    }
+  }, [active]);
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement && entered.current) {
+        entered.current = false;
+        exitRef.current();
+      }
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  return null;
 }
 
 function InviteButton({ code }: { code: string }) {

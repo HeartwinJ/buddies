@@ -15,9 +15,29 @@ function resign(): Promise<Ack> {
   );
 }
 
+function FullscreenIcon({ exit }: { exit: boolean }) {
+  // Four corner brackets: pointing outward to enter, inward to exit.
+  const d = exit
+    ? 'M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5'
+    : 'M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5';
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
 const CONFETTI = Array.from({ length: 18 }, (_, i) => i);
 
-export function GameView({ room }: { room: RoomView }) {
+export interface FocusControls {
+  /** Full-screen mode: the room's top bar and side panel are hidden. */
+  on: boolean;
+  toggle: () => void;
+  openChat: () => void;
+  unread: number;
+}
+
+export function GameView({ room, focus }: { room: RoomView; focus?: FocusControls }) {
   const game = room.game!;
   const meta = GAME_BY_ID[game.id]?.meta;
   const Component = GAME_COMPONENTS[game.id];
@@ -75,6 +95,28 @@ export function GameView({ room }: { room: RoomView }) {
         </h2>
         {!seated && <span className="chip">Spectating</span>}
         <div className="spacer" />
+        {focus?.on && (
+          <button
+            className="btn btn-ghost btn-icon focus-chat"
+            onClick={focus.openChat}
+            aria-label={focus.unread ? `Players and chat (${focus.unread} unread)` : 'Players and chat'}
+            title="Players and chat"
+          >
+            <span aria-hidden>💬</span>
+            {focus.unread > 0 && <span className="badge">{focus.unread}</span>}
+          </button>
+        )}
+        {focus && (
+          <button
+            className="btn btn-ghost btn-icon"
+            onClick={focus.toggle}
+            aria-pressed={focus.on}
+            aria-label={focus.on ? 'Exit full screen' : 'Full screen'}
+            title={focus.on ? 'Exit full screen' : 'Full screen — hide everything but the game'}
+          >
+            <FullscreenIcon exit={focus.on} />
+          </button>
+        )}
         <button
           className="btn btn-ghost btn-icon"
           onClick={() => setMuted(!muted)}
