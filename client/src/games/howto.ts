@@ -82,6 +82,26 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  boomtown: {
+    goal: 'Be the last tycoon standing — everyone else bankrupt — or, with a game-length limit, the richest player when it runs out.',
+    steps: [
+      'On your turn, roll the dice and move around the board. Doubles let you roll again, but three doubles in a row send you to the Lock-up.',
+      'Land on an unowned street, transit stop or utility and you may buy it. If you don’t, it goes to a quick auction for everyone.',
+      'Land on someone else’s property and you pay them rent. Collect $200 every time you pass Payday.',
+      'Own a whole colour district to double its rent and to build: 1–4 houses, then a tower, built evenly across the district.',
+      'Headlines spaces draw a card: money, moves, repairs and other surprises. Council Rates costs $100 and Busted! sends you to the Lock-up.',
+      'In the Lock-up, pay $50, use an escape card, or try to roll doubles. After three failed tries you pay the fine and move.',
+      'Short of cash? Sell buildings back for half price or mortgage property (no rent while mortgaged; buy it back at +10%). If you still can’t pay, you’re bankrupt and your assets go to whoever you owe.',
+    ],
+    tips: [
+      'Tap any space on the board to see its rents and, if it’s yours, to build, sell or mortgage.',
+      'Transit stops: $25 / 50 / 100 rent for owning 1 / 2 / 3. Utilities: 4× the dice roll, or 10× with both.',
+      'Trade at any time: offer properties, cash and escape cards to another player. Streets can only change hands when their district has no buildings.',
+      'Options: starting cash, game length (until one is left, a number of rounds, or a time limit — the round in progress is finished first), and auctions on or off.',
+      'If a player leaves, their property goes back to the bank and the game carries on.',
+    ],
+  },
+
   fourinarow: {
     goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
     steps: [
