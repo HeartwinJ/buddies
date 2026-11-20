@@ -20,7 +20,7 @@ npx tsx scripts/test-<game>.ts         # rules tests: fourinarow gomoku dots rev
 3. `cp .env.example .env` and paste the token.
 4. `docker compose up -d --build`
 
-Jigsaw progress and images are saved under `./data` (must be writable by uid 1000).
+Jigsaw progress and images are stored in the `buddies-data` Docker volume (`./data` when running locally).
 
 ## Adding a game
 
