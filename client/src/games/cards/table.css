@@ -73,14 +73,22 @@
   .ct-felt { padding: 10px; gap: 10px; min-height: 120px; border-radius: 16px; }
   .ct-log { font-size: 0.82rem; }
 }
+/* Shorter portrait phones (e.g. 360×740): only the last two log lines on the felt. */
+@media (max-width: 600px) and (max-height: 780px) and (orientation: portrait) {
+  .ct-felt .ct-log li:not(.latest):not(:nth-last-child(2)) { display: none; }
+}
 /* Short landscape phones: table on the left, your hand on the right, so nothing needs scrolling. */
 @media (orientation: landscape) and (max-height: 500px) {
   .ct {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-content: start; gap: 6px 10px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-content: start; gap: 0 10px;
+    /* The hand spans every row; the last (flexible) row soaks up its extra height so the left column's
+       rows don't get stretched. Spacing is margins, not row-gap, so the unused rows add nothing. */
+    grid-template-rows: repeat(11, auto) 1fr;
     max-width: none; min-height: 0;
   }
   .ct > * { grid-column: 1; }
-  .ct > .ct-mine { grid-column: 2; grid-row: 1 / span 12; align-self: start; }
+  .ct > * + * { margin-top: 6px; }
+  .ct > .ct-mine { grid-column: 2; grid-row: 1 / -1; align-self: start; margin-top: 0; }
   .ct-spacer { display: none; }
   .ct-felt { min-height: 0; padding: 8px; gap: 8px; }
   .ct-felt .ct-log li:not(.latest):not(:nth-last-child(2)) { display: none; }

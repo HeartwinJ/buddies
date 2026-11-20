@@ -17,6 +17,7 @@ const rnd = (c) => c + Math.random().toString(36).slice(2).padEnd(32, c);
 
 const VIEWPORTS = [
   { name: 'p390', mobile: true, width: 390, height: 844 },
+  { name: 'p360', mobile: true, width: 360, height: 740 },
   { name: 'land', mobile: true, width: 844, height: 390 },
   { name: 'desk', mobile: false, width: 1280, height: 800 },
 ];
@@ -51,8 +52,10 @@ const browser = await chromium.launch();
 const problems = [];
 
 async function shoot(game, token, code, phase, extra) {
-  for (const vp of VIEWPORTS) {
-    for (const theme of vp.name === 'p390' ? ['light', 'dark'] : ['light']) {
+  // All viewports at once, so timed phases (e.g. the poker showdown) are still on screen for every shot.
+  const jobs = VIEWPORTS.flatMap((vp) => ['light', 'dark'].map((theme) => [vp, theme]));
+  await Promise.all(
+    jobs.map(async ([vp, theme]) => {
       const ctx = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
         isMobile: vp.mobile,
@@ -80,17 +83,24 @@ async function shoot(game, token, code, phase, extra) {
           hscroll: document.documentElement.scrollWidth > innerWidth + 1,
           stageOverflowY: st ? st.scrollHeight - st.clientHeight : 0,
           stageOverflowX: st ? st.scrollWidth - st.clientWidth : 0,
+          // Elements whose bottom edge sticks out below the stage's visible area (to find what causes a scroll).
+          below: st
+            ? [...st.querySelectorAll('*')]
+                .filter((el) => el.getBoundingClientRect().bottom > st.getBoundingClientRect().bottom + 1)
+                .slice(0, 4)
+                .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`)
+            : [],
         };
       });
       if (m.hscroll || m.stageOverflowY > 1 || m.stageOverflowX > 1) problems.push(`${file}: ${JSON.stringify(m)}`);
       await ctx.close();
-    }
-  }
+    }),
+  );
 }
 
 for (const game of Object.keys(BOT)) {
   if (only.length && !only.includes(game)) continue;
-  const names = ['Alice', 'Bob', 'Carol', 'Dan'].slice(0, PLAYERS[game]);
+  const names = ['Alice', 'Bob', 'Carol', 'Dan', 'Eve'].slice(0, PLAYERS[game]);
   const tokens = names.map((n) => rnd(n[0].toLowerCase()));
   const socks = names.map(() => io(URL, { transports: ['websocket'], forceNew: true }));
   const states = [];
