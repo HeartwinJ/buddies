@@ -17,7 +17,7 @@ await B.goto(room);
 await B.fill('input', 'Bob');
 await B.click('button[type=submit]');
 await B.waitForSelector('.lobby');
-await A.click('.game-card >> nth=0');
+await A.click('.game-card:has-text("Tic-tac-toe")');
 await A.waitForTimeout(300);
 await A.screenshot({ path: `${out}/lobby-desktop.png` });
 await B.screenshot({ path: `${out}/lobby-phone.png` });

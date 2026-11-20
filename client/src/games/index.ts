@@ -1,8 +1,7 @@
-import type { ComponentType } from 'react';
-import type { GameProps } from './types.ts';
+import type { GameComponent } from './types.ts';
 import { TicTacToe } from './TicTacToe.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
-export const GAME_COMPONENTS: Record<string, ComponentType<GameProps<any>>> = {
+export const GAME_COMPONENTS: Record<string, GameComponent> = {
   tictactoe: TicTacToe,
 };

@@ -6,12 +6,36 @@
 
 export type PlayerId = string;
 
-export interface GameOption {
+interface GameOptionBase {
   key: string;
   label: string;
+  /** Not rendered by the generic lobby controls (a game's own LobbyExtras component handles it). */
+  hidden?: boolean;
+}
+
+export interface SelectOption extends GameOptionBase {
   type: 'select';
   choices: { value: string | number; label: string }[];
   default: string | number;
+}
+
+/** Free-form string, validated server-side against maxLength and (optionally) a regex pattern. */
+export interface TextOption extends GameOptionBase {
+  type: 'text';
+  default: string;
+  maxLength: number;
+  /** Regex source the whole value must match, e.g. '^[a-z]+$'. */
+  pattern?: string;
+}
+
+export type GameOption = SelectOption | TextOption;
+
+/** Returns the validated value for an option, or undefined if `v` is not acceptable. */
+export function validOptionValue(o: GameOption, v: unknown): string | number | undefined {
+  if (o.type === 'select') return o.choices.find((c) => c.value === v)?.value;
+  if (typeof v !== 'string' || v.length > o.maxLength) return undefined;
+  if (o.pattern && !new RegExp(o.pattern).test(v)) return undefined;
+  return v;
 }
 
 export interface GameMeta {
@@ -70,6 +94,8 @@ export interface GameModule<S = any, A = any, V = any> {
   /** Optional hooks. */
   playerJoined?(state: S, playerId: PlayerId): ActionReturn<S>;
   playerLeft?(state: S, playerId: PlayerId): ActionReturn<S>;
+  /** A seated player lost their last connection (they keep their seat for a grace period). E.g. release locks. */
+  playerDisconnected?(state: S, playerId: PlayerId): ActionReturn<S>;
 }
 
 export function isError<S>(r: ActionReturn<S>): r is { error: string } {

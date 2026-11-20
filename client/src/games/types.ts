@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { Ack, RoomView } from '../../../shared/protocol.ts';
 
 export interface GameProps<V> {
@@ -12,3 +13,20 @@ export interface GameProps<V> {
   send: (action: unknown) => Promise<Ack>;
   nameOf: (playerId: string) => string;
 }
+
+export interface LobbyExtrasProps {
+  room: RoomView;
+  isHost: boolean;
+  /** Merge these values into the room's options (host only). */
+  setOptions: (patch: Record<string, string | number>) => Promise<void>;
+}
+
+/**
+ * A game's React component. Optional statics:
+ * - fullBleed: the component fills the whole game stage (no padding / centering), e.g. a pannable canvas.
+ * - LobbyExtras: extra lobby controls shown while the game is selected (e.g. for `hidden` options).
+ */
+export type GameComponent = ComponentType<GameProps<any>> & {
+  fullBleed?: boolean;
+  LobbyExtras?: ComponentType<LobbyExtrasProps>;
+};

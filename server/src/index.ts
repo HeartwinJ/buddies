@@ -6,6 +6,8 @@ import { Server } from 'socket.io';
 import type { ClientToServer, ServerToClient } from '../../shared/protocol.ts';
 import { RoomManager } from './rooms.ts';
 import { registerSockets } from './socket.ts';
+import { setupPersistence } from './persist.ts';
+import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload } from './images.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const CLIENT_DIST = path.resolve(process.cwd(), 'client/dist');
@@ -21,6 +23,12 @@ const io = new Server<ClientToServer, ServerToClient>(server, {
 
 const rooms = new RoomManager(io);
 registerSockets(io, rooms);
+const persistence = setupPersistence(rooms);
+try {
+  ensureImageDir();
+} catch (err) {
+  console.error('[server] cannot create image directory', err);
+}
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.rooms.size, sockets: io.engine.clientsCount });
@@ -30,6 +38,35 @@ app.get('/api/rooms/:code', (req, res) => {
   const room = rooms.get(req.params.code);
   res.status(room ? 200 : 404).json({ exists: !!room });
 });
+
+// ---------- images (jigsaw puzzles) ----------
+
+const uploadsByIp = new Map<string, number[]>();
+app.post('/api/images', express.raw({ type: () => true, limit: MAX_UPLOAD_BYTES }), async (req, res) => {
+  const ip = String(req.headers['cf-connecting-ip'] ?? req.ip ?? '');
+  const recent = (uploadsByIp.get(ip) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
+  if (recent.length >= 30) return void res.status(429).json({ error: 'Too many uploads, try again later' });
+  uploadsByIp.set(ip, [...recent, Date.now()]);
+  try {
+    const r = await saveUpload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+    res.status('error' in r ? 400 : 200).json(r);
+  } catch (err) {
+    console.error('[images] upload failed', err);
+    res.status(500).json({ error: 'Could not save the image' });
+  }
+});
+
+app.get('/api/images/:file', (req, res) => {
+  const p = imagePath(req.params.file);
+  if (!p || !existsSync(p)) return void res.status(404).json({ error: 'Not found' });
+  res.sendFile(p, { maxAge: '30d', immutable: true });
+});
+
+app.use('/api', ((err, _req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = typeof err?.status === 'number' ? err.status : 500;
+  res.status(status).json({ error: status === 413 ? 'Image too large (max 10 MB)' : 'Bad request' });
+}) as express.ErrorRequestHandler);
 
 if (existsSync(CLIENT_DIST)) {
   app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
@@ -43,6 +80,7 @@ server.listen(PORT, () => console.log(`[server] listening on :${PORT}`));
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {
     console.log(`[server] ${sig}, shutting down`);
+    persistence.saveAll();
     io.close();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();
