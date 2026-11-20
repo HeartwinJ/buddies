@@ -76,6 +76,7 @@
 .pc-empty { background: transparent; border: 2px dashed var(--border); box-shadow: none; }
 
 button.pc { cursor: pointer; }
+.pc > * { pointer-events: none; }
 button.pc:disabled { cursor: default; }
 .pc.dim { filter: grayscale(0.4) brightness(0.86); }
 .pc.sel {

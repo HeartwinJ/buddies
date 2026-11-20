@@ -31,3 +31,8 @@
 .pr-role { font-size: 0.85rem; white-space: nowrap; }
 .pr-pts { font-weight: 800; font-variant-numeric: tabular-nums; }
 .pr-next { color: var(--muted); align-self: center; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .pr-trick { min-height: 0; gap: 8px; }
+  .pr-head { font-size: 0.85rem; }
+}

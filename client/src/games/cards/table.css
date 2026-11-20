@@ -73,7 +73,20 @@
   .ct-felt { padding: 10px; gap: 10px; min-height: 120px; border-radius: 16px; }
   .ct-log { font-size: 0.82rem; }
 }
+/* Short landscape phones: table on the left, your hand on the right, so nothing needs scrolling. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .ct { gap: 6px; }
-  .ct-felt { min-height: 0; padding: 8px; }
+  .ct {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-content: start; gap: 6px 10px;
+    max-width: none; min-height: 0;
+  }
+  .ct > * { grid-column: 1; }
+  .ct > .ct-mine { grid-column: 2; grid-row: 1 / span 12; align-self: start; }
+  .ct-spacer { display: none; }
+  .ct-felt { min-height: 0; padding: 8px; gap: 8px; }
+  .ct-felt .ct-log li:not(.latest):not(:nth-last-child(2)) { display: none; }
+  .ct-seat { padding: 3px 8px 3px 3px; }
+  .ct-av { width: 24px; height: 24px; font-size: 0.75rem; }
+  .ct-mine { padding: 6px 8px 8px; gap: 4px; }
+  .ct-prompt { font-size: 0.9rem; }
+  .ct-actions .btn-lg { min-height: 40px; padding: 8px 14px; font-size: 0.95rem; }
 }

@@ -107,7 +107,8 @@ export function CardHand({
       const first = el.firstElementChild as HTMLElement | null;
       if (!first) return;
       const w = first.offsetWidth;
-      const avail = el.clientWidth - 8;
+      // Leave room for the fan's rotation at both ends.
+      const avail = el.clientWidth - 8 - (fan ? w * 0.3 : 0);
       const n = cards.length;
       const natural = w + 6;
       const s = n <= 1 ? natural : Math.min(natural, Math.max(w * 0.18, (avail - w) / (n - 1)));
@@ -117,10 +118,10 @@ export function CardHand({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [cards.length, size]);
+  }, [cards.length, size, fan]);
   const n = cards.length;
   const mid = (n - 1) / 2;
-  const angle = fan ? Math.min(2.2, 24 / Math.max(n, 1)) : 0;
+  const angle = fan ? Math.min(2, 16 / Math.max(n, 1)) : 0;
   return (
     <div
       ref={ref}
@@ -142,7 +143,7 @@ export function CardHand({
             fresh={fresh.includes(c)}
             onClick={onToggle ? () => onToggle(c) : undefined}
             disabled={onToggle ? !can : undefined}
-            style={{ ['--rot' as string]: `${off * angle}deg`, ['--arc' as string]: `${Math.abs(off) * Math.abs(off) * angle * 0.35}px`, zIndex: i + 1 }}
+            style={{ ['--rot' as string]: `${off * angle}deg`, ['--arc' as string]: `${off * off * angle * 0.25}px`, zIndex: i + 1 }}
           />
         );
       })}
