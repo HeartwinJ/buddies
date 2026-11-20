@@ -20,6 +20,10 @@
  *   the hovered key for a client position yourself (null for none). Read the other players' keys back with
  *   useRemoteHover() and draw the highlight inside your board, in their colour.
  *
+ * - Surfaces that aren't laid out as DOM (the jigsaw's camera-driven canvas) share through createPointerSender
+ *   with positions they map onto 0..1 themselves, and show others with <RemotePointers project={…}>, which maps
+ *   them back to the screen every frame (so pointers stay put on the table while you pan and zoom).
+ *
  * Mouse pointers follow the mouse (~16 Hz, interpolated on the receiving side); touch/pen shows the last
  * pressed spot with a ring. Positions are relayed by the server without touching game state (`pointer:move`,
  * throttled per player in Room.pointer), so only share surfaces whose pointer position reveals nothing hidden.
@@ -45,12 +49,14 @@ export interface SharedPointerOptions {
 interface Remote extends PointerRelay {
   /** Bumped on every tap so the ring animation replays. */
   seq: number;
+  /** When it last moved (performance.now()). */
+  at: number;
 }
 let remotes = new Map<string, Remote>();
 const listeners = new Set<() => void>();
 onPointer((p) => {
   const next = new Map(remotes);
-  if (p.pos) next.set(p.p, { ...p, seq: (remotes.get(p.p)?.seq ?? 0) + (p.tap ? 1 : 0) });
+  if (p.pos) next.set(p.p, { ...p, seq: (remotes.get(p.p)?.seq ?? 0) + (p.tap ? 1 : 0), at: performance.now() });
   else next.delete(p.p);
   remotes = next;
   listeners.forEach((l) => l());
@@ -69,7 +75,7 @@ if (typeof window !== 'undefined') {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const round3 = (v: number) => Math.round(v * 1000) / 1000;
+const round4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** The cell (data-ptr element) under a point inside `board`, if any. */
 function cellAt(board: Element, target: EventTarget | null): Element | null {
@@ -79,6 +85,49 @@ function cellAt(board: Element, target: EventTarget | null): Element | null {
 
 // ---------- sending ----------
 
+/**
+ * A throttled pointer channel for one surface: `move` sends at most one position per `ms` (keeping the latest as a
+ * trailing update; taps go out at once), `hide` withdraws it. For code that works out positions itself (the
+ * jigsaw maps its world coordinates onto the table); boards made of DOM elements use usePointerSend.
+ */
+export function createPointerSender(surface: string, ms = SEND_MS) {
+  let pending: PointerMsg | null = null;
+  let sentAt = 0;
+  let timer: number | undefined;
+  let shown = false;
+
+  const flush = () => {
+    timer = undefined;
+    if (!pending) return;
+    sentAt = performance.now();
+    sendPointer(pending);
+    pending = null;
+    shown = true;
+  };
+  return {
+    /** Share `pos` (0..1 on the surface, optionally within cell `c`; `k`: a game-computed hover key). */
+    move(pos: [number, number], { c, k, tap = false }: { c?: string; k?: string; tap?: boolean } = {}) {
+      const m: PointerMsg = { s: surface, pos: [round4(clamp01(pos[0])), round4(clamp01(pos[1]))] };
+      if (c) m.c = c;
+      if (k) m.k = k;
+      if (tap) m.tap = true;
+      pending = m;
+      const wait = ms - (performance.now() - sentAt);
+      if (tap || wait <= 0) {
+        clearTimeout(timer);
+        flush();
+      } else if (timer === undefined) timer = window.setTimeout(flush, wait);
+    },
+    hide() {
+      clearTimeout(timer);
+      timer = undefined;
+      pending = null;
+      if (shown) sendPointer({ s: surface, pos: null });
+      shown = false;
+    },
+  };
+}
+
 /** Shares your pointer over `ref` while `active` (see the file comment). */
 export function usePointerSend(ref: RefObject<Element | null>, { surface = 'board', active, flip = false, keyAt }: SharedPointerOptions) {
   const keyAtRef = useRef(keyAt);
@@ -86,48 +135,16 @@ export function usePointerSend(ref: RefObject<Element | null>, { surface = 'boar
   useEffect(() => {
     const board = ref.current;
     if (!board || !active) return;
-    let pending: PointerMsg | null = null;
-    let sentAt = 0;
-    let timer: number | undefined;
-    let shown = false;
-
-    const flush = () => {
-      timer = undefined;
-      if (!pending) return;
-      sentAt = performance.now();
-      sendPointer(pending);
-      shown = true;
-    };
-    const queue = (m: PointerMsg | null, now = false) => {
-      if (!m) return;
-      pending = m;
-      const wait = SEND_MS - (performance.now() - sentAt);
-      if (now || wait <= 0) {
-        clearTimeout(timer);
-        flush();
-      } else if (timer === undefined) timer = window.setTimeout(flush, wait);
-    };
-    const hide = () => {
-      clearTimeout(timer);
-      timer = undefined;
-      pending = null;
-      if (shown) sendPointer({ s: surface, pos: null });
-      shown = false;
-    };
-    const locate = (x: number, y: number, target: EventTarget | null, tap: boolean): PointerMsg | null => {
+    const out = createPointerSender(surface);
+    const hide = () => out.hide();
+    const share = (x: number, y: number, target: EventTarget | null, tap: boolean) => {
       const cell = cellAt(board, target);
       const box = (cell ?? board).getBoundingClientRect();
-      if (!box.width || !box.height) return null;
-      let px = clamp01((x - box.left) / box.width);
-      let py = clamp01((y - box.top) / box.height);
+      if (!box.width || !box.height) return;
+      let px = (x - box.left) / box.width;
+      let py = (y - box.top) / box.height;
       if (flip) [px, py] = [1 - px, 1 - py];
-      const m: PointerMsg = { s: surface, pos: [round3(px), round3(py)] };
-      const key = cell?.getAttribute('data-ptr');
-      if (key) m.c = key;
-      const k = keyAtRef.current?.(x, y);
-      if (k) m.k = k;
-      if (tap) m.tap = true;
-      return m;
+      out.move([px, py], { c: cell?.getAttribute('data-ptr') ?? undefined, k: keyAtRef.current?.(x, y) ?? undefined, tap });
     };
 
     // Listen on the window and hit-test the board: disabled cells may not get pointer events of their own.
@@ -137,12 +154,12 @@ export function usePointerSend(ref: RefObject<Element | null>, { surface = 'boar
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
-      if (inside(e.clientX, e.clientY)) queue(locate(e.clientX, e.clientY, document.elementFromPoint(e.clientX, e.clientY), false));
+      if (inside(e.clientX, e.clientY)) share(e.clientX, e.clientY, document.elementFromPoint(e.clientX, e.clientY), false);
       else hide();
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' || !inside(e.clientX, e.clientY)) return;
-      queue(locate(e.clientX, e.clientY, document.elementFromPoint(e.clientX, e.clientY), true), true);
+      share(e.clientX, e.clientY, document.elementFromPoint(e.clientX, e.clientY), true);
     };
     const onOut = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && !e.relatedTarget) hide(); // left the window
@@ -153,7 +170,7 @@ export function usePointerSend(ref: RefObject<Element | null>, { surface = 'boar
     window.addEventListener('blur', hide);
     // Already hovering the board when the turn starts? Share that right away.
     if (lastMouse && inside(lastMouse.x, lastMouse.y)) {
-      queue(locate(lastMouse.x, lastMouse.y, document.elementFromPoint(lastMouse.x, lastMouse.y), false));
+      share(lastMouse.x, lastMouse.y, document.elementFromPoint(lastMouse.x, lastMouse.y), false);
     }
     return () => {
       window.removeEventListener('pointermove', onMove);
@@ -185,17 +202,33 @@ export function useRemoteHover({ surface = 'board', from }: { surface?: string; 
   );
 }
 
+/** Maps a surface position (0..1) to a viewport point (client px), or null when it is off-screen. */
+export type PointerProjection = (pos: [number, number]) => [number, number] | null;
+
 /** Draws other players' pointers for `surface` over the `target` element (see the file comment). */
 export function RemotePointers({
   target,
   surface = 'board',
   from,
   flip = false,
+  project,
+  idleMs,
+  layerClass,
 }: {
-  target: RefObject<Element | null>;
+  /** The board element; not needed with `project`. */
+  target?: RefObject<Element | null>;
   surface?: string;
   from?: string;
   flip?: boolean;
+  /**
+   * Place pointers yourself instead of over `target` (e.g. a canvas with a camera). Called every frame, so the
+   * pointers follow panning and zooming; movement is smoothed in surface space.
+   */
+  project?: PointerProjection;
+  /** Fade out pointers that haven't moved for this long (ms). */
+  idleMs?: number;
+  /** Extra class on the overlay layer (e.g. to stack it under a game's own toolbars). */
+  layerClass?: string;
 }) {
   const { room } = useNet();
   const visible = useVisible(surface, from);
@@ -203,8 +236,8 @@ export function RemotePointers({
   // Positions are applied every animation frame (boards move with layout/scroll; mouse moves are smoothed).
   const nodes = useRef(new Map<string, { root: HTMLElement | null; cell: HTMLElement | null }>());
   const shown = useRef(new Map<string, { x: number; y: number }>());
-  const latest = useRef({ visible, flip });
-  latest.current = { visible, flip };
+  const latest = useRef({ visible, flip, project, idleMs });
+  latest.current = { visible, flip, project, idleMs };
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const any = visible.length > 0;
 
@@ -216,11 +249,26 @@ export function RemotePointers({
     let raf = 0;
     const frame = () => {
       raf = requestAnimationFrame(frame);
-      const board = target.current;
-      const { visible, flip } = latest.current;
+      const board = target?.current ?? null;
+      const { visible, flip, project, idleMs } = latest.current;
+      const now = performance.now();
       for (const r of visible) {
         const n = nodes.current.get(r.p);
         if (!n?.root || !r.pos) continue;
+        if (project) {
+          // Smooth in surface space, then place: stays on the same spot of the surface while the view moves.
+          const age = now - r.at;
+          const alpha = !idleMs || age < idleMs - 600 ? 1 : Math.max(0, (idleMs - age) / 600);
+          const prev = shown.current.get(r.p);
+          const [x, y] = r.pos;
+          const s = !prev || r.tap ? { x, y } : { x: prev.x + (x - prev.x) * 0.35, y: prev.y + (y - prev.y) * 0.35 };
+          shown.current.set(r.p, s);
+          const at = alpha > 0 ? project([s.x, s.y]) : null;
+          n.root.style.visibility = at ? '' : 'hidden';
+          n.root.style.opacity = alpha < 1 ? String(alpha) : '';
+          if (at) n.root.style.transform = `translate(${at[0]}px, ${at[1]}px)`;
+          continue;
+        }
         const cell = r.c && board ? board.querySelector(`[data-ptr="${CSS.escape(r.c)}"]`) : null;
         const box = board && (cell || !r.c) ? (cell ?? board).getBoundingClientRect() : null;
         if (!box || !box.width) {
@@ -253,12 +301,12 @@ export function RemotePointers({
 
   useEffect(() => {
     const el = document.createElement('div');
-    el.className = 'ptr-layer';
+    el.className = layerClass ? `ptr-layer ${layerClass}` : 'ptr-layer';
     el.setAttribute('aria-hidden', 'true');
     document.body.appendChild(el);
     setLayer(el);
     return () => el.remove();
-  }, []);
+  }, [layerClass]);
 
   if (!layer) return null;
   return createPortal(

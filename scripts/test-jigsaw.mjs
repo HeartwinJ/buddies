@@ -113,6 +113,22 @@ assert(v.img.url === `/api/images/${globalThis.uploaded}` && v.img.w === 400, 'p
 assert(B.state.game.seats.length === 2, 'both seated');
 assert(v.groups.every((g) => g[4] === 0), 'nothing placed at start');
 
+// live pointers go over the shared relay (pointer:move), from every player at once (no turns)
+{
+  const got = { A: [], B: [] };
+  A.s.on('pointer:move', (p) => got.A.push(p));
+  B.s.on('pointer:move', (p) => got.B.push(p));
+  A.s.emit('pointer:move', { s: 'jigsaw', pos: [0.25, 0.5] });
+  B.s.emit('pointer:move', { s: 'jigsaw', pos: [0.75, 0.125] });
+  await wait(100);
+  assert(got.B.some((p) => p.p === B.state.players.find((x) => x.name === 'Alice').id && p.s === 'jigsaw' && p.pos[0] === 0.25), 'bob sees alice\'s pointer');
+  assert(got.A.some((p) => p.s === 'jigsaw' && p.pos[1] === 0.125), 'alice sees bob\'s pointer at the same time');
+  assert(!(await A.act({ t: 'cur', x: 1, y: 1 })).ok, 'old cursor action is gone');
+  B.s.emit('pointer:move', { s: 'jigsaw', pos: null });
+  await wait(80);
+  assert(got.A.at(-1)?.pos === null, 'hide is relayed');
+}
+
 // locks
 const g0 = 0;
 assert((await A.act({ t: 'grab', g: g0 })).ok, 'alice grabs group 0');
