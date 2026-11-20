@@ -5,6 +5,8 @@ export const LIMITS = {
   chatLength: 300,
   chatHistory: 100,
   maxPlayersPerRoom: 12,
+  /** Minimum gap between relayed pointer moves per player (≈20 Hz; clients send at ≈16 Hz). */
+  pointerMinMs: 40,
 } as const;
 
 export interface PlayerPublic {
@@ -48,6 +50,23 @@ export interface ChatMessage {
   at: number;
 }
 
+/**
+ * Live pointer sharing (see client/src/games/pointer.tsx). Ephemeral: relayed by the room to the other members,
+ * never stored in game state. `s` names the surface (e.g. 'board'); `c` is an optional cell key (the element's
+ * `data-ptr` attribute) and then x/y are relative to that cell, otherwise to the surface. pos=null hides it.
+ */
+export interface PointerMsg {
+  s: string;
+  c?: string;
+  pos: [x: number, y: number] | null;
+  /** Touch/pen press rather than a hovering mouse. */
+  tap?: boolean;
+}
+export interface PointerRelay extends PointerMsg {
+  /** Sender. */
+  p: PlayerId;
+}
+
 export type Ack<T = {}> = ({ ok: true } & T) | { ok: false; error: string };
 
 export interface ClientToServer {
@@ -65,6 +84,8 @@ export interface ClientToServer {
   'room:rename': (p: { name: string }, ack: (r: Ack<{ name: string }>) => void) => void;
   'game:action': (action: unknown, ack: (r: Ack) => void) => void;
   'chat:send': (text: string) => void;
+  /** Fire-and-forget pointer position (seated players during a game; throttled server-side). */
+  'pointer:move': (p: PointerMsg) => void;
 }
 
 export interface ServerToClient {
@@ -73,4 +94,5 @@ export interface ServerToClient {
   'game:event': (data: unknown) => void;
   'chat:history': (msgs: ChatMessage[]) => void;
   'chat:message': (msg: ChatMessage) => void;
+  'pointer:move': (p: PointerRelay) => void;
 }

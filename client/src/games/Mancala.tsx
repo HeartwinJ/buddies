@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { STORE, ownPits, type MancalaView } from '../../../shared/games/mancala.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './mancala.css';
 import { play } from '../sound.ts';
 
@@ -108,6 +109,8 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
   useMoveSound(view.moveNo, view.lastMove?.capture && reduced ? 'capture' : 'move');
   // Chime once the opponent's sowing has played out; an extra turn of your own stays quiet.
   useTurnAlert(myTurn || (!!anim && !over && view.turn === mySeat && view.lastMove?.seat === mySeat));
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn], flip: persp === 1 });
   const who = (seat: number) => (view.seats[seat] === me ? 'You' : nameOf(view.seats[seat]));
 
   const lm = view.lastMove;
@@ -133,6 +136,7 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
         key={i}
         className={`mc-pit ${top ? 'top' : 'bottom'} ${playable ? 'playable' : ''} ${active.has(i) ? `hot ${anim!.phase}` : ''} ${lastPicked === i ? 'picked' : ''}`}
         style={{ ['--pc' as string]: colorOf(owner) }}
+        data-ptr={i}
         disabled={!playable}
         onClick={() => send({ type: 'sow', pit: i })}
         aria-label={`${owner === mySeat ? 'Your' : `${nameOf(view.seats[owner])}’s`} pit ${(i % 7) + 1}: ${pits[i]} seeds`}
@@ -149,6 +153,7 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
     const i = STORE[seat];
     return (
       <div
+        data-ptr={i}
         className={`mc-store ${side} ${active.has(i) ? `hot ${anim!.phase}` : ''}`}
         style={{ ['--pc' as string]: colorOf(seat) }}
         aria-label={`${who(seat)} store: ${pits[i]} seeds`}
@@ -173,12 +178,13 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
       <div className={`mc-note ${lm?.capture || lm?.extraTurn ? 'mc-note-hi' : ''}`} role="status">
         {note}
       </div>
-      <div className={`mc-board duo-board ${myTurn ? 'my-turn' : ''}`} aria-label="Mancala board">
+      <div ref={boardRef} className={`mc-board duo-board ${myTurn ? 'my-turn' : ''}`} aria-label="Mancala board">
         {store(opp, 'left')}
         <div className="mc-row top">{[...ownPits(opp)].reverse().map((i) => pit(i, true))}</div>
         <div className="mc-row bottom">{ownPits(persp).map((i) => pit(i, false))}</div>
         {store(persp, 'right')}
       </div>
+      {pointers}
       <div className="mc-hint muted small">
         {mySeat === -1 ? 'Spectating' : 'Your pits are on the bottom row · seeds travel counter-clockwise → your store on the right'}
       </div>

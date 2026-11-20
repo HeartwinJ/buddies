@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Server } from 'socket.io';
-import type { ChatMessage, ClientToServer, PlayerPublic, RoomStatus, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import type { ChatMessage, ClientToServer, PlayerPublic, PointerMsg, PointerRelay, RoomStatus, RoomView, ServerToClient } from '../../shared/protocol.ts';
 import { LIMITS } from '../../shared/protocol.ts';
 import { GAME_BY_ID, defaultOptions } from '../../shared/games/registry.ts';
 import type { ActionReturn, GameEvent, GameModule, GameResult, PlayerId } from '../../shared/games/types.ts';
@@ -23,6 +23,28 @@ export function playerIdFromToken(token: string): PlayerId {
 
 export function cleanName(name: unknown): string {
   return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.nameLength) || 'Player';
+}
+
+const POINTER_KEY = /^[\w:.-]{1,40}$/;
+const unit = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000 : null);
+
+/** Validates and normalises a client pointer message (see PointerMsg). Returns null if malformed. */
+export function cleanPointer(m: unknown): PointerMsg | null {
+  if (!m || typeof m !== 'object') return null;
+  const { s, c, pos, tap } = m as Record<string, unknown>;
+  if (typeof s !== 'string' || !POINTER_KEY.test(s)) return null;
+  if (c !== undefined && (typeof c !== 'string' || !POINTER_KEY.test(c))) return null;
+  const out: PointerMsg = { s, pos: null };
+  if (c !== undefined) out.c = c;
+  if (pos !== null) {
+    if (!Array.isArray(pos) || pos.length !== 2) return null;
+    const x = unit(pos[0]);
+    const y = unit(pos[1]);
+    if (x === null || y === null) return null;
+    out.pos = [x, y];
+    if (tap === true) out.tap = true;
+  }
+  return out;
 }
 
 interface Player extends PlayerPublic {
@@ -72,6 +94,8 @@ export class Room {
   private chatSeq = 0;
   private emptyTimer?: NodeJS.Timeout;
   private tickTimer?: NodeJS.Timeout;
+  /** Pointer relay throttle per player: when the last move was relayed, and whether it's currently hidden. */
+  private pointers = new Map<PlayerId, { movedAt: number; hidden: boolean }>();
 
   constructor(
     readonly code: string,
@@ -170,6 +194,7 @@ export class Room {
       s.data.code = undefined;
     }
     this.players.delete(id);
+    this.pointers.delete(id);
     this.system(reason);
 
     if (this.game && this.game.seats.includes(id)) {
@@ -447,6 +472,32 @@ export class Room {
     if (ev.to === 'all') this.io.to(this.channel).emit('game:event', ev.data);
     else if (ev.to === 'others') this.io.to(this.channel).except(this.personal(actor)).emit('game:event', ev.data);
     else this.io.to(this.personal(ev.to)).emit('game:event', ev.data);
+  }
+
+  // ---------- live pointers (ephemeral, never part of game state) ----------
+
+  /**
+   * Relay a seated player's pointer to everyone else in the room. Moves are throttled to one per
+   * LIMITS.pointerMinMs per player (extras are dropped; clients send a trailing update); a hide passes
+   * whenever the pointer is showing. Returns what was relayed, or null if dropped.
+   */
+  pointer(id: PlayerId, raw: unknown, now = Date.now()): PointerRelay | null {
+    if (!this.game || this.status !== 'playing' || !this.game.seats.includes(id)) return null;
+    const msg = cleanPointer(raw);
+    if (!msg) return null;
+    const last = this.pointers.get(id) ?? { movedAt: -Infinity, hidden: true };
+    if (msg.pos === null) {
+      if (last.hidden) return null;
+      last.hidden = true;
+    } else {
+      if (now - last.movedAt < LIMITS.pointerMinMs) return null;
+      last.movedAt = now;
+      last.hidden = false;
+    }
+    this.pointers.set(id, last);
+    const relay: PointerRelay = { ...msg, p: id };
+    this.io.to(this.channel).except(this.personal(id)).emit('pointer:move', relay);
+    return relay;
   }
 
   // ---------- chat ----------
