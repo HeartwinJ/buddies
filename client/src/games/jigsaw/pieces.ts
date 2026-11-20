@@ -7,8 +7,20 @@ export interface PieceArt {
   path: Path2D;
   /** Top, right, bottom, left sides separately (for outlining only a group's outer border). */
   sides: Path2D[];
-  img: HTMLCanvasElement | null;
-  shadow: HTMLCanvasElement | null;
+  img: Bitmap | null;
+  shadow: Bitmap | null;
+}
+
+/**
+ * A canvas covering world rect (x,y,w,h) of puzzle space. Bitmaps of the same resolution are aligned
+ * to one global pixel grid, so copying one into another is an exact pixel copy (no drift, no blur).
+ */
+export interface Bitmap {
+  cv: HTMLCanvasElement;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface Geometry {
@@ -25,12 +37,8 @@ export interface Geometry {
  * along the group's outer border) plus its soft shadow. (x0,y0,w,h) is the covered rect in puzzle units.
  */
 export interface GroupArt {
-  img: HTMLCanvasElement;
-  shadow: HTMLCanvasElement | null;
-  x0: number;
-  y0: number;
-  w: number;
-  h: number;
+  img: Bitmap;
+  shadow: Bitmap | null;
   /** Number of pieces it shows. */
   n: number;
   /** Half-resolution copy for zoomed-out drawing (made on demand). */
@@ -82,11 +90,21 @@ export function bitmapRes(img: { naturalWidth: number }, puzzleW: number) {
   return Math.max(0.6, Math.min(native, 2.6));
 }
 
-function canvas(w: number, h: number) {
+/** A canvas for world rect (x0,y0)–(x1,y1), snapped outwards to the global pixel grid of `res`. */
+function bitmap(x0: number, y0: number, x1: number, y1: number, res: number): [Bitmap, CanvasRenderingContext2D] {
+  const px0 = Math.floor(x0 * res);
+  const py0 = Math.floor(y0 * res);
   const cv = document.createElement('canvas');
-  cv.width = Math.max(1, Math.ceil(w));
-  cv.height = Math.max(1, Math.ceil(h));
-  return cv;
+  cv.width = Math.max(1, Math.ceil(x1 * res) - px0);
+  cv.height = Math.max(1, Math.ceil(y1 * res) - py0);
+  const ctx = cv.getContext('2d')!;
+  ctx.setTransform(res, 0, 0, res, -px0, -py0);
+  return [{ cv, x: px0 / res, y: py0 / res, w: cv.width / res, h: cv.height / res }, ctx];
+}
+
+/** Draw bitmap b at its place (in a context whose transform maps world units). */
+export function drawBitmap(ctx: CanvasRenderingContext2D, b: Bitmap, cv: CanvasImageSource = b.cv) {
+  ctx.drawImage(cv, b.x, b.y, b.w, b.h);
 }
 
 /** Draw the part of the photo covering puzzle rect (x0,y0,w,h) (clamped to the picture). */
@@ -141,32 +159,28 @@ export function renderPiece(art: PieceArt, img: HTMLImageElement, g: Geometry, r
   const { pw, ph, m } = g;
   const x0 = art.c * pw - m;
   const y0 = art.r * ph - m;
-  const cv = canvas((pw + 2 * m) * res, (ph + 2 * m) * res);
-  const ctx = cv.getContext('2d')!;
-  ctx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+  const [bmp, ctx] = bitmap(x0, y0, x0 + pw + 2 * m, y0 + ph + 2 * m, res);
   ctx.save();
   ctx.clip(art.path);
   drawPhoto(ctx, img, g, x0, y0, pw + 2 * m, ph + 2 * m);
   bevel(ctx, art.path, g, res);
   ctx.restore();
   outlineStroke(ctx, art.path, res);
-  art.img = cv;
+  art.img = bmp;
 
   // Shadow at half resolution, drawn via shadowOffset so only the blurred shadow lands on the canvas.
   const sres = res * 0.5;
-  const sc = canvas((pw + 2 * m) * sres, (ph + 2 * m) * sres);
-  const s = sc.getContext('2d')!;
-  s.setTransform(sres, 0, 0, sres, -x0 * sres, -y0 * sres);
-  shadowFill(s, art.path, g, sres, sc.width + 50);
-  art.shadow = sc;
+  const [sb, s] = bitmap(x0, y0, x0 + pw + 2 * m, y0 + ph + 2 * m, sres);
+  shadowFill(s, art.path, g, sres, sb.cv.width + 50);
+  art.shadow = sb;
 }
 
 /** Where a group's pieces currently get their pixels from: a previous group bitmap, or their own piece bitmap. */
 export interface GroupSources {
   /** Source key per piece (same key = same existing bitmap, seamless between them). */
   key: (i: number) => number;
-  /** Existing bitmap for that key, if any. */
-  art: (i: number) => { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement | null; x0: number; y0: number; w: number; h: number } | null;
+  /** Existing bitmaps for that key, if any. */
+  art: (i: number) => { img: Bitmap | null; shadow: Bitmap | null } | null;
 }
 
 /**
@@ -189,13 +203,11 @@ export function renderGroup(
   const { pw, ph, m, cols, rows } = g;
   const x0 = b[0] * pw - m;
   const y0 = b[1] * ph - m;
-  const w = (b[2] - b[0] + 1) * pw + 2 * m;
-  const h = (b[3] - b[1] + 1) * ph + 2 * m;
+  const x1 = (b[2] + 1) * pw + m;
+  const y1 = (b[3] + 1) * ph + m;
   // Keep bitmaps within what every browser can allocate.
-  const res = Math.min(res0, 4000 / Math.max(w, h));
-  const cv = canvas(w * res, h * res);
-  const ctx = cv.getContext('2d')!;
-  ctx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+  const res = Math.min(res0, 4000 / Math.max(x1 - x0, y1 - y0));
+  const [bmp, ctx] = bitmap(x0, y0, x1, y1, res);
 
   const nbOf = (i: number) => {
     const c = i % cols;
@@ -214,7 +226,7 @@ export function renderGroup(
     if (d) dirty.push(i);
     if (a?.img && !copied.has(k) && !(d && k < 0)) {
       copied.add(k);
-      ctx.drawImage(a.img, a.x0, a.y0, a.w, a.h);
+      drawBitmap(ctx, a.img);
     }
   }
   if (dirty.length) {
@@ -243,12 +255,11 @@ export function renderGroup(
     outlineStroke(ctx, edge, res);
   }
 
-  let shadow: HTMLCanvasElement | null = null;
+  let shadow: Bitmap | null = null;
   if (withShadow) {
     const sres = res * 0.5;
-    shadow = canvas(w * sres, h * sres);
-    const s = shadow.getContext('2d')!;
-    s.setTransform(sres, 0, 0, sres, -x0 * sres, -y0 * sres);
+    const [sb, s] = bitmap(x0, y0, x1, y1, sres);
+    shadow = sb;
     const done = new Set<number>();
     const missing = new Path2D();
     let anyMissing = false;
@@ -258,14 +269,14 @@ export function renderGroup(
       if (a?.shadow) {
         if (!done.has(k)) {
           done.add(k);
-          s.drawImage(a.shadow, a.x0, a.y0, a.w, a.h);
+          drawBitmap(s, a.shadow);
         }
       } else {
         missing.addPath(arts[i].path);
         anyMissing = true;
       }
     }
-    if (anyMissing) shadowFill(s, missing, g, sres, shadow.width + 50);
+    if (anyMissing) shadowFill(s, missing, g, sres, sb.cv.width + 50);
   }
-  return { img: cv, shadow, x0, y0, w, h, n: pieces.length };
+  return { img: bmp, shadow, n: pieces.length };
 }

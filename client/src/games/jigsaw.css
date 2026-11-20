@@ -114,7 +114,7 @@
   .jg-help { top: 8px; left: 60px; max-height: calc(100% - 16px); overflow: auto; }
   .jg-preview { left: 60px; bottom: 8px; }
   .jg-preview img { max-height: min(160px, 45vh); }
-  .jg-done { bottom: 8px; left: auto; right: 8px; transform: none; animation: none; }
+  .jg-done { bottom: 8px; left: auto; right: 8px; transform: none; animation: none; width: min(250px, 34%); max-height: calc(100% - 16px); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .jg-done, .jg-holder { animation: none; }

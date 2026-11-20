@@ -1,6 +1,6 @@
 import { clampGroupOrigin, rotVec, tableArea, type JigsawAction, type JigsawEvent, type JigsawView } from '../../../../shared/games/jigsaw.ts';
 import type { Ack } from '../../../../shared/protocol.ts';
-import { buildPaths, bitmapRes, renderGroup, renderPiece, tabMargin, type Geometry, type GroupArt, type PieceArt } from './pieces.ts';
+import { buildPaths, bitmapRes, drawBitmap, renderGroup, renderPiece, tabMargin, type Geometry, type GroupArt, type PieceArt } from './pieces.ts';
 
 /** Client-side jigsaw: canvas rendering, camera, input, and syncing with the authoritative server. */
 
@@ -481,14 +481,9 @@ export class JigsawEngine {
   }
 
   private buildGroup(g: Group) {
-    const { pw, ph, m } = this.geo;
     const pa = this.pieceArt;
     const key = (i: number) => (pa[i] >= 0 ? pa[i] : -1 - i);
-    const art = (i: number) => {
-      if (pa[i] >= 0) return this.arts2.get(pa[i]) ?? null;
-      const a = this.arts[i];
-      return a.img ? { img: a.img, shadow: a.shadow, x0: a.c * pw - m, y0: a.r * ph - m, w: pw + 2 * m, h: ph + 2 * m } : null;
-    };
+    const art = (i: number) => (pa[i] >= 0 ? (this.arts2.get(pa[i]) ?? null) : this.arts[i]);
     const ga = renderGroup(this.arts, g.pieces, g.b, (n) => this.pg[n] === g.id, { key, art }, this.img!, this.geo, this.res, !g.placed);
     const id = ++this.artSeq;
     for (const i of g.pieces) {
@@ -511,11 +506,17 @@ export class JigsawEngine {
       if (!el) continue;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) continue;
-      if (r.width >= r.height) {
-        if (r.top + r.height / 2 < c.top + c.height / 2) ins.top = Math.max(ins.top, r.bottom - c.top + 6);
-        else ins.bottom = Math.max(ins.bottom, c.bottom - r.top + 6);
-      } else if (r.left + r.width / 2 < c.left + c.width / 2) ins.left = Math.max(ins.left, r.right - c.left + 6);
-      else ins.right = Math.max(ins.right, c.right - r.left + 6);
+      // Keep clear of the overlay along whichever screen edge costs the least space; something covering
+      // a big part of a small screen is better overlapped than avoided.
+      const opts: [keyof Insets, number, number][] = [
+        ['top', r.bottom - c.top, c.height],
+        ['bottom', c.bottom - r.top, c.height],
+        ['left', r.right - c.left, c.width],
+        ['right', c.right - r.left, c.width],
+      ];
+      let best: [keyof Insets, number, number] | null = null;
+      for (const o of opts) if (!best || o[1] * (c.width + c.height - o[2]) < best[1] * (c.width + c.height - best[2])) best = o;
+      if (best && best[1] < best[2] * 0.45) ins[best[0]] = Math.max(ins[best[0]], best[1] + 6);
     }
     return ins;
   }
@@ -1158,12 +1159,12 @@ export class JigsawEngine {
         const lift = held ? Math.min(pw, ph) * 0.09 : Math.min(pw, ph) * 0.03;
         setT(lift, lift);
         ctx.globalAlpha = held ? 0.55 : 0.45;
-        if (art?.shadow) ctx.drawImage(art.shadow, art.x0, art.y0, art.w, art.h);
+        if (art?.shadow) drawBitmap(ctx, art.shadow);
         else this.drawSources(g, true);
         ctx.globalAlpha = 1;
       }
       setT();
-      if (art) ctx.drawImage(mip(art, S), art.x0, art.y0, art.w, art.h);
+      if (art) drawBitmap(ctx, art.img, mip(art, S));
       else this.drawSources(g, false);
 
       const holderColor = held && g.holder !== this.me ? this.players.get(g.holder)?.color : null;
@@ -1196,7 +1197,6 @@ export class JigsawEngine {
   /** Draw a group from whatever bitmaps its pieces have right now (while its own bitmap is pending). */
   private drawSources(g: Group, shadow: boolean) {
     const { ctx } = this;
-    const { pw, ph, m } = this.geo;
     const seen = new Set<number>();
     for (const i of g.pieces) {
       const id = this.pieceArt[i];
@@ -1205,12 +1205,12 @@ export class JigsawEngine {
         seen.add(id);
         const a = this.arts2.get(id);
         const bmp = a && (shadow ? a.shadow : a.img);
-        if (a && bmp) ctx.drawImage(bmp, a.x0, a.y0, a.w, a.h);
+        if (bmp) drawBitmap(ctx, bmp);
         continue;
       }
       const a = this.arts[i];
       const bmp = shadow ? a.shadow : a.img;
-      if (bmp) ctx.drawImage(bmp, a.c * pw - m, a.r * ph - m, pw + 2 * m, ph + 2 * m);
+      if (bmp) drawBitmap(ctx, bmp);
       else if (!shadow) {
         ctx.fillStyle = 'rgba(128,120,160,0.55)';
         ctx.fill(a.path);
@@ -1318,16 +1318,17 @@ function isDarkTheme(): boolean {
 
 /** A big group bitmap shown zoomed out: draw a smaller copy (much less work per frame). */
 function mip(a: GroupArt, scale: number): HTMLCanvasElement {
-  const res = a.img.width / a.w;
-  if (scale >= res * 0.5 || a.img.width < 256) return a.img;
+  const { cv, w } = a.img;
+  const res = cv.width / w;
+  if (scale >= res * 0.5 || cv.width < 256) return cv;
   if (!a.half) {
-    const cv = document.createElement('canvas');
-    cv.width = Math.ceil(a.img.width / 2);
-    cv.height = Math.ceil(a.img.height / 2);
-    const c = cv.getContext('2d')!;
+    const half = document.createElement('canvas');
+    half.width = Math.ceil(cv.width / 2);
+    half.height = Math.ceil(cv.height / 2);
+    const c = half.getContext('2d')!;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(a.img, 0, 0, cv.width, cv.height);
-    a.half = cv;
+    c.drawImage(cv, 0, 0, half.width, half.height);
+    a.half = half;
   }
   return a.half;
 }
