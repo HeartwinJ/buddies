@@ -351,7 +351,7 @@ export const oddoneout: GameModule<OddState, OddAction, OddView> = {
   meta: {
     id: 'oddoneout',
     name: 'Odd One Out',
-    description: 'Everyone shares a secret word, except one. Give clues, find the odd one out, or bluff your way through.',
+    description: 'Everyone shares a secret word but one. Give clues, then find the odd one out.',
     icon: '🕵️',
     minPlayers: 3,
     maxPlayers: 12,
