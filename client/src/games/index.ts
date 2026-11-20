@@ -6,6 +6,7 @@ import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
+import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
@@ -24,6 +25,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   fourinarow: FourInARow,
   gomoku: Gomoku,
   jigsaw: Jigsaw,
+  ludo: Ludo,
   mancala: Mancala,
   memory: Memory,
   oddoneout: OddOneOut,

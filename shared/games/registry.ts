@@ -6,6 +6,7 @@ import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
+import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
 import { oddoneout } from './oddoneout.ts';
@@ -22,6 +23,7 @@ export const GAMES: GameModule[] = [
   oddoneout,
   quiz,
   findmatch,
+  ludo,
   fourinarow,
   tictactoe,
   dots,
