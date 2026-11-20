@@ -4,6 +4,8 @@ import { Checkers } from './Checkers.tsx';
 import { Dots } from './Dots.tsx';
 import { FourInARow } from './FourInARow.tsx';
 import { Gomoku } from './Gomoku.tsx';
+import { Mancala } from './Mancala.tsx';
+import { Reversi } from './Reversi.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
 
@@ -13,6 +15,8 @@ export const GAME_COMPONENTS: Record<string, ComponentType<GameProps<any>>> = {
   dots: Dots,
   fourinarow: FourInARow,
   gomoku: Gomoku,
+  mancala: Mancala,
+  reversi: Reversi,
   seabattle: SeaBattle,
   tictactoe: TicTacToe,
 };

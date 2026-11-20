@@ -1,0 +1,121 @@
+/* mancala */
+.mc {
+  --mc-wood: #c8915a;
+  --mc-wood-2: #b07a45;
+  --mc-edge: #8a5a2e;
+  --mc-hole: #8d5d31;
+  --mc-hole-2: #6f4521;
+  --mc-label: #fff6e8;
+  display: flex; flex-direction: column; align-items: center; width: 100%;
+  container-type: inline-size;
+}
+@media (prefers-color-scheme: dark) {
+  .mc {
+    --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a;
+    --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2;
+  }
+}
+
+.mc-note {
+  min-height: 1.6em; margin: -6px 0 12px; font-weight: 600; color: var(--muted); text-align: center;
+}
+.mc-note-hi {
+  color: var(--text); background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  padding: 2px 12px; border-radius: 999px;
+}
+.mc-hint { margin-top: 12px; text-align: center; }
+
+.mc-board {
+  --gap: clamp(3px, 1cqw, 10px);
+  --store-w: 1.25fr;
+  width: min(880px, 100cqw);
+  display: grid; grid-template-columns: var(--store-w) 6fr var(--store-w);
+  grid-template-areas: 'ls top rs' 'ls bottom rs';
+  gap: var(--gap); padding: calc(var(--gap) * 1.6);
+  border-radius: clamp(16px, 4cqw, 40px);
+  background:
+    repeating-linear-gradient(97deg, transparent 0 18px, rgb(0 0 0 / 4%) 18px 21px, transparent 21px 40px),
+    linear-gradient(180deg, var(--mc-wood), var(--mc-wood-2));
+  box-shadow: inset 0 0 0 3px var(--mc-edge), inset 0 2px 0 4px rgb(255 255 255 / 12%), var(--shadow);
+}
+.mc-store.left { grid-area: ls; }
+.mc-store.right { grid-area: rs; }
+.mc-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--gap); }
+.mc-row.top { grid-area: top; }
+.mc-row.bottom { grid-area: bottom; }
+
+/* pits */
+.mc-pit {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  border: 0; background: none; padding: 2px 0; margin: 0; min-width: 0; color: var(--mc-label);
+  border-radius: 999px; cursor: default; -webkit-user-select: none; user-select: none;
+}
+.mc-pit.bottom { flex-direction: column-reverse; }
+.mc-pit:disabled { opacity: 1; }
+.mc-count {
+  font-weight: 800; font-size: clamp(0.8rem, 2.4cqw, 1.15rem); line-height: 1.2;
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 1px rgb(0 0 0 / 35%);
+}
+.mc-hole {
+  position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--mc-hole-2), var(--mc-hole) 75%);
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 1px 0 rgb(255 255 255 / 18%);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.mc-pit.bottom .mc-hole { box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 0 0 2px color-mix(in srgb, var(--pc) 55%, transparent); }
+
+.mc-pit.playable { cursor: pointer; }
+.mc-pit.playable .mc-hole { box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 0 0 3px var(--pc); }
+@media (hover: hover) {
+  .mc-pit.playable:hover .mc-hole { transform: translateY(-2px); box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 0 0 3px var(--pc), 0 0 14px 2px color-mix(in srgb, var(--pc) 60%, transparent); }
+}
+.mc-pit.playable:active .mc-hole { transform: scale(0.96); }
+.mc-pit.playable:focus-visible { outline: none; }
+.mc-pit.playable:focus-visible .mc-hole { outline: 3px solid var(--mc-label); outline-offset: 2px; }
+.mc-pit.picked .mc-hole { box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 0 0 2px rgb(255 255 255 / 55%); }
+
+/* the pit/store currently being sown into */
+.mc-pit.hot .mc-hole, .mc-store.hot .mc-hole {
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 0 0 3px #fff3c4, 0 0 16px 4px rgb(255 230 140 / 70%);
+}
+.mc-pit.hot.capture .mc-hole, .mc-store.hot.capture .mc-hole {
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 40%), 0 0 0 3px var(--danger), 0 0 18px 5px color-mix(in srgb, var(--danger) 60%, transparent);
+}
+
+/* stores */
+.mc-store {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+  color: var(--mc-label); padding: 2px 0;
+}
+.mc-store .mc-hole {
+  flex: 1; aspect-ratio: auto; min-height: 120px; border-radius: 999px;
+  box-shadow: inset 0 4px 8px rgb(0 0 0 / 45%), 0 0 0 3px var(--pc);
+}
+.mc-store-count {
+  font-weight: 900; font-size: clamp(1rem, 3.4cqw, 1.7rem); line-height: 1.1;
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+.mc-store-name {
+  font-size: clamp(0.62rem, 1.7cqw, 0.8rem); font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 35%);
+}
+
+/* seeds */
+.mc-seed {
+  position: absolute; width: 17%; aspect-ratio: 1 / 0.78; margin: -6.5% 0 0 -8.5%;
+  border-radius: 50%; box-shadow: inset -1px -2px 2px rgb(0 0 0 / 35%), inset 1px 1px 1px rgb(255 255 255 / 45%);
+  animation: mc-drop 0.22s ease-out;
+}
+@keyframes mc-drop { from { transform: translateY(-40%) scale(1.4); opacity: 0; } }
+
+/* phones: taller pits so they are easier to tap */
+@container (max-width: 520px) {
+  .mc-board { --store-w: 1fr; }
+  .mc-hole { aspect-ratio: 0.66; }
+  .mc-seed { width: 21%; margin: -8% 0 0 -10.5%; }
+  .mc-store .mc-hole { min-height: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-seed { animation: none; }
+}
