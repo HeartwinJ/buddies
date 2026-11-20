@@ -166,6 +166,8 @@ export const HOW_TO: Record<string, HowTo> = {
       'Round 1 is led by whoever holds the 3♣. With 3 players only the President and Scum swap, 1 card each.',
       'Tap cards of one rank to select them; cards you can’t beat the table with are dimmed.',
       'Option: number of rounds (1, 3 or 5).',
+      'Option “2s clear the pile” (off by default): playing a 2 — or a set of 2s matching the count — ends the trick at once and you lead again.',
+      'Option “Four of a kind is a bomb” (off by default): four of a kind can be played on anything, even as a reply to a single or a 2, and ends the trick at once; you lead again.',
     ],
   },
 
