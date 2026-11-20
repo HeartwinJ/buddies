@@ -116,6 +116,23 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  president: {
+    goal: 'Get rid of your cards first to become President — also known as “Asshole” or “Scum”.',
+    steps: [
+      'The whole deck is dealt. Cards rank 3 (lowest) up to K, A, and 2 (highest); suits don’t matter.',
+      'The leader plays one card, a pair, three or four of a kind. Round the table, each player must play the same number of cards of a higher rank — or pass.',
+      'Once you pass, you sit out the rest of that trick. When everyone else has passed, whoever played last wins the trick and leads the next one.',
+      'Play until only one player has cards left. Finishing order gives the roles: President, Vice-President, Citizens, Vice-Scum and Scum.',
+      'From round 2 the Scum hands their 2 best cards to the President, who gives back any 2; the Vice-Scum and Vice-President swap 1 the same way. The Scum leads.',
+    ],
+    tips: [
+      'Points each round: the President gets one less than the number of players, down to 0 for the Scum. Most points after the last round wins.',
+      'Round 1 is led by whoever holds the 3♣. With 3 players only the President and Scum swap, 1 card each.',
+      'Tap cards of one rank to select them; cards you can’t beat the table with are dimmed.',
+      'Option: number of rounds (1, 3 or 5).',
+    ],
+  },
+
   fourinarow: {
     goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
     steps: [
