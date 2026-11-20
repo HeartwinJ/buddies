@@ -44,8 +44,8 @@ export function rotVec(x: number, y: number, rot: number): [number, number] {
 }
 
 /**
- * Clamp a group origin so the group can't be lost: the box spanned by its piece centres must come
- * within about one piece of the table (so neighbours of a piece lying at the edge can still be joined).
+ * Clamp a group origin so the group stays on the table: every piece centre of the group must lie
+ * inside the table rectangle (pieces may overhang its edge by half a piece; see `tableArea`).
  * `b` = cell bounds [minC, minR, maxC, maxR].
  */
 export function clampGroupOrigin(
@@ -73,11 +73,17 @@ export function clampGroupOrigin(
     hx = Math.max(hx, dx);
     hy = Math.max(hy, dy);
   }
-  const slack = Math.max(pw, ph) * 1.1;
+  const slack = 0;
   return [
     Math.min(Math.max(x, T.x - hx - slack), T.x + T.w - lx + slack),
     Math.min(Math.max(y, T.y - hy - slack), T.y + T.h - ly + slack),
   ];
+}
+
+/** The visible table surface: the table rectangle grown by the most a piece can overhang it. */
+export function tableArea(T: { x: number; y: number; w: number; h: number }, pw: number, ph: number) {
+  const e = Math.max(pw, ph) * (0.5 + TAB_MARGIN * 0.75);
+  return { x: T.x - e, y: T.y - e, w: T.w + 2 * e, h: T.h + 2 * e };
 }
 
 /** Small fast seeded PRNG (mulberry32). */
