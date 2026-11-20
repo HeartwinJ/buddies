@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import type { GomokuView } from '../../../shared/games/gomoku.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './gomoku.css';
 
 const MARKS = ['●', '●'];
@@ -26,6 +27,7 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
   const [preview, setPreview] = useState<number | null>(null);
   const [touchPreview, setTouchPreview] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const pointers = useSharedPointer(svgRef, { active: myTurn, from: view.seats[view.turn] });
   useEffect(() => {
     setPreview(null);
   }, [view.moves, myTurn]);
@@ -141,6 +143,7 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
           />
         )}
       </svg>
+      {pointers}
       {!over && (
         <p className="gk-hint muted small" aria-live="polite">
           {myTurn && touchPreview && preview !== null ? 'Tap the same point again to place' : myTurn ? 'Place a stone' : ' '}
