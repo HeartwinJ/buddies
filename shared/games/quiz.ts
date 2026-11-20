@@ -370,7 +370,8 @@ export const quiz: GameModule<QuizState, QuizAction, QuizView> = {
     return state;
   },
 
-  action(state, playerId, action, _random, now = Date.now()) {
+  action(state, playerId, action, _random, ctx) {
+    const now = Date.now();
     const p = state.players[playerId];
     if (!p || p.left) return { error: 'You are not playing' };
     p.away = false;
@@ -390,6 +391,8 @@ export const quiz: GameModule<QuizState, QuizAction, QuizView> = {
       if (state.phase !== 'reveal') return { error: 'Nothing to skip' };
       if (!state.nextVotes.includes(playerId)) state.nextVotes.push(playerId);
       updateHurry(state);
+      // The host can skip ahead on their own; everyone else votes (all present players → skip).
+      if (ctx?.hostId === playerId) state.hurry = true;
       return { state };
     }
     return { error: 'Unknown action' };

@@ -381,7 +381,7 @@ export class Room {
     if (!this.game || this.status !== 'playing') return 'No game in progress';
     let out: ActionReturn<unknown>;
     try {
-      out = this.game.module.action(this.game.state, id, action, Math.random, Date.now());
+      out = this.game.module.action(this.game.state, id, action, Math.random, { hostId: this.hostId });
     } catch (err) {
       console.error(`[${this.code}] action error`, err);
       return 'Server error';

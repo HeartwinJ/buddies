@@ -85,11 +85,16 @@ export interface ActionOutcome<S> {
 
 export type ActionReturn<S> = ActionOutcome<S> | { error: string };
 
+/** Room facts an action may need (e.g. host-only controls such as "skip the timer"). */
+export interface ActionContext {
+  hostId: PlayerId;
+}
+
 export interface GameModule<S = any, A = any, V = any> {
   meta: GameMeta;
   setup(ctx: SetupContext): S;
-  /** Apply a player's action. May mutate and return the same state object. `now` = server time (epoch ms). */
-  action(state: S, playerId: PlayerId, action: A, random: () => number, now?: number): ActionReturn<S>;
+  /** Apply a player's action. May mutate and return the same state object. */
+  action(state: S, playerId: PlayerId, action: A, random: () => number, ctx?: ActionContext): ActionReturn<S>;
   /** What a given player is allowed to see. playerId is null/unseated for spectators. */
   view(state: S, playerId: PlayerId | null): V;
   result(state: S): GameResult | null;

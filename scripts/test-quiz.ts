@@ -57,7 +57,17 @@ function toQuestion(s: QuizState, clock: { now: number }) {
 
 const correctOf = (s: QuizState) => s.questions[s.index].answer;
 const wrongOf = (s: QuizState) => (correctOf(s) + 1) % s.questions[s.index].options.length;
-const answer = (s: QuizState, id: string, choice: number, now: number) => quiz.action(s, id, { type: 'answer', choice }, rng(), now);
+/** Runs an action at server time `now` (the module reads Date.now()); `host` is the room host. */
+const realNow = Date.now;
+function act(s: QuizState, id: string, a: unknown, now: number, host = 'nobody') {
+  Date.now = () => now;
+  try {
+    return quiz.action(s, id, a as any, rng(), { hostId: host });
+  } finally {
+    Date.now = realNow;
+  }
+}
+const answer = (s: QuizState, id: string, choice: number, now: number) => act(s, id, { type: 'answer', choice }, now);
 
 // ---------- question bank integrity ----------
 {
@@ -163,7 +173,7 @@ const answer = (s: QuizState, id: string, choice: number, now: number) => quiz.a
   let s = toQuestion(fresh(), clock);
   const start = s.qStart;
   const end = s.qEnd;
-  const bad = (id: string, a: unknown, msg: string) => ok(isError(quiz.action(s, id, a as any, rng(), start + 100)), msg);
+  const bad = (id: string, a: unknown, msg: string) => ok(isError(act(s, id, a, start + 100)), msg);
   bad('a', { type: 'answer', choice: 4 }, 'out of range answer rejected');
   bad('a', { type: 'answer', choice: -1 }, 'negative answer rejected');
   bad('a', { type: 'answer', choice: 1.5 }, 'fractional answer rejected');
@@ -194,14 +204,21 @@ const answer = (s: QuizState, id: string, choice: number, now: number) => quiz.a
   ok(v.standings[0].id === 'a' && v.standings[0].rank === 1 && v.standings[2].id === 'c', 'standings sorted');
 
   // next votes
-  s = unwrap(quiz.action(s, 'a', { type: 'next' }, rng(), clock.now), 'a next');
+  s = unwrap(act(s, 'a', { type: 'next' }, clock.now), 'a next');
   ok(!s.hurry, 'one vote is not enough');
-  s = unwrap(quiz.action(s, 'b', { type: 'next' }, rng(), clock.now), 'b next');
-  s = unwrap(quiz.action(s, 'c', { type: 'next' }, rng(), clock.now), 'c next');
+  s = unwrap(act(s, 'b', { type: 'next' }, clock.now), 'b next');
+  s = unwrap(act(s, 'c', { type: 'next' }, clock.now), 'c next');
   ok(s.hurry && quiz.nextTick!(s) === 0, 'everyone pressed next → skip the reveal');
   s = runTick(s, clock);
   ok(s.phase === 'ready' && s.index === 1, 'skipped to the next question');
   ok(isError(answer(s, 'a', 0, clock.now)), 'answer during get-ready rejected');
+  // The host alone can skip a reveal.
+  s = toQuestion(s, clock);
+  s = runTick(s, clock);
+  s = unwrap(act(s, 'b', { type: 'next' }, clock.now, 'c'), 'b next');
+  ok(!s.hurry, 'non-host next is just a vote');
+  s = unwrap(act(s, 'c', { type: 'next' }, clock.now, 'c'), 'host next');
+  ok(s.hurry && quiz.nextTick!(s) === 0, 'host next skips the reveal');
 }
 
 // ---------- streaks ----------
@@ -295,7 +312,7 @@ const answer = (s: QuizState, id: string, choice: number, now: number) => quiz.a
   s = runTick(s, clock);
   for (const id of ['a', 'b', 'n']) s = unwrap(quiz.playerDisconnected!(s, id), 'away');
   ok(s.phase === 'question' && !s.hurry && quiz.nextTick!(s) === s.qEnd, 'nobody present: no early reveal, timer continues');
-  ok(isError(quiz.action(s, 'b', { type: 'answer', choice: 0 }, rng(), s.qEnd + 5000)) , 'late answer rejected');
+  ok(isError(act(s, 'b', { type: 'answer', choice: 0 }, s.qEnd + 5000)) , 'late answer rejected');
   const ans = answer(s, 'b', correctOf(s), s.qStart + 10);
   ok(!isError(ans) && !s.players.b.away, 'acting marks you present again');
 }
@@ -316,7 +333,7 @@ const answer = (s: QuizState, id: string, choice: number, now: number) => quiz.a
   ok(r && !r.draw && r.winners.length === 2 && r.winners.includes('a') && r.winners.includes('b'), 'tie → multiple winners');
   const v = quiz.view(s, 'c');
   ok(v.phase === 'done' && v.question === null && v.standings[0].rank === 1 && v.standings[1].rank === 1 && v.standings[2].rank === 3, 'final standings with shared rank');
-  ok(isError(quiz.action(s, 'a', { type: 'answer', choice: 0 }, rng(), clock.now)), 'no answers after the end');
+  ok(isError(act(s, 'a', { type: 'answer', choice: 0 }, clock.now)), 'no answers after the end');
 
   let solo = fresh(['a'], { count: 10 });
   while (solo.phase !== 'done') {
