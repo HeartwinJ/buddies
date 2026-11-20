@@ -157,9 +157,32 @@ export function boardProblem(b: Board): string | null {
   return null;
 }
 
+/** Do the straight segments between two jumps' squares intersect (or touch)? */
+function crosses(a: Jump, b: Jump): boolean {
+  const p = (n: number) => {
+    const c = cellOf(n);
+    return { x: c.col, y: c.row };
+  };
+  const [p1, p2, p3, p4] = [p(a.from), p(a.to), p(b.from), p(b.to)];
+  const orient = (o: typeof p1, q: typeof p1, r: typeof p1) => Math.sign((q.x - o.x) * (r.y - o.y) - (q.y - o.y) * (r.x - o.x));
+  const between = (o: typeof p1, q: typeof p1, r: typeof p1) =>
+    Math.min(o.x, q.x) <= r.x && r.x <= Math.max(o.x, q.x) && Math.min(o.y, q.y) <= r.y && r.y <= Math.max(o.y, q.y);
+  const d1 = orient(p3, p4, p1),
+    d2 = orient(p3, p4, p2),
+    d3 = orient(p1, p2, p3),
+    d4 = orient(p1, p2, p4);
+  if (d1 !== d2 && d3 !== d4 && d1 * d2 <= 0 && d3 * d4 <= 0) return true;
+  return (
+    (d1 === 0 && between(p3, p4, p1)) ||
+    (d2 === 0 && between(p3, p4, p2)) ||
+    (d3 === 0 && between(p1, p2, p3)) ||
+    (d4 === 0 && between(p1, p2, p4))
+  );
+}
+
 /**
  * A random but fair-ish layout: 8–9 ladders and 8–10 snakes, no shared endpoints (so no chains),
- * nothing on square 1 or 100, every snake/ladder spans 1–6 rows. Same seed → same board.
+ * nothing on square 1 or 100, every snake/ladder spans 1–6 rows, ladders never cross. Same seed → same board.
  */
 export function randomBoard(seed: string): Board {
   const rnd = seededRandom(seed.toLowerCase());
@@ -179,6 +202,10 @@ export function randomBoard(seed: string): Board {
       const low = lowRow * SIDE + int(1, SIDE);
       const high = (lowRow + span) * SIDE + int(1, SIDE);
       if (used.has(low) || used.has(high)) continue;
+      // Keep them fairly upright: no long flat diagonals across the board.
+      if (Math.abs(cellOf(low).col - cellOf(high).col) > Math.min(4, span + 2)) continue;
+      // Ladders never cross each other (snakes may wind over anything).
+      if (ladder && board.ladders.some((l) => crosses(l, { from: low, to: high }))) continue;
       const j = ladder ? { from: low, to: high } : { from: high, to: low };
       (ladder ? board.ladders : board.snakes).push(j);
       used.add(low);

@@ -169,9 +169,10 @@ ok(CLASSIC.ladders.length === 9 && CLASSIC.snakes.length === 10, 'classic board:
     if (boardProblem(b)) bad++;
     for (const j of [...b.ladders, ...b.snakes]) if (j.from === 1 || j.to === 1 || j.from === 100 || j.to === 100) bad++;
     if (b.ladders.length < 8 || b.snakes.length < 8) bad++;
+    for (const j of [...b.ladders, ...b.snakes]) if (Math.abs(cellOf(j.from).col - cellOf(j.to).col) > 4) bad++;
     for (const j of [...b.ladders, ...b.snakes]) if (Math.floor((j.from - 1) / 10) === Math.floor((j.to - 1) / 10)) bad++;
   }
-  ok(bad === 0, '2000 random boards are valid (no chains, nothing on 1/100, 8+ of each, each spans rows)');
+  ok(bad === 0, '2000 random boards are valid (no chains, nothing on 1/100, 8+ of each, each spans rows, no flat diagonals)');
   ok(fallback === 0, 'generator never needs the classic fallback');
   ok(boardProblem({ ladders: [{ from: 5, to: 30 }], snakes: [{ from: 30, to: 2 }] }) !== null, 'shared endpoint rejected');
   ok(boardProblem({ ladders: [{ from: 8, to: 5 }], snakes: [] }) !== null, 'downward ladder rejected');

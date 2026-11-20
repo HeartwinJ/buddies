@@ -428,7 +428,7 @@ export function Snakes({ view, room, me, send, nameOf }: GameProps<SnakesView>) 
         : `${nameOf(view.seats[view.turn])}’s turn`;
 
   return (
-    <div className="sl">
+    <div className={`sl ${over ? 'over' : ''}`}>
       <div className="sl-grid">
         <div className="sl-board-wrap">
           <svg className="sl-board" viewBox={`0 0 ${W} ${W}`} role="img" aria-label="Snakes and Ladders board">
