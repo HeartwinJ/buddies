@@ -5,6 +5,7 @@ import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
 import { mancala } from './mancala.ts';
+import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
 import { seabattle } from './seabattle.ts';
 import { tictactoe } from './tictactoe.ts';
@@ -12,6 +13,7 @@ import { tictactoe } from './tictactoe.ts';
 /** All playable games, in lobby display order (imports above stay alphabetical). */
 export const GAMES: GameModule[] = [
   jigsaw,
+  quiz,
   fourinarow,
   tictactoe,
   dots,
