@@ -71,6 +71,7 @@ export class Room {
   disposed = false;
   private chatSeq = 0;
   private emptyTimer?: NodeJS.Timeout;
+  private tickTimer?: NodeJS.Timeout;
 
   constructor(
     readonly code: string,
@@ -204,6 +205,7 @@ export class Room {
   dispose() {
     this.disposed = true;
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
+    if (this.tickTimer) clearTimeout(this.tickTimer);
     for (const p of this.players.values()) if (p.leaveTimer) clearTimeout(p.leaveTimer);
   }
 
@@ -274,6 +276,7 @@ export class Room {
   toLobby() {
     this.status = 'lobby';
     this.game = null;
+    this.scheduleTick();
     this.revision++;
     this.hooks.onStatus?.(this);
     this.broadcast();
@@ -285,8 +288,47 @@ export class Room {
     this.status = 'playing';
     this.revision++;
     this.checkResult();
+    this.scheduleTick();
     this.hooks.onStatus?.(this);
     this.broadcast();
+  }
+
+  // ---------- timers (GameModule.nextTick / tick) ----------
+
+  private scheduleTick() {
+    if (this.tickTimer) clearTimeout(this.tickTimer);
+    this.tickTimer = undefined;
+    const g = this.game;
+    if (!g || this.status !== 'playing' || this.disposed || !g.module.tick || !g.module.nextTick) return;
+    let at: number | null;
+    try {
+      at = g.module.nextTick(g.state);
+    } catch (err) {
+      console.error(`[${this.code}] nextTick error`, err);
+      return;
+    }
+    if (at == null || !Number.isFinite(at)) return;
+    // setTimeout caps at ~24.8 days; re-check periodically for anything further out.
+    const delay = Math.min(Math.max(0, at - Date.now()), 2 ** 31 - 1);
+    this.tickTimer = setTimeout(() => this.runTick(), delay);
+  }
+
+  private runTick() {
+    this.tickTimer = undefined;
+    const g = this.game;
+    if (!g || this.status !== 'playing' || !g.module.tick) return;
+    let out: ActionReturn<unknown>;
+    try {
+      out = g.module.tick(g.state, Date.now(), Math.random);
+    } catch (err) {
+      console.error(`[${this.code}] tick error`, err);
+      return;
+    }
+    if (isError(out)) {
+      this.scheduleTick();
+      return;
+    }
+    this.applyOutcome('', out);
   }
 
   // ---------- snapshots (games with meta.persistent) ----------
@@ -326,6 +368,7 @@ export class Room {
     } else {
       this.game.seats = snap.game.seats ?? [];
     }
+    this.scheduleTick();
     this.checkEmpty();
     return true;
   }
@@ -350,6 +393,7 @@ export class Room {
     this.revision++;
     for (const ev of out.events ?? []) this.emitEvent(actor, ev);
     const ended = this.checkResult();
+    this.scheduleTick();
     if (broadcast && (!out.skipView || ended)) this.broadcast();
   }
 
@@ -382,6 +426,8 @@ export class Room {
     if (!this.game) return;
     this.game.result = result;
     this.status = 'ended';
+    if (this.tickTimer) clearTimeout(this.tickTimer);
+    this.tickTimer = undefined;
     const gid = this.game.module.meta.id;
     const tally = (this.scores[gid] ??= {});
     if (!result.draw) for (const w of result.winners) tally[w] = (tally[w] ?? 0) + 1;
@@ -435,6 +481,7 @@ export class Room {
           }
         : null,
       scores: this.scores,
+      now: Date.now(),
     };
   }
 

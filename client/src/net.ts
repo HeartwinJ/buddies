@@ -101,7 +101,21 @@ socket.on('connect', () => {
   if (wantedRoom) void joinRoom(wantedRoom);
 });
 socket.on('disconnect', () => set({ connected: false }));
-socket.on('room:state', (room) => set({ room }));
+/** Estimated (server clock − local clock) in ms, from the `now` stamp on room updates. */
+let clockOffset = 0;
+socket.on('room:state', (room) => {
+  if (typeof room.now === 'number') {
+    const sample = room.now - Date.now();
+    // Smooth, but jump straight to the first sample. Network latency biases this slightly low (by ~½ RTT).
+    clockOffset = clockOffset === 0 ? sample : clockOffset * 0.8 + sample * 0.2;
+  }
+  set({ room });
+});
+
+/** The server's current time (epoch ms) — use for countdowns against deadlines stored in game state. */
+export function serverNow(): number {
+  return Date.now() + clockOffset;
+}
 socket.on('chat:history', (chat) => set({ chat }));
 socket.on('chat:message', (msg) => {
   set({ chat: [...state.chat, msg].slice(-100) });

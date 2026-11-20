@@ -96,6 +96,14 @@ export interface GameModule<S = any, A = any, V = any> {
   playerLeft?(state: S, playerId: PlayerId): ActionReturn<S>;
   /** A seated player lost their last connection (they keep their seat for a grace period). E.g. release locks. */
   playerDisconnected?(state: S, playerId: PlayerId): ActionReturn<S>;
+  /**
+   * Timers (round countdowns, reveal phases…). After every state change the server asks nextTick(state) for
+   * the epoch-ms time at which tick() should run (null = no timer) and schedules exactly one timer.
+   * tick() runs with the current time; it returns a new state like action() (events/skipView allowed).
+   * Store deadlines in state as epoch ms; clients render countdowns with useCountdown() (client/src/games/common.tsx).
+   */
+  nextTick?(state: S): number | null;
+  tick?(state: S, now: number, random: () => number): ActionReturn<S>;
 }
 
 export function isError<S>(r: ActionReturn<S>): r is { error: string } {

@@ -34,6 +34,8 @@ export interface RoomView {
   selectedGame: string | null;
   options: Record<string, string | number>;
   game: GameSession | null;
+  /** Server clock (epoch ms) when this view was sent; clients derive a clock offset for countdowns. */
+  now: number;
   /** Wins per player per game id for this room: scores[gameId][playerId]. */
   scores: Record<string, Record<PlayerId, number>>;
 }

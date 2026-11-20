@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { play, type SoundName } from '../sound.ts';
+import { serverNow } from '../net.ts';
 import './duo.css';
 
 /** Shared header for 2-player turn-based games: shows both players, their marks, and whose turn it is. */
@@ -103,4 +104,19 @@ export function useTurnAlert(isMyTurn: boolean) {
       stripPrefix();
     };
   }, []);
+}
+
+/**
+ * Milliseconds left until `deadline` (server epoch ms, e.g. from game state), re-rendering ~4×/second.
+ * Returns null when there is no deadline. Never negative.
+ */
+export function useCountdown(deadline: number | null | undefined): number | null {
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (deadline == null) return;
+    const t = setInterval(() => force((n) => n + 1), 250);
+    return () => clearInterval(t);
+  }, [deadline]);
+  if (deadline == null) return null;
+  return Math.max(0, deadline - serverNow());
 }
