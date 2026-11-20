@@ -7,6 +7,7 @@ import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
 import { mancala } from './mancala.ts';
 import { oddoneout } from './oddoneout.ts';
+import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
 import { seabattle } from './seabattle.ts';
 import { tictactoe } from './tictactoe.ts';
@@ -16,6 +17,7 @@ export const GAMES: GameModule[] = [
   jigsaw,
   draw,
   oddoneout,
+  quiz,
   fourinarow,
   tictactoe,
   dots,

@@ -105,15 +105,21 @@ export class Room {
     } else if (p.name !== name) {
       p.name = name;
     }
+    const wasAway = !p.connected;
     // Join-mid-game games seat newcomers, and members who weren't seated (e.g. offline when the game started).
+    let seatedNow = false;
     if (this.game && this.status === 'playing' && this.game.module.meta.joinMidGame && !this.game.seats.includes(id)) {
       this.game.seats.push(id);
+      seatedNow = true;
       if (this.game.module.playerJoined) this.applyOutcome(id, this.game.module.playerJoined(this.game.state, id));
     }
     if (p.leaveTimer) clearTimeout(p.leaveTimer);
     p.leaveTimer = undefined;
     p.sockets.add(socketId);
     p.connected = true;
+    if (wasAway && !seatedNow && this.game && this.status === 'playing' && this.game.seats.includes(id) && this.game.module.playerReconnected) {
+      this.applyOutcome(id, this.game.module.playerReconnected(this.game.state, id), false);
+    }
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     this.emptyTimer = undefined;
     if (!this.players.get(this.hostId)?.connected) this.hostId = id;
@@ -254,7 +260,7 @@ export class Room {
     // Join-mid-game games also take everyone who arrived after the last game ended.
     if (mod.meta.joinMidGame) for (const p of this.players.values()) if (p.connected && !seats.includes(p.id)) seats.push(p.id);
     if (seats.length < mod.meta.minPlayers) return 'Not enough players';
-    this.begin(mod, [...seats.slice(1), seats[0]], opts);
+    this.begin(mod, [...seats.slice(1), seats[0]], opts, this.game.state);
     return null;
   }
 
@@ -285,8 +291,8 @@ export class Room {
     this.broadcast();
   }
 
-  private begin(mod: GameModule, seats: PlayerId[], options: Record<string, string | number> = this.options) {
-    const state = mod.setup({ players: seats, options, random: Math.random });
+  private begin(mod: GameModule, seats: PlayerId[], options: Record<string, string | number> = this.options, previous?: unknown) {
+    const state = mod.setup({ players: seats, options, random: Math.random, previous });
     this.game = { module: mod, state, seats, result: null };
     this.status = 'playing';
     this.revision++;

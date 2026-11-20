@@ -1,4 +1,9 @@
 import { prepareJigsaw } from './images.ts';
+import { setQuizBank } from '../../shared/games/quiz.ts';
+import { QUIZ_QUESTIONS } from '../../shared/games/quiz-questions.ts';
+
+// The quiz bank is server-only (kept out of the client bundle so answers can't be looked up).
+setQuizBank(QUIZ_QUESTIONS);
 
 export interface PrepareResult {
   /** Options passed to the module's setup() (the room's selected options stay unchanged). */

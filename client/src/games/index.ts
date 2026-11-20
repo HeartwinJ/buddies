@@ -7,6 +7,7 @@ import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
 import { Mancala } from './Mancala.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
+import { Quiz } from './Quiz.tsx';
 import { Reversi } from './Reversi.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
@@ -21,6 +22,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   jigsaw: Jigsaw,
   mancala: Mancala,
   oddoneout: OddOneOut,
+  quiz: Quiz,
   reversi: Reversi,
   seabattle: SeaBattle,
   tictactoe: TicTacToe,
