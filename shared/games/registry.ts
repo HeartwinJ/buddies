@@ -3,6 +3,7 @@ import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
 import { fourinarow } from './fourinarow.ts';
+import { gofish } from './gofish.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
 import { mancala } from './mancala.ts';
@@ -18,6 +19,7 @@ export const GAMES: GameModule[] = [
   draw,
   oddoneout,
   quiz,
+  gofish,
   fourinarow,
   tictactoe,
   dots,

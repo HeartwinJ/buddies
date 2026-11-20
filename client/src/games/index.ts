@@ -3,6 +3,7 @@ import { Checkers } from './Checkers.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
 import { FourInARow } from './FourInARow.tsx';
+import { GoFish } from './GoFish.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
 import { Mancala } from './Mancala.tsx';
@@ -18,6 +19,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   dots: Dots,
   draw: Draw,
   fourinarow: FourInARow,
+  gofish: GoFish,
   gomoku: Gomoku,
   jigsaw: Jigsaw,
   mancala: Mancala,

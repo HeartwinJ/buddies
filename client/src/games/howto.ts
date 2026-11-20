@@ -82,6 +82,22 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  gofish: {
+    goal: 'Collect the most books — sets of all four cards of one rank.',
+    steps: [
+      'Everyone gets 7 cards (5 with 4 or more players); the rest form the pond.',
+      'On your turn, tap a card to choose its rank, pick a player, and ask them for that rank. You can only ask for a rank you already hold.',
+      'If they have any, they must hand over all of them and you go again.',
+      'If not — Go fish! You draw a card from the pond. If it’s the rank you asked for, you go again; otherwise the turn passes.',
+      'Four of a kind is laid down as a book automatically. The game ends when all 13 books are made.',
+    ],
+    tips: [
+      'If your hand runs out you draw a card on your turn; if the pond is empty too, you sit out.',
+      'Everyone can see who asked whom for what — use it to work out who holds which ranks.',
+      'Ties on books share the win.',
+    ],
+  },
+
   fourinarow: {
     goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
     steps: [
