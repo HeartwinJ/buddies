@@ -12,6 +12,7 @@ import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
 import { oddoneout } from './oddoneout.ts';
+import { poker } from './poker.ts';
 import { president } from './president.ts';
 import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
@@ -32,6 +33,7 @@ export const GAMES: GameModule[] = [
   gofish,
   rummy,
   president,
+  poker,
   fourinarow,
   tictactoe,
   dots,

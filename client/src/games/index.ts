@@ -12,6 +12,7 @@ import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
+import { Poker } from './Poker.tsx';
 import { President } from './President.tsx';
 import { Quiz } from './Quiz.tsx';
 import { Reversi } from './Reversi.tsx';
@@ -35,6 +36,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   mancala: Mancala,
   memory: Memory,
   oddoneout: OddOneOut,
+  poker: Poker,
   president: President,
   quiz: Quiz,
   reversi: Reversi,

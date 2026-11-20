@@ -169,6 +169,24 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  poker: {
+    goal: 'Win all the chips (Texas Hold’em — just for fun, no real money). Run out of chips and you’re out.',
+    steps: [
+      'Each hand, the two players after the dealer button post the small and big blinds. Everyone gets two private cards.',
+      'Betting goes round the table: fold, check (if there’s nothing to call), call, bet or raise, or go all in.',
+      'Then three shared cards are dealt (the flop) and there’s another round of betting; then a fourth card (the turn), betting; and a fifth (the river), betting.',
+      'If everyone else folds, you win the pot. Otherwise the hands are shown: the best five-card hand from your two cards plus the five on the table wins.',
+      'Hands, best first: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card. A-2-3-4-5 counts as a straight.',
+    ],
+    tips: [
+      'A raise must be at least as big as the last bet or raise in that round (at least the big blind).',
+      'Going all in for less than the bet still lets you win what you matched: the extra goes in a side pot for the others.',
+      'Split pots are shared evenly; an odd chip goes to the first winner left of the dealer.',
+      'Two players: the dealer posts the small blind and acts first before the flop.',
+      'Options: starting chips, and how often the blinds double. Press Next hand to skip the pause between hands.',
+    ],
+  },
+
   fourinarow: {
     goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
     steps: [

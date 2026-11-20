@@ -1,0 +1,81 @@
+/* Poker (Texas Hold'em) */
+.pk { --pk-chip: #e0a800; }
+:root[data-theme='dark'] .pk { --pk-chip: #f2c94c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .pk { --pk-chip: #f2c94c; }
+}
+
+.pk-head { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: center; color: var(--muted); font-weight: 600; }
+.pk-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.pk-muted { color: var(--muted); }
+
+.pk-badge {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px;
+  font-size: 0.68rem; font-weight: 900; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+}
+.pk-badge.dealer { background: #fff; color: #1d1a2b; border-color: #c9c3da; }
+.pk-chips { color: var(--text); font-variant-numeric: tabular-nums; }
+.pk-chips::before, .pk-mychips::before {
+  content: ''; display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 4px; vertical-align: -0.05em;
+  background: radial-gradient(circle, var(--pk-chip) 45%, transparent 47%), repeating-conic-gradient(var(--pk-chip) 0 30deg, #fff 30deg 60deg);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
+}
+.pk-bet {
+  font-variant-numeric: tabular-nums; font-weight: 800; font-size: 0.8rem; padding: 1px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pk-chip) 22%, var(--surface)); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--pk-chip) 55%, var(--border));
+}
+.pk-backs { display: inline-flex; }
+.pk-backs .pc-mini + .pc-mini { margin-left: -5px; }
+
+.pk-felt { flex-direction: column; gap: 10px; }
+.pk-board { display: flex; gap: 8px; justify-content: center; }
+.pk-pot { font-weight: 700; font-size: 1.05rem; }
+.pk-pot strong { font-variant-numeric: tabular-nums; }
+.pk-felt .ct-log { align-items: center; text-align: center; }
+
+.pk-result { display: flex; flex-direction: column; gap: 4px; align-items: stretch; width: min(520px, 100%); }
+.pk-res-row {
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 10px; background: rgb(0 0 0 / 16%);
+  flex-wrap: wrap; justify-content: center;
+}
+.pk-res-row .pc-row { gap: 2px; }
+.pk-res-row.win { background: rgb(255 215 80 / 22%); font-weight: 700; }
+.pk-res-name { font-weight: 700; min-width: 5ch; }
+.pk-res-hand { flex: 1; min-width: 0; }
+.pk-res-won { font-weight: 900; color: #ffe08a; font-variant-numeric: tabular-nums; }
+.pk-res-pots { display: flex; flex-direction: column; align-items: center; font-size: 0.85rem; opacity: 0.85; }
+.pk-next { align-self: center; }
+
+.pk-mine.turn { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent), var(--shadow); }
+.pk-me { display: inline-flex; align-items: center; gap: 6px; }
+.pk-mychips { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.pk-mine .ct-prompt { flex: 1; text-align: right; }
+.pk-mine-body { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.pk-hole { display: flex; gap: 6px; padding: 4px; }
+.pk-hole.folded { opacity: 0.45; filter: grayscale(0.6); }
+.pk-actions { display: flex; flex-direction: column; gap: 8px; flex: 1 1 320px; min-width: 0; max-width: 520px; }
+.pk-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pk-row > .btn { flex: 1 1 auto; min-height: 44px; }
+.pk-allin { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
+.pk-raise input[type='range'] { flex: 1 1 140px; min-width: 120px; accent-color: var(--primary); }
+.pk-presets { display: flex; gap: 4px; }
+.pk-presets .btn.on { border-color: var(--primary); color: var(--primary); }
+
+@media (max-width: 600px) {
+  .pk-board { gap: 4px; }
+  .pk-mine .ct-mine-head { flex-direction: column; align-items: stretch; }
+  .pk-mine .ct-prompt { text-align: center; }
+  .pk-mine-body { gap: 8px; }
+  .pk-row > .btn { padding: 8px 10px; font-size: 0.92rem; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .pk-board .pc-md { --pc-w: 40px; }
+  .pk-felt { gap: 6px; }
+  .pk-hole .pc-lg { --pc-w: 50px; }
+  .pk-row > .btn { min-height: 36px; padding: 6px 10px; }
+  .pk-result { gap: 2px; }
+  .pk-res-row { padding: 2px 8px; }
+  .pk-res-row .pc-row { display: none; }
+}
+.pk-mine.ended .pk-hole .pc { --pc-w: 44px; }
