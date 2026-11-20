@@ -1,0 +1,161 @@
+/* Ludo */
+.lu {
+  --lu-c0: #e5484d;
+  --lu-c1: #2fa36b;
+  --lu-c2: #f2b705;
+  --lu-c3: #3b82f6;
+  --lu-board: #f3eee4;
+  --lu-cell: #ffffff;
+  --lu-line: #cbc3b4;
+  --lu-yard-in: #ffffff;
+  --lu-ink: #3a3352;
+  /* Size container: the board shrinks to the stage (e.g. when the result bar appears). */
+  container-type: size;
+  width: 100%; height: 100%; min-height: 0;
+}
+.lu-wrap {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center;
+  --lu-size: min(640px, calc(100cqw - 12px), calc(100cqh - 150px));
+}
+/* Dark: an explicit dark choice, or system dark unless light was chosen. */
+:root[data-theme='dark'] .lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
+}
+
+/* players */
+.lu-players {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; max-width: var(--lu-size);
+}
+.lu-player {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 4px 10px; border-radius: 999px; border: 2px solid transparent;
+  background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 0.92rem;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.lu-player.active { border-color: var(--pc); transform: translateY(-1px); }
+.lu-player.won { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 18%, var(--surface)); }
+.lu-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--pc); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 20%); }
+.lu-name { min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-you { color: var(--muted); font-weight: 500; font-size: 0.85em; }
+.lu-home, .lu-score { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85em; }
+.lu-home::before { content: '🏠 '; }
+
+/* board */
+.lu-board {
+  position: relative; flex: none; width: var(--lu-size); aspect-ratio: 1;
+  border-radius: 12px; overflow: hidden; box-shadow: var(--shadow), 0 0 0 3px var(--lu-line);
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.lu-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lu-bg { fill: var(--lu-board); }
+.lu-cell { fill: var(--lu-cell); stroke: var(--lu-line); stroke-width: 0.04; }
+.lu-cell.homecol, .lu-cell.start { stroke: color-mix(in srgb, var(--lu-line) 60%, #000 10%); }
+.lu-yard-bg { fill: var(--yc); }
+.lu-yard-in { fill: var(--lu-yard-in); }
+.lu-spot { fill: color-mix(in srgb, var(--yc) 28%, var(--lu-yard-in)); stroke: color-mix(in srgb, var(--yc) 60%, transparent); stroke-width: 0.06; }
+.lu-yard.unused .lu-yard-bg { fill: color-mix(in srgb, var(--yc) 35%, var(--lu-board)); }
+.lu-yard.active .lu-yard-in { stroke: var(--yc); stroke-width: 0.12; animation: lu-yard-pulse 1.6s ease-in-out infinite; }
+@keyframes lu-yard-pulse { 50% { stroke-width: 0.3; } }
+.lu-star { font-size: 0.72px; text-anchor: middle; dominant-baseline: middle; fill: color-mix(in srgb, var(--lu-ink) 45%, transparent); }
+.lu-arrow { font-size: 0.6px; text-anchor: middle; dominant-baseline: middle; fill: rgb(255 255 255 / 85%); }
+.lu-tri { stroke: var(--lu-line); stroke-width: 0.04; }
+
+/* tokens */
+.lu-token {
+  position: absolute; z-index: 2; width: calc(100% / 15 * 0.78); aspect-ratio: 1; padding: 0; margin: 0;
+  translate: -50% -50%; scale: var(--sc, 1); border: 0; border-radius: 50%; cursor: default;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 85%) 0 22%, transparent 23%),
+    radial-gradient(circle at 35% 30%, rgb(255 255 255 / 45%), transparent 60%),
+    var(--pc);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%), 0 2px 0 1px rgb(0 0 0 / 35%), 0 3px 6px rgb(0 0 0 / 25%);
+  transition: left 0.14s ease-out, top 0.14s ease-out, scale 0.15s;
+}
+.lu-token:disabled { opacity: 1; }
+.lu-token.hot { z-index: 5; animation: lu-hop 0.16s ease-out; }
+.lu-token.flying { z-index: 4; transition: left 0.55s cubic-bezier(0.4, 0, 0.3, 1), top 0.55s cubic-bezier(0.4, 0, 0.3, 1); animation: lu-spin 0.55s ease-in-out; }
+.lu-token.last { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--lu-ink), 0 3px 6px rgb(0 0 0 / 25%); }
+@keyframes lu-hop { 40% { translate: -50% -78%; } }
+@keyframes lu-spin { 50% { transform: scale(1.35) rotate(180deg); } }
+
+.lu-token.movable {
+  z-index: 6; cursor: pointer;
+  animation: lu-glow 1s ease-in-out infinite;
+}
+@keyframes lu-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--pc), 0 2px 6px rgb(0 0 0 / 30%); }
+  50% { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--pc), 0 0 14px 6px color-mix(in srgb, var(--pc) 70%, transparent); translate: -50% -60%; }
+}
+@media (hover: hover) {
+  .lu-token.movable:hover { scale: calc(var(--sc, 1) * 1.15); }
+}
+.lu-token.movable:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.lu-board.choosing .lu-token:not(.movable) { filter: saturate(0.6) brightness(0.92); }
+
+.lu-target {
+  position: absolute; z-index: 1; width: calc(100% / 15 * 0.8); aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; border: 3px dashed var(--pc); pointer-events: none;
+  background: color-mix(in srgb, var(--pc) 25%, transparent);
+}
+
+/* die + status */
+.lu-panel {
+  display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 10px; max-width: var(--lu-size); min-height: 64px;
+}
+.lu-note { font-weight: 600; color: var(--muted); text-align: center; }
+.lu-note.hi { color: var(--text); background: color-mix(in srgb, var(--primary) 14%, var(--surface)); padding: 2px 12px; border-radius: 999px; }
+.lu-hint { flex-basis: 100%; text-align: center; margin-top: -6px; }
+
+.lu-die {
+  flex: none; width: 58px; height: 58px; padding: 8px; margin: 0;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center;
+  border-radius: 14px; border: 0; cursor: default;
+  background: #fffdf8; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 12%), 0 0 0 3px var(--dc), var(--shadow);
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.lu-die:disabled { opacity: 1; }
+.lu-pip { width: 10px; height: 10px; border-radius: 50%; }
+.lu-pip.on { background: #2b2540; }
+.lu-die.live { cursor: pointer; animation: lu-die-wiggle 1.4s ease-in-out infinite; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 12%), 0 0 0 3px var(--dc), 0 0 16px 4px color-mix(in srgb, var(--dc) 60%, transparent); }
+.lu-die.live:active { transform: scale(0.92); }
+.lu-die.live:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.lu-die.rolling { animation: lu-tumble 0.56s cubic-bezier(0.3, 0.7, 0.4, 1); }
+@keyframes lu-die-wiggle { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-8deg); } 86% { transform: rotate(7deg); } 94% { transform: rotate(-3deg); } }
+@keyframes lu-tumble {
+  0% { transform: translateY(0) rotate(0) scale(1); }
+  30% { transform: translateY(-18px) rotate(200deg) scale(1.1); }
+  60% { transform: translateY(0) rotate(330deg) scale(0.95); }
+  80% { transform: translateY(-5px) rotate(360deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+
+/* Wide stages (laptops, phones sideways): panel beside the board. */
+@container (min-aspect-ratio: 5/4) and (min-width: 520px) {
+  .lu-wrap {
+    display: grid; grid-template-columns: minmax(0, 240px) auto; grid-template-rows: auto 1fr;
+    column-gap: 20px; justify-content: center; align-content: center; align-items: start;
+    --lu-size: min(760px, calc(100cqh - 12px), calc(100cqw - 272px));
+  }
+  .lu-players { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; flex-wrap: nowrap; margin: 6px 0 0; }
+  .lu-player { border-radius: 12px; }
+  .lu-home { margin-left: auto; }
+  .lu-board { grid-column: 2; grid-row: 1 / 3; margin: 6px; }
+  .lu-panel { grid-column: 1; grid-row: 2; flex-direction: column; justify-content: flex-start; margin-top: 18px; }
+  .lu-die { width: 72px; height: 72px; padding: 10px; }
+  .lu-pip { width: 12px; height: 12px; }
+  .lu-hint { margin-top: -4px; }
+}
+@container (max-width: 420px) {
+  .lu-player { padding: 3px 8px; font-size: 0.84rem; gap: 4px; }
+  .lu-name { max-width: 7em; }
+  .lu-wrap { --lu-size: min(640px, calc(100cqw - 8px), calc(100cqh - 140px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lu-token { transition: none; }
+  .lu-token.hot, .lu-token.flying, .lu-die.rolling, .lu-die.live, .lu-yard.active .lu-yard-in { animation: none; }
+  .lu-token.movable { animation: none; box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--pc); }
+}
