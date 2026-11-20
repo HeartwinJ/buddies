@@ -73,7 +73,7 @@
 .mem-card.matched:not(.fresh) { opacity: 0.72; }
 .mem-card.fresh { animation: mem-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.3s both; }
 @keyframes mem-pop { 50% { transform: scale(1.12); } }
-.mem-card.miss .mem-front { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.mem-card.miss .mem-front { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); border-style: dashed; }
 .mem-card.miss { animation: mem-shake 0.4s ease-in-out 0.45s; }
 @keyframes mem-shake {
   25% { transform: translateX(-4px) rotate(-2deg); }
@@ -88,7 +88,7 @@
 }
 /* Short landscape phones: scoreboard in a column on the left, grid on the right. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .mem { display: grid; grid-template-columns: minmax(0, 200px) 1fr; grid-template-rows: auto 1fr; column-gap: 14px; }
+  .mem { display: grid; grid-template-columns: minmax(0, 200px) 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; }
   .mem-players { flex-direction: column; align-items: stretch; flex-wrap: nowrap; grid-column: 1; }
   .mem-player { padding: 3px 8px; }
   .mem-score { margin-left: auto; }
