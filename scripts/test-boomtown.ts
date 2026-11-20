@@ -1,4 +1,5 @@
 // Unit tests for the Boomtown module (no server). Run: npx tsx scripts/test-boomtown.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import {
   boomtown as G,
   clock,
@@ -439,6 +440,42 @@ ok(SPACES.filter((x) => x.kind === 'street').every((x) => x.rents!.length === 6)
   }
   ok(games === 30, `30 random games finish (${games})`);
   ok(busts > 0, `random games include bankruptcies (${busts})`);
+}
+
+
+// ---------- turn timer (option) ----------
+{
+  const TT = withTurnTimer(G);
+  const s = TT.setup({ players: P, options: { cash: 1500, limit: 'none', auctions: 'on', turnTimer: 30 }, random: rnd });
+  const c = turnClockOf(s)!;
+  ok(c.player === 'ann', 'timer: ann is on the clock');
+  dice(1, 2);
+  TT.tick!(s, c.deadline!, rnd);
+  ok(P_(s, 'ann').pos === 3 && s.phase === 'auction' && c.player === null, 'timer: out of time → rolled, declined the buy, auction runs on its own timer');
+  TT.tick!(s, s.auction!.deadline, rnd);
+  ok(s.phase === 'done' && c.player === 'ann', 'timer: after the auction ann is on the clock to end her turn');
+  TT.tick!(s, c.deadline!, rnd);
+  ok(s.turn === 1 && s.phase === 'roll' && c.player === 'ben', 'timer: out of time → turn ended');
+
+  // A debt that mortgaging can cover is paid; no bankruptcy.
+  const d = mk();
+  P_(d, 'ann').cash = 10;
+  d.props[31] = { owner: 'ann', level: 0, mortgaged: false };
+  d.debts = [{ from: 'ann', to: 'ben', amount: 100, reason: 'rent' }];
+  startTurnClock(TT, d, 30_000);
+  ok(turnClockOf(d)!.player === 'ann', 'timer: the debtor is on the clock');
+  dice(1, 2);
+  TT.tick!(d, turnClockOf(d)!.deadline!, rnd);
+  ok(!P_(d, 'ann').bankrupt && d.props[31].mortgaged && P_(d, 'ben').cash === 1600, 'timer: debt paid by mortgaging, not bankruptcy');
+
+  // A debt that can't be covered → bankrupt (the usual rule).
+  const e = mk();
+  P_(e, 'ann').cash = 10;
+  e.props[1] = { owner: 'ann', level: 0, mortgaged: false };
+  e.debts = [{ from: 'ann', to: null, amount: 500, reason: 'tax' }];
+  startTurnClock(TT, e, 30_000);
+  TT.tick!(e, turnClockOf(e)!.deadline!, rnd);
+  ok(P_(e, 'ann').bankrupt && turnClockOf(e)!.player === 'ben', 'timer: debt that can’t be raised → bankrupt, next player up');
 }
 
 if (failed) {

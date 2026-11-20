@@ -1,4 +1,5 @@
 // Unit tests for the Snakes and Ladders module. Run: npx tsx scripts/test-snakes.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import {
   AUTO_ROLL_MS,
   CLASSIC,
@@ -201,6 +202,22 @@ ok(CLASSIC.ladders.length === 9 && CLASSIC.snakes.length === 10, 'classic board:
     total += s.moveNo;
   }
   ok(true, `600 random games all finish (avg ${Math.round(total / 600)} rolls)`);
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(snakes);
+  const s = T.setup({ players: P, options: { turnTimer: 30 }, random: Math.random });
+  const c = turnClockOf(s)!;
+  ok(c.player === 'alice' && c.deadline != null, 'timer: first player is on the clock');
+  const r = T.tick!(s, c.deadline!, die(3));
+  ok(!isError(r) && s.moveNo === 1 && s.moves[0].auto && s.pos[0] === 3, 'timer: out of time → rolled automatically');
+  ok(c.player === 'bob' && c.strikes.alice === 1, 'timer: next player is on the clock');
+  const off = T.setup({ players: P, options: {}, random: Math.random });
+  ok(!turnClockOf(off) && T.nextTick!(off) === null, 'timer off by default');
+  T.playerDisconnected!(off, 'alice');
+  ok(T.nextTick!(off) != null, 'timer off: disconnected players are still auto-rolled');
 }
 
 if (failed) {

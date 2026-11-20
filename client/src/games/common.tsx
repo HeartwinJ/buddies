@@ -171,7 +171,14 @@ export function TurnTimer({ clock, room }: { clock: TurnClockView | null | undef
     >
       <span aria-hidden>⏱</span>
       <span className="turn-timer-who">
-        {who}
+        {mine ? (
+          <>
+            <span className="turn-timer-long">Your turn</span>
+            <span className="turn-timer-short">You</span>
+          </>
+        ) : (
+          name
+        )}
         {away && ' (away)'}
       </span>
       <span className="turn-timer-time">{label}</span>

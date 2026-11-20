@@ -1,4 +1,5 @@
 // Unit tests for the Go Fish module. Run: npx tsx scripts/test-gofish.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { gofish, type GoFishState } from '../shared/games/gofish.ts';
 import { isError } from '../shared/games/types.ts';
 import { rankOf, RANKS } from '../shared/games/cards.ts';
@@ -128,6 +129,21 @@ function mk(hands: string[][], pond: string[], players = [A, B, C].slice(0, hand
     if (counts.size !== 13) ok(false, `random game ${g} books not unique`);
   }
   ok(true, '200 random games finish with 13 books');
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(gofish);
+  const s = startTurnClock(T, mk([['7h', '2s'], ['7d', 'Kc'], []], ['5c', '9d']), 30_000);
+  const c = turnClockOf(s)!;
+  ok(c.player === A, 'timer: alice is on the clock');
+  const r = T.tick!(s, c.deadline!, rnd);
+  const ask = s.log.find((e) => e.kind === 'ask');
+  ok(
+    !isError(r) && ask?.kind === 'ask' && ask.by === 0 && ask.from === 1 && (ask.rank === '7' || ask.rank === '2'),
+    'timer: out of time → asked someone with cards for a rank she holds',
+  );
 }
 
 if (failed) {

@@ -120,12 +120,13 @@
 .turn-timer.urgent::after { background: var(--danger); }
 .turn-timer.mine.urgent { animation: turn-timer-pulse 1s ease-in-out infinite; }
 @keyframes turn-timer-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 28%, transparent); } }
+.turn-timer-short { display: none; }
 @media (max-width: 600px) {
   .turn-timer { padding: 3px 8px; gap: 4px; font-size: 0.78rem; }
-  .turn-timer-who { max-width: 7ch; }
-}
-@media (max-width: 380px) {
   .turn-timer > [aria-hidden] { display: none; }
+  .turn-timer-who { max-width: 7ch; }
+  .turn-timer-long { display: none; }
+  .turn-timer-short { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
   .turn-timer.mine.urgent { animation: none; }
