@@ -287,4 +287,20 @@ export const rummy: GameModule<RummyState, RummyAction, RummyView> = {
     if (winners.length === s.players.length) return { winners: [], draw: true, summary: 'Stock ran out — everyone tied on points' };
     return { winners, summary: `Stock ran out — fewest points left (${best})` };
   },
+
+  // Optional turn timer (turntimer.ts): out of time → draw from the stock (if not drawn yet), then discard a
+  // random card (never the one just taken from the discard pile).
+  turnTimer: {
+    waiting: (s) => (s.phase === 'over' ? null : { player: s.players[s.turn], key: `${s.turn}:${s.phase}` }),
+    timeout(s, pid, random) {
+      if (s.phase === 'draw') {
+        const r = rummy.action(s, pid, { type: 'draw', from: s.stock.length ? 'stock' : 'discard' }, random);
+        if ('error' in r) return r;
+      }
+      const hand = s.hands[s.players.indexOf(pid)];
+      const options = hand.length > 1 ? hand.filter((c) => c !== s.tookDiscard) : hand;
+      const card = options[Math.min(options.length - 1, Math.floor(random() * options.length))];
+      return rummy.action(s, pid, { type: 'discard', card }, random);
+    },
+  },
 };

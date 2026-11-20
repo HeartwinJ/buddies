@@ -249,4 +249,17 @@ export const ludo: GameModule<LudoState, LudoAction, LudoView> = {
     if (state.winner === null) return null;
     return { winners: [state.seats[state.winner]], summary: 'All tokens home!' };
   },
+
+  // Optional turn timer (turntimer.ts): out of time → roll for them, and move a random token if needed.
+  turnTimer: {
+    waiting: (s) => (s.winner === null ? { player: s.seats[s.turn], key: `${s.seq}:${s.phase}` } : null),
+    timeout(s, pid, random) {
+      if (s.phase === 'roll') {
+        const r = ludo.action(s, pid, { type: 'roll' }, random);
+        if ('error' in r || s.turn !== s.seats.indexOf(pid) || (s.phase as LudoState['phase']) !== 'move') return r;
+      }
+      const token = s.movable[Math.min(s.movable.length - 1, Math.floor(random() * s.movable.length))];
+      return ludo.action(s, pid, { type: 'move', token }, random);
+    },
+  },
 };

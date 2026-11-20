@@ -1,4 +1,4 @@
-import type { GameModule, PlayerId } from './types.ts';
+import type { ActionReturn, GameModule, PlayerId } from './types.ts';
 
 /**
  * Memory (Concentration) for 2–6 players.
@@ -231,5 +231,22 @@ export const memory: GameModule<MemoryState, MemoryAction, MemoryView> = {
     if (winners.length === state.seats.length) return { winners: [], draw: true, summary: `Everyone tied on ${pairs}` };
     if (winners.length > 1) return { winners, summary: `Tied on ${pairs}` };
     return { winners, summary: `Won with ${pairs}` };
+  },
+
+  // Optional turn timer (turntimer.ts): out of time → random face-down cards are flipped for you.
+  turnTimer: {
+    // The clock covers one pair of flips; a match (another go) starts a fresh one.
+    waiting: (s) => (s.phase === 'pick' ? { player: s.seats[s.turn], key: `${s.turn}:${s.flips - s.up.length}` } : null),
+    timeout(s, pid, random) {
+      let r: ActionReturn<MemoryState> = { error: 'Nothing to flip' };
+      while (s.phase === 'pick' && s.seats[s.turn] === pid && s.up.length < 2) {
+        const down = s.faces.flatMap((_, i) => (s.matchedBy[i] === null && !s.up.includes(i) ? [i] : []));
+        if (!down.length) break;
+        r = memory.action(s, pid, { type: 'flip', index: down[Math.min(down.length - 1, Math.floor(random() * down.length))] }, random);
+        if ('error' in r) break;
+        if (s.up.length === 0) break; // a match: the pair is done
+      }
+      return r;
+    },
   },
 };

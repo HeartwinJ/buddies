@@ -1040,4 +1040,51 @@ export const boomtown: GameModule<BState, BAction, BView> = {
     endAuction(s);
     return ok(s);
   },
+
+  // Optional turn timer (turntimer.ts): out of time → the turn is finished safely for you (see turnTimeout).
+  turnTimer: { waiting: turnWaiting, timeout: (s, pid, random) => turnTimeout(s, pid, random) },
 };
+
+/** Who the turn timer waits on: the debtor at the head of the queue, else the current player (auctions have their own timer). */
+function turnWaiting(s: BState): { player: PlayerId; key: string } | null {
+  if (s.phase === 'over' || s.phase === 'auction') return null;
+  const d = s.debts[0];
+  if (d) return { player: d.from, key: `debt:${d.from}:${d.to}:${d.amount}:${d.reason}` };
+  return { player: current(s).id, key: `${s.turn}:${s.phase}:${s.rollSeq}` };
+}
+
+/**
+ * Out of time: finish the player's part safely. Roll (and any doubles), decline purchases (→ auction if on),
+ * end the turn. A debt is paid by mortgaging, then selling buildings; only if that still can't cover it does
+ * the player go bankrupt (the usual rule for a debt that can't be paid).
+ */
+function turnTimeout(s: BState, pid: PlayerId, random: () => number): ActionReturn<BState> {
+  const act = (a: BAction) => boomtown.action(s, pid, a, random);
+  let r: ActionReturn<BState> = { error: 'Nothing to do' };
+  for (let guard = 0; guard < 20; guard++) {
+    const w = turnWaiting(s);
+    if (!w || w.player !== pid) break;
+    let step: ActionReturn<BState>;
+    if (s.debts[0]) {
+      raiseCash(s, pid, act);
+      step = s.debts[0]?.from === pid ? act({ type: 'bankrupt' }) : { state: s };
+    } else if (s.phase === 'roll') step = act({ type: 'roll' });
+    else if (s.phase === 'buy') step = act({ type: 'decline' });
+    else if (s.phase === 'done') step = act({ type: 'end' });
+    else break;
+    if ('error' in step) break;
+    r = step;
+  }
+  return r;
+}
+
+/** Mortgages property, then sells buildings, until the debt at the head of the queue (owed by `pid`) is paid. */
+function raiseCash(s: BState, pid: PlayerId, act: (a: BAction) => ActionReturn<BState>) {
+  const owned = () => Object.keys(s.props).map(Number).filter((i) => s.props[i].owner === pid);
+  for (let guard = 0; guard < 200 && s.debts[0]?.from === pid; guard++) {
+    const done =
+      owned().some((i) => !s.props[i].mortgaged && tradeable(s, i) && !('error' in act({ type: 'mortgage', space: i }))) ||
+      owned().some((i) => s.props[i].level > 0 && !('error' in act({ type: 'sell', space: i })));
+    if (!done) return;
+  }
+}

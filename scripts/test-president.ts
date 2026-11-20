@@ -1,4 +1,5 @@
 // Unit tests for the President module. Run: npx tsx scripts/test-president.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { clock, president, presidentPlayError, rolesFor, type PresState } from '../shared/games/president.ts';
 import { isError } from '../shared/games/types.ts';
 import { rankOf } from '../shared/games/cards.ts';
@@ -259,6 +260,19 @@ function mk(hands: string[][], rounds = 1, extra: Record<string, string> = {}): 
     if (total !== 3 * (n * (n - 1)) / 2) ok(false, `random game ${g}: scores ${s.scores}`);
   }
   ok(true, '100 random games finish with correct score totals');
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(president);
+  const s = startTurnClock(T, mk([['5d', '3c', '9h'], ['4h', '9s'], ['6c', 'Kd']]), 30_000);
+  const c = turnClockOf(s)!;
+  ok(c.player === A, 'timer: alice is on the clock');
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.pile.length === 1 && s.pile[0].cards.join() === '3c' && s.turn === 1, 'timer: leading → plays the lowest single');
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.passed[1] && s.turn === 2 && s.hands[1].length === 2, 'timer: following → passes');
 }
 
 if (failed) {

@@ -1,4 +1,5 @@
 // Unit tests for the Texas Hold'em module. Run: npx tsx scripts/test-poker.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { buildPots, clock, poker, showOrder, type PokerState } from '../shared/games/poker.ts';
 import { isError } from '../shared/games/types.ts';
 
@@ -452,6 +453,23 @@ function bust(s: PokerState, seats: number[]) {
     }
   }
   ok(finished >= 140, `random games finish (${finished}/150) with chips conserved and places 1..n`);
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(poker);
+  const s = startTurnClock(T, mk(3), 30_000);
+  const c = turnClockOf(s)!;
+  const t0 = s.turn;
+  ok(c.player === s.seats[t0].id, 'timer: the player to act is on the clock');
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.seats[t0].folded, 'timer: facing a bet → folds');
+  ok(!isError(T.action(s, s.seats[s.turn].id, { type: 'call' }, rnd)), 'next player calls');
+  const t2 = s.turn;
+  T.tick!(s, c.deadline!, rnd);
+  ok(!s.seats[t2].folded && s.street === 'flop', 'timer: nothing to call → checks');
+  ok(c.player === s.seats[s.turn].id, 'timer: the clock follows the action');
 }
 
 if (failed) {

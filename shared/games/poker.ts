@@ -663,4 +663,13 @@ export const poker: GameModule<PokerState, PokerAction, PokerView> = {
     const w = s.seats.find((p) => !p.out);
     return w ? { winners: [w.id], summary: `Won all the chips in ${s.hand} hand${s.hand === 1 ? '' : 's'}` } : { winners: [], draw: true };
   },
+
+  // Optional turn timer (turntimer.ts): out of time → check if you can, otherwise fold.
+  turnTimer: {
+    waiting: (s) => (optionsFor(s, s.turn) ? { player: s.seats[s.turn].id, key: `${s.hand}:${s.seq}` } : null),
+    timeout(s, pid, random) {
+      const opts = optionsFor(s, s.turn);
+      return poker.action(s, pid, { type: opts?.canCheck ? 'check' : 'fold' }, random);
+    },
+  },
 };

@@ -1,4 +1,5 @@
 // Unit tests for the Rummy module. Run: npx tsx scripts/test-rummy.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { asMeld, asRun, asSet, cardPoints, rummy, type RummyState } from '../shared/games/rummy.ts';
 import { isError } from '../shared/games/types.ts';
 
@@ -140,6 +141,20 @@ function mk(hands: string[][], stock: string[], discard: string[]): RummyState {
   const mine = vA.log[vA.log.length - 1];
   ok(mine.kind === 'draw' && mine.card !== null, 'stock draw visible to the drawer');
   ok(rummy.view(s, null).hand === null, 'spectator has no hand');
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(rummy);
+  const s = startTurnClock(T, mk([['2h', '5c', '9d'], ['3s', '4s', 'Kd']], ['Qh', 'Jc'], ['8s']), 30_000);
+  const c = turnClockOf(s)!;
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.turn === 1 && s.phase === 'draw' && s.hands[0].length === 3 && s.stock.length === 1, 'timer: out of time → drew from the stock and discarded');
+  const thrown = s.discard[s.discard.length - 1];
+  ok(!isError(T.action(s, B, { type: 'draw', from: 'discard' }, rnd)) && c.player === B, 'bob takes the discard');
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.turn === 0 && s.discard[s.discard.length - 1] !== thrown && s.hands[1].includes(thrown), 'timer: never throws back the card just taken');
 }
 
 if (failed) {

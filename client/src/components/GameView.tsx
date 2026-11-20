@@ -6,6 +6,8 @@ import { act, backToLobby, rematch, socket } from '../net.ts';
 import { play, useMuted } from '../sound.ts';
 import { toast } from '../ui.ts';
 import { HowToButton } from './HowToPlay.tsx';
+import { TurnTimer } from '../games/common.tsx';
+import type { TurnClockView } from '../../../shared/games/turntimer.ts';
 import './game-view.css';
 
 function resign(): Promise<Ack> {
@@ -96,6 +98,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
         </h2>
         {!seated && <span className="chip">Spectating</span>}
         <div className="spacer" />
+        <TurnTimer clock={(game.view as { turnClock?: TurnClockView } | null)?.turnClock} room={room} />
         <HowToButton gameId={game.id} compact />
         {focus?.on && (
           <button
