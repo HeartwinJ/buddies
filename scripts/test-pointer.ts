@@ -64,7 +64,7 @@ const spectator = ['alice', 'bob', 'carol'].find((id) => !seats.includes(id))!;
 // Validation
 {
   ok(cleanPointer({ s: 'board', pos: [1.7, -3] })?.pos?.join() === '1,0', 'coordinates are clamped to 0..1');
-  ok(cleanPointer({ s: 'board', pos: [0.123456, 0.5] })?.pos?.[0] === 0.123, 'coordinates are rounded');
+  ok(cleanPointer({ s: 'board', pos: [0.123456, 0.5] })?.pos?.[0] === 0.1235, 'coordinates are rounded to 4 decimals');
   ok(cleanPointer({ s: 'board', pos: [NaN, 0] }) === null, 'non-finite coordinates are rejected');
   ok(cleanPointer({ s: 'board', pos: [0, 0, 0] }) === null, 'malformed position is rejected');
   ok(cleanPointer({ s: 'x'.repeat(41), pos: null }) === null, 'overlong surface is rejected');

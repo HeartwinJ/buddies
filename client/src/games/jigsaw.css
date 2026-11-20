@@ -119,3 +119,7 @@
 @media (prefers-reduced-motion: reduce) {
   .jg-done, .jg-holder { animation: none; }
 }
+
+/* Live pointers (pointer.tsx): above the table but under the floating HUD, like the canvas-drawn cursors were. */
+.ptr-layer.jg-ptrs { z-index: 1; }
+.jg-toolbar, .jg-menu, .jg-side, .jg-help, .jg-preview, .jg-loading, .jg-done { z-index: 2; }
