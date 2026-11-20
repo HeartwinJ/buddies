@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
 import { selectGame, startGame } from '../net.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
-import { toast } from '../ui.ts';
+import { playerCountLabel, toast } from '../ui.ts';
 
 export function Lobby({ room }: { room: RoomView }) {
   const isHost = room.you === room.hostId;
   const [starting, setStarting] = useState(false);
+  const footer = useRef<HTMLDivElement>(null);
   const online = room.players.filter((p) => p.connected).length;
   const selected = room.selectedGame ? GAME_BY_ID[room.selectedGame]?.meta : null;
   const host = room.players.find((p) => p.id === room.hostId);
@@ -26,6 +27,11 @@ export function Lobby({ room }: { room: RoomView }) {
   };
   const setOption = (key: string, value: string | number) => setOptions({ [key]: value });
   const Extras = room.selectedGame ? GAME_COMPONENTS[room.selectedGame]?.LobbyExtras : undefined;
+
+  // When the footer is not sticky (short screens) bring it into view after a game is picked.
+  useEffect(() => {
+    if (room.selectedGame) footer.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [room.selectedGame]);
 
   const start = async () => {
     setStarting(true);
@@ -60,57 +66,62 @@ export function Lobby({ room }: { room: RoomView }) {
               </span>
               <span className="game-name">{g.name}</span>
               <span className="game-desc">{g.description}</span>
-              <span className="game-players">
-                {g.minPlayers === g.maxPlayers ? `${g.minPlayers} players` : `${g.minPlayers}–${g.maxPlayers} players`}
-              </span>
+              <span className="game-players">{playerCountLabel(g)}</span>
             </button>
           );
         })}
       </div>
 
       {selected && (
-        <div className="lobby-footer card">
+        <div className="lobby-footer card" ref={footer}>
           <div className="lobby-selected">
             <span className="game-icon" aria-hidden>
               {selected.icon}
             </span>
-            <div>
+            <div className="lobby-selected-text">
               <strong>{selected.name}</strong>
-              {online > selected.maxPlayers && (
+              {online > selected.maxPlayers ? (
                 <div className="muted small">Only {selected.maxPlayers} can play — others will watch.</div>
+              ) : (
+                <div className="muted small">{playerCountLabel(selected)}</div>
               )}
             </div>
           </div>
-          {Extras && <Extras room={room} isHost={isHost} setOptions={setOptions} />}
-          {selected.options?.map((o) =>
-            o.type !== 'select' || o.hidden ? null : (
-            <label key={o.key} className="field inline">
-              <span>{o.label}</span>
-              <select
-                value={String(room.options[o.key] ?? o.default)}
-                disabled={!isHost}
-                onChange={(e) => {
-                  const choice = o.choices.find((c) => String(c.value) === e.target.value);
-                  if (choice) setOption(o.key, choice.value);
-                }}
-              >
-                {o.choices.map((c) => (
-                  <option key={String(c.value)} value={String(c.value)}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            ),
+          {(Extras || selected.options?.some((o) => o.type === 'select' && !o.hidden)) && (
+            <div className="lobby-options">
+              {Extras && <Extras room={room} isHost={isHost} setOptions={setOptions} />}
+              {selected.options?.map((o) =>
+                o.type !== 'select' || o.hidden ? null : (
+                  <label key={o.key} className="field inline">
+                    <span>{o.label}</span>
+                    <select
+                      value={String(room.options[o.key] ?? o.default)}
+                      disabled={!isHost}
+                      onChange={(e) => {
+                        const choice = o.choices.find((c) => String(c.value) === e.target.value);
+                        if (choice) setOption(o.key, choice.value);
+                      }}
+                    >
+                      {o.choices.map((c) => (
+                        <option key={String(c.value)} value={String(c.value)}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ),
+              )}
+            </div>
           )}
-          <div className="spacer" />
-          {isHost ? (
-            <button className="btn btn-primary btn-lg" onClick={start} disabled={starting || online < selected.minPlayers}>
-              {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : starting ? 'Starting…' : 'Start'}
-            </button>
-          ) : (
-            <span className="muted">Waiting for host to start…</span>
-          )}
+          <div className="lobby-action">
+            {isHost ? (
+              <button className="btn btn-primary btn-lg" onClick={start} disabled={starting || online < selected.minPlayers}>
+                {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : starting ? 'Starting…' : 'Start'}
+              </button>
+            ) : (
+              <span className="muted">Waiting for host to start…</span>
+            )}
+          </div>
         </div>
       )}
     </div>
