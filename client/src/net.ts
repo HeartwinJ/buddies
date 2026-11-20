@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { useSyncExternalStore } from 'react';
 import type { Ack, ChatMessage, ClientToServer, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import { play } from './sound.ts';
 
 // ---------- identity (no accounts: a random secret token + nickname in localStorage) ----------
 
@@ -102,7 +103,10 @@ socket.on('connect', () => {
 socket.on('disconnect', () => set({ connected: false }));
 socket.on('room:state', (room) => set({ room }));
 socket.on('chat:history', (chat) => set({ chat }));
-socket.on('chat:message', (msg) => set({ chat: [...state.chat, msg].slice(-100) }));
+socket.on('chat:message', (msg) => {
+  set({ chat: [...state.chat, msg].slice(-100) });
+  if (msg.from && msg.from !== state.room?.you) play('chat');
+});
 socket.on('room:kicked', () => {
   wantedRoom = null;
   setLastRoom(null);
