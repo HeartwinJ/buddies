@@ -35,8 +35,11 @@ const PAGES = [
   [0, 'desk', 1280, 800, false, 'light'],
   [0, 'desk', 1280, 800, false, 'dark'],
   [1, 'p390', 390, 844, true, 'light'],
+  [1, 'p390', 390, 844, true, 'dark'],
+  [1, 'p360', 360, 740, true, 'light'],
   [1, 'p360', 360, 740, true, 'dark'],
   [2, 'land', 844, 390, true, 'light'],
+  [2, 'land', 844, 390, true, 'dark'],
 ];
 const pages = [];
 for (const [pi, vp, width, height, mobile, theme] of PAGES) {
