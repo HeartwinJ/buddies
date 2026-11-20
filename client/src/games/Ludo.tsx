@@ -22,7 +22,7 @@ const LOOP: Pt[] = (() => {
   const quarter: Pt[] = [];
   for (let c = 1; c <= 5; c++) quarter.push([6, c]);
   for (let r = 5; r >= 0; r--) quarter.push([r, 6]);
-  quarter.push([0, 7]);
+  quarter.push([0, 7], [0, 8]);
   // 13 squares per quarter; the 4 quarters are rotations of each other.
   for (let k = 0; k < 4; k++) for (const p of quarter) a.push(cw(p, k));
   return a;
