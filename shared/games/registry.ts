@@ -10,6 +10,7 @@ import { mancala } from './mancala.ts';
 import { oddoneout } from './oddoneout.ts';
 import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
+import { rummy } from './rummy.ts';
 import { seabattle } from './seabattle.ts';
 import { tictactoe } from './tictactoe.ts';
 
@@ -20,6 +21,7 @@ export const GAMES: GameModule[] = [
   oddoneout,
   quiz,
   gofish,
+  rummy,
   fourinarow,
   tictactoe,
   dots,

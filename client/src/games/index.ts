@@ -10,6 +10,7 @@ import { Mancala } from './Mancala.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
 import { Quiz } from './Quiz.tsx';
 import { Reversi } from './Reversi.tsx';
+import { Rummy } from './Rummy.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
 
@@ -26,6 +27,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   oddoneout: OddOneOut,
   quiz: Quiz,
   reversi: Reversi,
+  rummy: Rummy,
   seabattle: SeaBattle,
   tictactoe: TicTacToe,
 };

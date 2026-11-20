@@ -98,6 +98,24 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  rummy: {
+    goal: 'Be the first to get rid of all your cards by laying them down in sets and runs.',
+    steps: [
+      'Each player gets 10 cards (2 players), 7 (3–4 players) or 6 (5–6 players). One card starts the discard pile.',
+      'Start your turn by drawing: the top card of the stock, or the top card of the discard pile.',
+      'Then you may lay down melds: a set is 3 or 4 cards of the same rank; a run is 3 or more cards in a row of the same suit (A-2-3 and Q-K-A both count, but K-A-2 doesn’t).',
+      'You may also lay off cards onto any meld on the table, yours or anyone’s — select the cards, then tap the meld.',
+      'End your turn by discarding one card. You can’t throw back the card you just took from the discard pile.',
+      'Empty your hand — by melding everything, or with your last discard — to win.',
+    ],
+    tips: [
+      'Select cards in your hand to see what you can do: Lay down meld lights up for a valid set or run, and melds you can add to glow.',
+      'If the stock runs out, the discard pile (except its top card) is shuffled into a new stock. If there’s nothing left to draw, the hand ends and the fewest points left wins.',
+      'Points left in hand at the end: aces 1, number cards their value, J/Q/K 10.',
+      'Use Sort by rank / suit to arrange your hand.',
+    ],
+  },
+
   fourinarow: {
     goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
     steps: [
