@@ -87,13 +87,15 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
           );
         })}
       </div>
-      <p className="c4-hint muted small" aria-live="polite">
-        {myTurn && preview !== null && touchPreview
-          ? 'Tap the column again to drop'
-          : myTurn
-            ? 'Pick a column'
-            : ' '}
-      </p>
+      {!over && (
+        <p className="c4-hint muted small" aria-live="polite">
+          {myTurn && preview !== null && touchPreview
+            ? 'Tap the column again to drop'
+            : myTurn
+              ? 'Pick a column'
+              : ' '}
+        </p>
+      )}
     </div>
   );
 }

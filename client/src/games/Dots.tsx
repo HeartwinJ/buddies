@@ -113,9 +113,11 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
               />
             ))}
       </svg>
-      <p className="dab-hint muted small" aria-live="polite">
-        {hint}
-      </p>
+      {!over && (
+        <p className="dab-hint muted small" aria-live="polite">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

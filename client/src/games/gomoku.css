@@ -15,8 +15,8 @@
   }
 }
 .gk-board {
-  width: max(240px, min(680px, 100cqi, calc(100dvh - 250px)));
-  aspect-ratio: 1; display: block;
+  width: max(240px, min(680px, 100cqi, calc(100dvh - 300px)));
+  aspect-ratio: 1; display: block; flex-shrink: 0;
   border-radius: 12px; box-shadow: var(--shadow);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }

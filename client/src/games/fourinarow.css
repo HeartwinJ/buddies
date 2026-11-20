@@ -8,9 +8,9 @@
 }
 .c4-board {
   /* Fit the stage: never wider than the container, never taller than the viewport allows. */
-  --w: min(560px, 100cqi, calc((100dvh - 290px) * 7 / 6));
+  --w: min(560px, 100cqi, calc((100dvh - 300px) * 7 / 6));
   width: max(var(--w), 240px);
-  aspect-ratio: 7 / 6;
+  aspect-ratio: 7 / 6; flex-shrink: 0;
   display: grid; grid-template-columns: repeat(7, 1fr);
   gap: 0; padding: calc(var(--w) * 0.015);
   border-radius: calc(var(--w) * 0.035);
@@ -50,7 +50,7 @@
 }
 .c4-disc.ghost { opacity: 0.35; animation: c4-ghost 1.2s ease-in-out infinite alternate; }
 @keyframes c4-ghost { to { opacity: 0.55; } }
-.c4-board.has-win .c4-disc:not(.win) { filter: saturate(0.35) opacity(0.55); }
+.c4-board.has-win .c4-disc:not(.win) { opacity: 0.5; }
 .c4-disc.win {
   z-index: 1;
   box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--pc), 0 0 16px var(--pc);

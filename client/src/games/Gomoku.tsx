@@ -139,9 +139,11 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
           />
         )}
       </svg>
-      <p className="gk-hint muted small" aria-live="polite">
-        {myTurn && touchPreview && preview !== null ? 'Tap the same point again to place' : myTurn ? 'Place a stone' : ' '}
-      </p>
+      {!over && (
+        <p className="gk-hint muted small" aria-live="polite">
+          {myTurn && touchPreview && preview !== null ? 'Tap the same point again to place' : myTurn ? 'Place a stone' : ' '}
+        </p>
+      )}
     </div>
   );
 }

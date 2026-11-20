@@ -5,8 +5,8 @@
   display: flex; flex-direction: column; align-items: center;
 }
 .dab-board {
-  width: max(240px, min(600px, 100cqi, calc(100dvh - 250px)));
-  aspect-ratio: 1; display: block;
+  width: max(240px, min(600px, 100cqi, calc(100dvh - 300px)));
+  aspect-ratio: 1; display: block; flex-shrink: 0;
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
@@ -22,7 +22,7 @@
 .dab-line { stroke: var(--pc); stroke-width: 0.1; stroke-linecap: round; }
 .dab-line.last {
   stroke-width: 0.15;
-  filter: drop-shadow(0 0 0.08px var(--pc)) drop-shadow(0 0 0.08px var(--pc));
+  filter: drop-shadow(0 0 0.035px var(--pc));
   animation: dab-last 1s ease-in-out infinite alternate;
 }
 @keyframes dab-last { to { stroke-width: 0.11; } }
