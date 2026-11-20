@@ -295,7 +295,16 @@ export const snakes: GameModule<SnakesState, SnakesAction, SnakesView> = {
         ],
         default: 'classic',
       },
-      { key: 'seed', label: 'Board code (random layout)', type: 'text', default: '', maxLength: 12, pattern: SEED_PATTERN },
+      {
+        key: 'seed',
+        label: 'Board code',
+        type: 'text',
+        default: '',
+        maxLength: 12,
+        pattern: SEED_PATTERN,
+        placeholder: 'New board',
+        showIf: { board: ['random'] },
+      },
       {
         key: 'six',
         label: 'Roll a 6',
