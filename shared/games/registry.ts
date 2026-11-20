@@ -1,4 +1,5 @@
 import type { GameMeta, GameModule } from './types.ts';
+import { boomtown } from './boomtown.ts';
 import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
@@ -24,6 +25,7 @@ export const GAMES: GameModule[] = [
   quiz,
   findmatch,
   ludo,
+  boomtown,
   fourinarow,
   tictactoe,
   dots,
