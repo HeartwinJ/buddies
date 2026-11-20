@@ -53,11 +53,13 @@ export interface ChatMessage {
 /**
  * Live pointer sharing (see client/src/games/pointer.tsx). Ephemeral: relayed by the room to the other members,
  * never stored in game state. `s` names the surface (e.g. 'board'); `c` is an optional cell key (the element's
- * `data-ptr` attribute) and then x/y are relative to that cell, otherwise to the surface. pos=null hides it.
+ * `data-ptr` attribute) and then x/y are relative to that cell, otherwise to the surface. `k` is a hovered key the
+ * game computes itself (x/y stay relative to the surface). pos=null hides it.
  */
 export interface PointerMsg {
   s: string;
   c?: string;
+  k?: string;
   pos: [x: number, y: number] | null;
   /** Touch/pen press rather than a hovering mouse. */
   tap?: boolean;

@@ -16,6 +16,9 @@
  * - Mark cells with `data-ptr="<key>"` (a stable, player-independent key such as the cell index) to share the
  *   hovered cell: the pointer then lands on the same cell on every screen size/layout and the cell gets a soft
  *   outline. Without it the position is relative to the board element (fine for fixed-aspect boards).
+ * - `keyAt(x, y)`: for drawn boards without cell elements (nearest line in Dots, nearest point in Gomoku), return
+ *   the hovered key for a client position yourself (null for none). Read the other players' keys back with
+ *   useRemoteHover() and draw the highlight inside your board, in their colour.
  *
  * - Surfaces that aren't laid out as DOM (the jigsaw's camera-driven canvas) share through createPointerSender
  *   with positions they map onto 0..1 themselves, and show others with <RemotePointers project={…}>, which maps
@@ -38,6 +41,7 @@ export interface SharedPointerOptions {
   active: boolean;
   from?: string;
   flip?: boolean;
+  keyAt?: (clientX: number, clientY: number) => string | null;
 }
 
 // ---------- remote pointer store ----------
@@ -101,10 +105,11 @@ export function createPointerSender(surface: string, ms = SEND_MS) {
     shown = true;
   };
   return {
-    /** Share `pos` (0..1 on the surface, optionally within cell `c`). */
-    move(pos: [number, number], { c, tap = false }: { c?: string; tap?: boolean } = {}) {
+    /** Share `pos` (0..1 on the surface, optionally within cell `c`; `k`: a game-computed hover key). */
+    move(pos: [number, number], { c, k, tap = false }: { c?: string; k?: string; tap?: boolean } = {}) {
       const m: PointerMsg = { s: surface, pos: [round4(clamp01(pos[0])), round4(clamp01(pos[1]))] };
       if (c) m.c = c;
+      if (k) m.k = k;
       if (tap) m.tap = true;
       pending = m;
       const wait = ms - (performance.now() - sentAt);
@@ -124,7 +129,9 @@ export function createPointerSender(surface: string, ms = SEND_MS) {
 }
 
 /** Shares your pointer over `ref` while `active` (see the file comment). */
-export function usePointerSend(ref: RefObject<Element | null>, { surface = 'board', active, flip = false }: SharedPointerOptions) {
+export function usePointerSend(ref: RefObject<Element | null>, { surface = 'board', active, flip = false, keyAt }: SharedPointerOptions) {
+  const keyAtRef = useRef(keyAt);
+  keyAtRef.current = keyAt;
   useEffect(() => {
     const board = ref.current;
     if (!board || !active) return;
@@ -137,7 +144,7 @@ export function usePointerSend(ref: RefObject<Element | null>, { surface = 'boar
       let px = (x - box.left) / box.width;
       let py = (y - box.top) / box.height;
       if (flip) [px, py] = [1 - px, 1 - py];
-      out.move([px, py], { c: cell?.getAttribute('data-ptr') ?? undefined, tap });
+      out.move([px, py], { c: cell?.getAttribute('data-ptr') ?? undefined, k: keyAtRef.current?.(x, y) ?? undefined, tap });
     };
 
     // Listen on the window and hit-test the board: disabled cells may not get pointer events of their own.
@@ -177,6 +184,24 @@ export function usePointerSend(ref: RefObject<Element | null>, { surface = 'boar
 
 // ---------- showing ----------
 
+/** Other players' pointers on `surface` (only `from`'s, if given) that should be shown to you. */
+function useVisible(surface: string, from: string | undefined) {
+  const all = useSyncExternalStore(subscribe, () => remotes);
+  const { room } = useNet();
+  return [...all.values()].filter((r) => {
+    if (r.s !== surface || !r.pos || r.p === room?.you || (from !== undefined && r.p !== from)) return false;
+    return !!room?.players.find((p) => p.id === r.p)?.connected;
+  });
+}
+
+/** The keys other players are hovering (from their `keyAt`), with their colours, to highlight on your board. */
+export function useRemoteHover({ surface = 'board', from }: { surface?: string; from?: string } = {}) {
+  const { room } = useNet();
+  return useVisible(surface, from).flatMap((r) =>
+    r.k ? [{ key: r.k, color: room?.players.find((p) => p.id === r.p)?.color ?? '#888' }] : [],
+  );
+}
+
 /** Maps a surface position (0..1) to a viewport point (client px), or null when it is off-screen. */
 export type PointerProjection = (pos: [number, number]) => [number, number] | null;
 
@@ -205,12 +230,8 @@ export function RemotePointers({
   /** Extra class on the overlay layer (e.g. to stack it under a game's own toolbars). */
   layerClass?: string;
 }) {
-  const all = useSyncExternalStore(subscribe, () => remotes);
   const { room } = useNet();
-  const visible = [...all.values()].filter((r) => {
-    if (r.s !== surface || !r.pos || r.p === room?.you || (from !== undefined && r.p !== from)) return false;
-    return !!room?.players.find((p) => p.id === r.p)?.connected;
-  });
+  const visible = useVisible(surface, from);
 
   // Positions are applied every animation frame (boards move with layout/scroll; mouse moves are smoothed).
   const nodes = useRef(new Map<string, { root: HTMLElement | null; cell: HTMLElement | null }>());
