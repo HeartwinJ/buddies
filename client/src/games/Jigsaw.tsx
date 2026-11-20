@@ -3,18 +3,27 @@ import { formatDuration, type JigsawEvent, type JigsawView } from '../../../shar
 import { act, actVolatile, onGameEvent } from '../net.ts';
 import { toast } from '../ui.ts';
 import type { GameComponent, GameProps } from './types.ts';
-import { JigsawEngine } from './jigsaw/engine.ts';
+import { JigsawEngine, type Holder } from './jigsaw/engine.ts';
 import { JigsawLobby } from './jigsaw/JigsawLobby.tsx';
 import './jigsaw.css';
 
+/** How long the completion animation runs before the summary card appears. */
+const WIN_CARD_DELAY_MS = 1700;
+
 function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<JigsawEngine | null>(null);
   const [loaded, setLoaded] = useState(0);
   const [preview, setPreview] = useState(false);
   const [ghost, setGhost] = useState(false);
   const [help, setHelp] = useState(false);
-  const [showDone, setShowDone] = useState(true);
+  const [more, setMore] = useState(false);
+  const [holders, setHolders] = useState<Holder[]>([]);
+  // Finished before we arrived: show the card right away; finished live: after the animation.
+  const [showDone, setShowDone] = useState(view.done);
   const [, tick] = useState(0);
   const seated = seats.includes(me);
 
@@ -24,7 +33,9 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
       actVolatile: (a) => actVolatile(a),
       toast: (m) => toast(m),
       onLoad: (p) => setLoaded(p),
+      onHolders: (h) => setHolders(h),
     });
+    engine.setHud(() => [toolbarRef.current, infoRef.current, doneRef.current]);
     engineRef.current = engine;
     const off = onGameEvent((e) => engine.onEvent(e as JigsawEvent));
     return () => {
@@ -44,38 +55,72 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
   }, [view]);
 
   useEffect(() => {
+    engineRef.current?.hudChanged();
+  }, [showDone]);
+
+  useEffect(() => {
     engineRef.current?.setGhost(ghost);
   }, [ghost]);
 
   useEffect(() => {
-    if (view.done) return;
-    const id = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(id);
+    if (!view.done) {
+      setShowDone(false);
+      const id = setInterval(() => tick((n) => n + 1), 1000);
+      return () => clearInterval(id);
+    }
+    const t = setTimeout(() => setShowDone(true), WIN_CARD_DELAY_MS);
+    return () => clearTimeout(t);
   }, [view.done]);
 
   const n = view.rows * view.cols;
   const pct = n > 1 ? Math.round(((n - view.groups.length) / (n - 1)) * 100) : 100;
   const elapsed = view.elapsed + (view.running ? Date.now() - receivedAt : 0);
   const helper = (t: 'scatter' | 'edges') => async () => {
+    setMore(false);
     const r = await act({ t });
     if (!r.ok) toast(r.error);
   };
   const stats = Object.entries(view.stats).sort((a, b) => b[1] - a[1]);
-  const colorOf = (id: string) => room.players.find((p) => p.id === id)?.color ?? '#888';
+  const player = (id: string) => room.players.find((p) => p.id === id);
+  const colorOf = (id: string) => player(id)?.color ?? '#888';
+
+  // Less-used tools: inline on wide screens, in the "more" menu on phones.
+  const extras = (
+    <>
+      <button className="jg-btn jg-zoom" onClick={() => engineRef.current?.zoomBy(1.3)} title="Zoom in (+)" aria-label="Zoom in">
+        ＋
+      </button>
+      <button className="jg-btn jg-zoom" onClick={() => engineRef.current?.zoomBy(1 / 1.3)} title="Zoom out (−)" aria-label="Zoom out">
+        －
+      </button>
+      {seated && !view.done && (
+        <>
+          <button className="jg-btn" onClick={helper('scatter')} title="Spread out the loose pieces">
+            🔀<span className="jg-label">Scatter</span>
+          </button>
+          <button className="jg-btn" onClick={helper('edges')} title="Move edge pieces to the left side">
+            🧱<span className="jg-label">Edges</span>
+          </button>
+        </>
+      )}
+      <button
+        className={`jg-btn ${help ? 'on' : ''}`}
+        onClick={() => (setHelp((h) => !h), setMore(false))}
+        title="Controls"
+        aria-label="Controls"
+      >
+        ?<span className="jg-label jg-menu-only">Controls</span>
+      </button>
+    </>
+  );
 
   return (
     <div className="jg">
       <canvas ref={canvasRef} className="jg-canvas" aria-label="Jigsaw table" />
 
-      <div className="jg-toolbar" role="toolbar">
-        <button className="jg-btn" onClick={() => engineRef.current?.fit()} title="Fit table to screen (0)">
+      <div className="jg-toolbar" role="toolbar" ref={toolbarRef}>
+        <button className="jg-btn" onClick={() => engineRef.current?.fitToggle()} title="Fit to screen (0) — press again to switch between table and picture">
           ⤢<span className="jg-label">Fit</span>
-        </button>
-        <button className="jg-btn" onClick={() => engineRef.current?.zoomBy(1.3)} title="Zoom in (+)" aria-label="Zoom in">
-          ＋
-        </button>
-        <button className="jg-btn" onClick={() => engineRef.current?.zoomBy(1 / 1.3)} title="Zoom out (−)" aria-label="Zoom out">
-          －
         </button>
         <button className={`jg-btn ${preview ? 'on' : ''}`} onClick={() => setPreview((p) => !p)} title="Show the picture">
           🖼️<span className="jg-label">Preview</span>
@@ -83,24 +128,35 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
         <button className={`jg-btn ${ghost ? 'on' : ''}`} onClick={() => setGhost((g) => !g)} title="Faint picture inside the frame">
           👻<span className="jg-label">Ghost</span>
         </button>
-        {seated && !view.done && (
-          <>
-            <button className="jg-btn" onClick={helper('scatter')} title="Spread out the loose pieces">
-              🔀<span className="jg-label">Scatter</span>
-            </button>
-            <button className="jg-btn" onClick={helper('edges')} title="Move edge pieces to the left side">
-              🧱<span className="jg-label">Edges</span>
-            </button>
-          </>
-        )}
-        <button className={`jg-btn ${help ? 'on' : ''}`} onClick={() => setHelp((h) => !h)} title="Controls" aria-label="Controls">
-          ?
+        <span className="jg-extras">{extras}</span>
+        <button className={`jg-btn jg-more ${more ? 'on' : ''}`} onClick={() => setMore((m) => !m)} aria-label="More tools" aria-expanded={more}>
+          ⋯
         </button>
       </div>
+      {more && (
+        <div className="jg-menu" role="menu">
+          {extras}
+        </div>
+      )}
 
-      <div className="jg-info" aria-live="off">
-        <span title="Time">⏱ {formatDuration(elapsed)}</span>
-        <span title={`${view.groups.length} groups left`}>🧩 {pct}%</span>
+      <div className="jg-side">
+        <div className="jg-info" aria-live="off" ref={infoRef}>
+          <span title="Time">⏱ {formatDuration(elapsed)}</span>
+          <span title={`${view.groups.length} groups left`}>🧩 {pct}%</span>
+        </div>
+        {holders.length > 0 && !view.done && (
+          <ul className="jg-holders" aria-label="Who is holding pieces">
+            {holders.map((h) => (
+              <li key={h.id}>
+                <button className="jg-holder" onClick={() => engineRef.current?.focusHolder(h.id)} title="Show where">
+                  <span className="jg-dot" style={{ background: colorOf(h.id) }} />
+                  <span className="jg-holder-name">{player(h.id)?.name ?? 'Someone'}</span>
+                  <span className="jg-holder-n">{h.pieces === 1 ? '1 piece' : `${h.pieces} pieces`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {help && (
@@ -109,8 +165,9 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
           <ul>
             <li>Drag a piece to move it; drop it next to its neighbour to join them.</li>
             <li>Drag empty space to pan; scroll or pinch to zoom.</li>
-            {view.rotation && <li>Rotate: right-click, press R, or double-tap a piece.</li>}
+            {view.rotation && <li>Rotate: right-click or press R; on touch, long-press or double-tap a piece.</li>}
             <li>Edges moves border pieces to the left; Scatter spreads loose pieces out.</li>
+            <li>Fit twice switches between the whole table and the picture.</li>
           </ul>
         </div>
       )}
@@ -121,10 +178,10 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
         </button>
       )}
 
-      {loaded < 1 && <div className="jg-loading">Cutting pieces… {Math.round(loaded * 100)}%</div>}
+      {loaded < 1 && !view.done && <div className="jg-loading">Cutting pieces… {Math.round(loaded * 100)}%</div>}
 
       {view.done && showDone && (
-        <div className="jg-done card">
+        <div className="jg-done card" ref={doneRef}>
           <button className="btn btn-ghost btn-xs jg-done-x" onClick={() => setShowDone(false)} aria-label="Close">
             ✕
           </button>
