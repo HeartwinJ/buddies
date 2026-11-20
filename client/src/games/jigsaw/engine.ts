@@ -157,6 +157,7 @@ export class JigsawEngine {
     const key = `${v.seed}:${v.rows}:${v.cols}:${v.img.url}`;
     if (key !== this.key) this.reset(v, key);
     this.view = v;
+    if (v.done && !this.done && this.fitted) this.fit('frame');
     this.done = v.done;
     this.pg = v.pg;
     const members = new Map<number, number[]>();
@@ -271,15 +272,17 @@ export class JigsawEngine {
 
   // ---------- camera ----------
 
-  fit() {
+  /** Fit the whole table (or just the frame) on screen, leaving room for the HUD overlays. */
+  fit(what: 'table' | 'frame' = 'table') {
     const v = this.view;
     if (!v) return;
-    const T = v.table;
-    const pad = 12;
-    const z = Math.min((this.w - pad * 2) / T.w, (this.h - pad * 2) / T.h);
+    const R = what === 'table' ? v.table : { x: 0, y: 0, w: v.cols * v.pw, h: v.rows * v.ph };
+    const phone = this.w <= 640;
+    const [top, bottom, side] = phone ? [46, 62, 8] : [58, 12, 12];
+    const z = Math.min((this.w - side * 2) / R.w, (this.h - top - bottom) / R.h);
     this.cam.z = z;
-    this.cam.x = T.x + T.w / 2 - this.w / 2 / z;
-    this.cam.y = T.y + T.h / 2 - this.h / 2 / z;
+    this.cam.x = R.x + R.w / 2 - this.w / 2 / z;
+    this.cam.y = R.y + R.h / 2 - (top + (this.h - top - bottom) / 2) / z;
     this.fitted = this.w > 1;
     this.dirty = true;
   }
@@ -344,7 +347,11 @@ export class JigsawEngine {
   private onDown = (e: PointerEvent) => {
     const [sx, sy] = this.local(e);
     this.pointers.set(e.pointerId, { x: sx, y: sy, type: e.pointerType });
-    this.canvas.setPointerCapture(e.pointerId);
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic or already-released pointer */
+    }
     this.downAt = { t: performance.now(), x: sx, y: sy };
 
     if (this.pointers.size === 2) {

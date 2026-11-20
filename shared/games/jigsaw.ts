@@ -17,6 +17,18 @@ export const TAB_MARGIN = 0.34;
 /** Lock is considered abandoned after this long without moves (another player may take it). */
 const LOCK_STALE_MS = 15_000;
 
+/** Spacing of scatter slots, in units of the larger cell side. */
+const SLOT = 1.36;
+
+/** "m:ss" or "h:mm:ss". */
+export function formatDuration(ms: number): string {
+  const t = Math.floor(ms / 1000);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const ss = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
 /** Rotate (x,y) by rot * 90° clockwise (screen coordinates, y down) — same as ctx.rotate(rot * PI/2). */
 export function rotVec(x: number, y: number, rot: number): [number, number] {
   switch (rot & 3) {
@@ -400,7 +412,7 @@ function checkDone(s: JigsawState) {
 
 /** Free scatter slots on the table outside the frame, centre points, in row-major order. */
 function slots(s: JigsawState): [number, number][] {
-  const size = Math.max(s.pw, s.ph) * 1.45;
+  const size = Math.max(s.pw, s.ph) * SLOT;
   const T = s.table;
   const W = s.cols * s.pw;
   const H = s.rows * s.ph;
@@ -431,7 +443,7 @@ function shuffle<T>(arr: T[], random: () => number): T[] {
 
 /** Put single loose piece `g` with its centre at (cx,cy) (+ a little jitter). */
 function placeSingleAt(s: JigsawState, g: JigsawGroup, cx: number, cy: number, random: () => number) {
-  const jitter = Math.max(s.pw, s.ph) * 0.12;
+  const jitter = Math.max(s.pw, s.ph) * 0.08;
   const i = g.pieces[0];
   const c = i % s.cols;
   const r = Math.floor(i / s.cols);
@@ -529,7 +541,7 @@ export const jigsaw: GameModule<JigsawState, JigsawAction, JigsawView> = {
       done: false,
     };
     // Grow the table margin until there is room to lay out every piece.
-    const size = Math.max(pw, ph) * 1.45;
+    const size = Math.max(pw, ph) * SLOT;
     let margin = Math.max(pw, ph) * 1.2;
     for (let guard = 0; guard < 200; guard++) {
       s.table = { x: -margin, y: -margin * 0.8, w: W + 2 * margin, h: H + 1.6 * margin };
@@ -603,12 +615,22 @@ export const jigsaw: GameModule<JigsawState, JigsawAction, JigsawView> = {
     switch (a.t) {
       case 'grab': {
         if (heldByOther && !stale) return { error: 'Someone else has that piece' };
-        // One group at a time per player.
-        for (const id in s.groups) if (s.groups[id].holder === playerId && s.groups[id] !== g) s.groups[id].holder = null;
+        // One group at a time per player: anything else they still hold is put down (and settled).
+        let putDown = false;
+        for (const other of Object.values(s.groups)) {
+          if (other.holder !== playerId || other === g) continue;
+          other.holder = null;
+          const r = settle(s, other);
+          if (r.joins) s.stats[playerId] = (s.stats[playerId] ?? 0) + r.joins;
+          putDown = true;
+        }
+        // The group we wanted may have just been joined to the one we put down: just publish that.
+        if (!s.groups[g.id]) return { state: s };
         g.holder = playerId;
         g.lockAt = t;
         clockTouch(s, t);
-        return { state: s, skipView: true, events: [{ to: 'others', data: { t: 'g', g: g.id, p: playerId } }] };
+        checkDone(s);
+        return { state: s, skipView: !putDown, events: [{ to: 'others', data: { t: 'g', g: g.id, p: playerId } }] };
       }
       case 'move': {
         if (g.holder !== playerId) return { error: 'Not holding that piece' };
@@ -677,9 +699,7 @@ export const jigsaw: GameModule<JigsawState, JigsawAction, JigsawView> = {
 
   result(s) {
     if (!s.done) return null;
-    const secs = Math.round(s.elapsed / 1000);
-    const time = secs >= 3600 ? `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m` : `${Math.floor(secs / 60)}m ${secs % 60}s`;
-    return { winners: [...s.players], summary: `${s.rows * s.cols} pieces solved in ${time}` };
+    return { winners: [...s.players], summary: `${s.rows * s.cols} pieces solved in ${formatDuration(s.elapsed)}` };
   },
 
   playerJoined(s, playerId) {

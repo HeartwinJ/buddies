@@ -59,7 +59,7 @@ app.post('/api/images', express.raw({ type: () => true, limit: MAX_UPLOAD_BYTES 
 app.get('/api/images/:file', (req, res) => {
   const p = imagePath(req.params.file);
   if (!p || !existsSync(p)) return void res.status(404).json({ error: 'Not found' });
-  res.sendFile(p, { maxAge: '30d', immutable: true });
+  res.sendFile(p, { maxAge: '30d', immutable: true, dotfiles: 'allow' });
 });
 
 app.use('/api', ((err, _req, res, next) => {
@@ -70,7 +70,7 @@ app.use('/api', ((err, _req, res, next) => {
 
 if (existsSync(CLIENT_DIST)) {
   app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
-  app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')));
+  app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html'), { dotfiles: 'allow' }));
 } else {
   console.log('[server] client/dist not found — run the Vite dev server for the UI');
 }

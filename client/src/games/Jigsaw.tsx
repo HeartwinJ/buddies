@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { JigsawEvent, JigsawView } from '../../../shared/games/jigsaw.ts';
+import { formatDuration, type JigsawEvent, type JigsawView } from '../../../shared/games/jigsaw.ts';
 import { act, actVolatile, onGameEvent } from '../net.ts';
 import { toast } from '../ui.ts';
 import type { GameComponent, GameProps } from './types.ts';
 import { JigsawEngine } from './jigsaw/engine.ts';
 import { JigsawLobby } from './jigsaw/JigsawLobby.tsx';
 import './jigsaw.css';
-
-function fmtTime(ms: number) {
-  const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, '0');
-  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
-}
 
 function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -86,18 +78,18 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
           －
         </button>
         <button className={`jg-btn ${preview ? 'on' : ''}`} onClick={() => setPreview((p) => !p)} title="Show the picture">
-          🖼<span className="jg-label">Preview</span>
+          🖼️<span className="jg-label">Preview</span>
         </button>
         <button className={`jg-btn ${ghost ? 'on' : ''}`} onClick={() => setGhost((g) => !g)} title="Faint picture inside the frame">
-          ◐<span className="jg-label">Ghost</span>
+          👻<span className="jg-label">Ghost</span>
         </button>
         {seated && !view.done && (
           <>
             <button className="jg-btn" onClick={helper('scatter')} title="Spread out the loose pieces">
-              ⁂<span className="jg-label">Scatter</span>
+              🔀<span className="jg-label">Scatter</span>
             </button>
             <button className="jg-btn" onClick={helper('edges')} title="Move edge pieces to the left side">
-              ▣<span className="jg-label">Edges</span>
+              🧱<span className="jg-label">Edges</span>
             </button>
           </>
         )}
@@ -107,7 +99,7 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
       </div>
 
       <div className="jg-info" aria-live="off">
-        <span title="Time">⏱ {fmtTime(elapsed)}</span>
+        <span title="Time">⏱ {formatDuration(elapsed)}</span>
         <span title={`${view.groups.length} groups left`}>🧩 {pct}%</span>
       </div>
 
@@ -138,7 +130,7 @@ function JigsawGame({ view, room, me, seats, nameOf }: GameProps<JigsawView>) {
           </button>
           <strong className="jg-done-title">Puzzle complete! 🎉</strong>
           <div className="muted small">
-            {n} pieces · {fmtTime(view.elapsed)}
+            {n} pieces · {formatDuration(view.elapsed)}
           </div>
           {stats.length > 0 && (
             <ul className="jg-stats">
