@@ -104,6 +104,8 @@ export interface OddView {
   laps: number;
   decoyMode: boolean;
   deadline: number | null;
+  /** Full length of the current phase timer (for progress bars). */
+  phaseMs: number;
   /** player: in this round · waiting: joined mid-round, plays from the next one · spectator: watching. */
   role: 'player' | 'waiting' | 'spectator';
   category: string;
@@ -334,6 +336,11 @@ function advanceEarly(s: OddState, random: () => number, now: number) {
   else if (s.phase === 'reveal') nextRound(s, random, now);
 }
 
+function phaseLength(s: OddState): number {
+  const lengths: Record<Phase, number> = { deal: DEAL_MS, clues: s.clueMs, discuss: s.discussMs, vote: VOTE_MS, guess: GUESS_MS, reveal: REVEAL_MS, over: 0 };
+  return lengths[s.phase];
+}
+
 function allIn(list: PlayerId[], everyone: PlayerId[]) {
   return everyone.length > 0 && everyone.every((p) => list.includes(p));
 }
@@ -505,6 +512,7 @@ export const oddoneout: GameModule<OddState, OddAction, OddView> = {
       laps: s.laps,
       decoyMode: s.decoy,
       deadline: s.deadline,
+      phaseMs: phaseLength(s),
       role,
       category: r.category,
       myWord,
