@@ -135,6 +135,30 @@ if (view().phase === 'auction') {
   await shootAll('auction');
 }
 
+// Someone who joins mid-game watches: the game bar shows the standard Spectating chip.
+for (const [vp, width, height, mobile, theme] of [
+  ['desk', 1280, 800, false, 'light'],
+  ['p360', 360, 740, true, 'dark'],
+  ['land', 844, 390, true, 'dark'],
+]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1, colorScheme: theme });
+  await ctx.addInitScript(
+    ([t, th]) => {
+      localStorage.setItem('buddies.token', t);
+      localStorage.setItem('buddies.name', 'Dev');
+      localStorage.setItem('buddies.theme', th);
+    },
+    [rnd('d'), theme],
+  );
+  const page = await ctx.newPage();
+  await page.goto(`${URL}/r/${c.code}`);
+  await page.waitForSelector('.bt-board');
+  await wait(500);
+  await page.screenshot({ path: `${out}/boomtown-spectator-${vp}-${theme}.png` });
+  if (!(await page.locator('.game-bar .chip', { hasText: 'Spectating' }).count())) problems.push(`spectator ${vp}: no Spectating chip`);
+  await ctx.close();
+}
+
 console.log(problems.length ? problems.join('\n') : 'no overflow problems');
 await browser.close();
 for (const b of bots) b.sock.close();
