@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { N, type CheckersView } from '../../../shared/games/checkers.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './checkers.css';
 
 const CELLS = Array.from({ length: N * N }, (_, i) => i);
@@ -18,6 +18,10 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
   const [pending, setPending] = useState(false);
 
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color ?? '#888';
+  const lmPath = view.lastMove?.path ?? [];
+  const lastJump = lmPath.length >= 2 && Math.abs(Math.floor(lmPath.at(-1)! / N) - Math.floor(lmPath.at(-2)! / N)) === 2;
+  useMoveSound(view.lastMove ? `${view.lastMove.by}:${lmPath.join(',')}` : null, lastJump ? 'capture' : 'move');
+  useTurnAlert(myTurn);
 
   // Keep the selection in sync with the server: chains force the jumping piece.
   useEffect(() => {

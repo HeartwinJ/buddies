@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { ReversiView } from '../../../shared/games/reversi.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './reversi.css';
 
 const DISC = ['black', 'white'] as const;
@@ -13,6 +13,8 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
   const over = room.status === 'ended' || view.over;
   const myTurn = !over && mySeat === view.turn;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color;
+  useMoveSound(view.moveNo, 'move');
+  useTurnAlert(myTurn);
   const valid = new Set(myTurn ? view.valid : []);
   const last = view.lastMove;
   const flipOrder = new Map(last?.flips.map((c, k) => [c, k]) ?? []);

@@ -166,42 +166,8 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 }
 .lobby-selected { display: flex; align-items: center; gap: 10px; }
 
-/* ---------- game view ---------- */
-.game-view { height: 100%; display: flex; flex-direction: column; }
-.game-bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
-.game-bar h2 { font-size: 1.05rem; }
-.game-stage { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 20px 16px; }
-.game-stage.full-bleed { display: block; padding: 0; overflow: hidden; position: relative; }
-.result-bar {
-  margin: 0 16px 16px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  animation: pop 0.25s ease-out;
-}
-.result-title { font-size: 1.15rem; }
+/* game view, turn banner and result bar styles live in components/game-view.css */
 @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
-
-.turn-banner { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px; }
-.turn-player {
-  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
-  border: 2px solid var(--border); background: var(--surface); transition: all 0.2s;
-}
-.turn-player.active { border-color: var(--pc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 20%, transparent); }
-.turn-mark { color: var(--pc); font-weight: 800; }
-.turn-name { font-weight: 700; }
-.turn-tag { font-size: 0.75rem; font-weight: 800; color: var(--pc); text-transform: uppercase; }
-
-/* tic-tac-toe */
-.ttt { display: flex; flex-direction: column; align-items: center; }
-.ttt-board {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-  width: min(360px, 82vw, 60vh); aspect-ratio: 1;
-}
-.ttt-cell {
-  border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow);
-  font-size: clamp(2rem, 9vw, 4rem); font-weight: 800; cursor: pointer; display: grid; place-items: center;
-}
-.ttt-cell:disabled { cursor: default; }
-.ttt-cell:not(:disabled):hover { background: var(--surface-2); }
-.ttt-cell.win { background: color-mix(in srgb, currentColor 18%, var(--surface)); }
 
 /* ---------- toasts / banner ---------- */
 .toasts { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 100; pointer-events: none; }

@@ -336,17 +336,39 @@ export class Room {
     if (broadcast && (!out.skipView || ended)) this.broadcast();
   }
 
+  /**
+   * A seated player concedes a 2-player game: the other seat wins and it counts in the score.
+   * Not offered for co-op / join-mid-game games.
+   */
+  resign(id: PlayerId): string | null {
+    const g = this.game;
+    if (!g || this.status !== 'playing') return 'No game in progress';
+    if (g.seats.length !== 2 || g.module.meta.joinMidGame) return 'This game can’t be resigned';
+    if (!g.seats.includes(id)) return 'Only players can resign';
+    const name = this.players.get(id)?.name ?? 'Someone';
+    this.revision++;
+    this.finish({ winners: g.seats.filter((s) => s !== id), summary: `${name} resigned` });
+    this.system(`${name} resigned`);
+    this.broadcast();
+    return null;
+  }
+
   private checkResult(): boolean {
     if (!this.game || this.status !== 'playing') return false;
     const result = this.game.module.result(this.game.state);
     if (!result) return false;
+    this.finish(result);
+    return true;
+  }
+
+  private finish(result: GameResult) {
+    if (!this.game) return;
     this.game.result = result;
     this.status = 'ended';
     const gid = this.game.module.meta.id;
     const tally = (this.scores[gid] ??= {});
     if (!result.draw) for (const w of result.winners) tally[w] = (tally[w] ?? 0) + 1;
     this.hooks.onStatus?.(this);
-    return true;
   }
 
   private emitEvent(actor: PlayerId, ev: GameEvent) {

@@ -12,7 +12,7 @@ import {
   type Ship,
 } from '../../../shared/games/seabattle.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import { toast } from '../ui.ts';
 import './seabattle.css';
 
@@ -109,6 +109,11 @@ export function SeaBattle({ view, room, me, send, nameOf }: GameProps<SeaBattleV
   const mySeat = view.seats.indexOf(me) as 0 | 1 | -1;
   const seated = mySeat !== -1;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color;
+  // The room can end the game without the module knowing (e.g. a resignation).
+  const ended = room.status === 'ended' || view.phase === 'over';
+  const shots = view.boards[0].shotsOn.concat(view.boards[1].shotsOn).filter((m) => m !== 0).length;
+  useMoveSound(shots, view.lastShot && view.lastShot.result !== 'miss' ? 'capture' : 'move');
+  useTurnAlert(seated && !ended && view.phase === 'firing' && view.turn === mySeat);
 
   const marks =
     view.phase === 'placing'
@@ -118,15 +123,15 @@ export function SeaBattle({ view, room, me, send, nameOf }: GameProps<SeaBattleV
   return (
     <div className="sb">
       <TurnBanner room={room} seats={view.seats} turn={view.phase === 'firing' ? view.turn : -1} marks={marks} />
-      {view.phase === 'placing' && seated ? (
+      {view.phase === 'placing' && seated && !ended ? (
         <Placement view={view} mySeat={mySeat} send={send} color={colorOf(mySeat)} />
-      ) : view.phase === 'placing' ? (
+      ) : view.phase === 'placing' && !ended ? (
         <p className="sb-status">
           Players are positioning their fleets…{' '}
           {view.boards.map((b, i) => `${nameOf(view.seats[i])}: ${b.ready ? 'ready' : 'placing'}`).join(' · ')}
         </p>
       ) : (
-        <Battle view={view} mySeat={mySeat} send={send} nameOf={nameOf} colorOf={colorOf} />
+        <Battle view={view} ended={ended} mySeat={mySeat} send={send} nameOf={nameOf} colorOf={colorOf} />
       )}
     </div>
   );
@@ -300,18 +305,20 @@ function Placement({
 
 function Battle({
   view,
+  ended,
   mySeat,
   send,
   nameOf,
   colorOf,
 }: {
   view: SeaBattleView;
+  ended: boolean;
   mySeat: 0 | 1 | -1;
   send: GameProps<SeaBattleView>['send'];
   nameOf: (id: string) => string;
   colorOf: (seat: number) => string | undefined;
 }) {
-  const over = view.phase === 'over';
+  const over = ended;
   const seated = mySeat !== -1;
   // Big grid = enemy waters (seat 1 for spectators), small grid = own waters (seat 0 for spectators).
   const enemy = (seated ? 1 - mySeat : 1) as 0 | 1;

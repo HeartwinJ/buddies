@@ -36,6 +36,23 @@ assert(Object.values(stateB.scores.tictactoe)[0] === 1, 'score tallied');
 assert((await ack(b, 'room:rematch')).ok, 'rematch');
 await wait(100);
 assert(stateA.game.seats[0] === seats[1], 'starter alternates');
+// resign: the other seat wins and the score increments
+{
+  const seatsR = stateA.game.seats;
+  const resigner = seatsR[0] === stateA.you ? a : b;
+  const winnerId = seatsR[0] === stateA.you ? stateB.you : stateA.you;
+  const before = stateA.scores.tictactoe?.[winnerId] ?? 0;
+  const r = await ack(resigner, 'room:resign');
+  assert(r.ok, 'resign accepted');
+  await wait(100);
+  assert(stateA.status === 'ended' && stateA.game.result.winners.length === 1 && stateA.game.result.winners[0] === winnerId, 'other player wins after resign');
+  assert(/resigned/.test(stateB.game.result.summary ?? ''), 'resign summary');
+  assert((stateB.scores.tictactoe?.[winnerId] ?? 0) === before + 1, 'resign counts in the score');
+  assert(!(await ack(resigner, 'room:resign')).ok, 'cannot resign an ended game');
+  assert((await ack(a, 'room:rematch')).ok, 'rematch after resign');
+  await wait(100);
+  assert(stateA.status === 'playing', 'playing again');
+}
 a.emit('chat:send', 'hi bob');
 await wait(100);
 assert(chatB.some((m) => m.text === 'hi bob'), 'chat delivered');

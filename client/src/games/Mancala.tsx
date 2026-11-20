@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { STORE, ownPits, type MancalaView } from '../../../shared/games/mancala.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './mancala.css';
+import { play } from '../sound.ts';
 
 const SEED_COLORS = ['#e9c46a', '#9b2226', '#f4a261', '#5c3d2e', '#8ab17d', '#f1e9d2', '#bb3e03', '#6d597a'];
 const MAX_PIT_SEEDS = 22;
@@ -49,8 +50,16 @@ function useSowAnimation(view: MancalaView): Anim | null {
     const step = Math.max(90, Math.min(260, 2400 / lm.path.length));
     const timers: ReturnType<typeof setTimeout>[] = [];
     let t = 0;
+    let captureSound = false;
     frames.forEach((f, k) => {
-      timers.push(setTimeout(() => setAnim(f), t));
+      const withSound = f.phase === 'capture' && !captureSound;
+      if (withSound) captureSound = true;
+      timers.push(
+        setTimeout(() => {
+          setAnim(f);
+          if (withSound) play('capture');
+        }, t),
+      );
       t += f.phase === 'sow' ? (k === 0 ? step + 80 : step) : 520;
     });
     timers.push(setTimeout(() => setAnim(null), t + 120));
@@ -94,6 +103,11 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
   const pits = anim?.pits ?? view.pits;
   const myTurn = !over && mySeat === view.turn && !anim;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color;
+  // With animation the capture sound plays when the replay reaches the capture (see useSowAnimation).
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useMoveSound(view.moveNo, view.lastMove?.capture && reduced ? 'capture' : 'move');
+  // Chime once the opponent's sowing has played out; an extra turn of your own stays quiet.
+  useTurnAlert(myTurn || (!!anim && !over && view.turn === mySeat && view.lastMove?.seat === mySeat));
   const who = (seat: number) => (view.seats[seat] === me ? 'You' : nameOf(view.seats[seat]));
 
   const lm = view.lastMove;

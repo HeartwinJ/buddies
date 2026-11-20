@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { COLS, ROWS, landingRow, type FourInARowView } from '../../../shared/games/fourinarow.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './fourinarow.css';
 
 const MARKS = ['●', '●'];
@@ -11,6 +11,8 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
   const over = room.status === 'ended';
   const myTurn = !over && mySeat === view.turn;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color ?? 'var(--muted)';
+  useMoveSound(view.moves, 'move');
+  useTurnAlert(myTurn);
 
   // Preview column: follows the mouse; on touch the first tap previews and a second tap drops.
   const [preview, setPreview] = useState<number | null>(null);
