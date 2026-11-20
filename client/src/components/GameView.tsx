@@ -5,6 +5,7 @@ import { GAME_COMPONENTS } from '../games/index.ts';
 import { act, backToLobby, rematch, socket } from '../net.ts';
 import { play, useMuted } from '../sound.ts';
 import { toast } from '../ui.ts';
+import { HowToButton } from './HowToPlay.tsx';
 import './game-view.css';
 
 function resign(): Promise<Ack> {
@@ -95,6 +96,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
         </h2>
         {!seated && <span className="chip">Spectating</span>}
         <div className="spacer" />
+        <HowToButton gameId={game.id} compact />
         {focus?.on && (
           <button
             className="btn btn-ghost btn-icon focus-chat"

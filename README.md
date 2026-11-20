@@ -29,7 +29,8 @@ Jigsaw progress and images are stored in the `buddies-data` Docker volume (`./da
 
 1. `shared/games/<id>.ts` — implement `GameModule` (see `shared/games/types.ts`, `tictactoe.ts` as the reference).
 2. Register it in `shared/games/registry.ts` (array order = lobby order).
-3. `client/src/games/<Name>.tsx` — React component receiving `GameProps`, styles in `client/src/games/<id>.css`; register in `client/src/games/index.ts`.
-4. Optional: `fullBleed` / `LobbyExtras` statics on the component, an async prepare step in `server/src/hooks.ts`, `meta.persistent` for snapshot-to-disk.
+3. Add its instructions to `client/src/games/howto.ts` (a test fails without them).
+4. `client/src/games/<Name>.tsx` — React component receiving `GameProps`, styles in `client/src/games/<id>.css`; register in `client/src/games/index.ts`.
+5. Optional: `fullBleed` / `LobbyExtras` statics on the component, an async prepare step in `server/src/hooks.ts`, `meta.persistent` for snapshot-to-disk.
 
 See `PLAN.md` for the roadmap.

@@ -4,6 +4,7 @@ import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/re
 import { selectGame, startGame } from '../net.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
 import { playerCountLabel, toast } from '../ui.ts';
+import { HowToButton } from './HowToPlay.tsx';
 
 export function Lobby({ room }: { room: RoomView }) {
   const isHost = room.you === room.hostId;
@@ -86,6 +87,7 @@ export function Lobby({ room }: { room: RoomView }) {
                 <div className="muted small">{playerCountLabel(selected)}</div>
               )}
             </div>
+            <HowToButton gameId={selected.id} />
           </div>
           {(Extras || selected.options?.some((o) => o.type === 'select' && !o.hidden)) && (
             <div className="lobby-options">

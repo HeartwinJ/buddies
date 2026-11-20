@@ -1,0 +1,186 @@
+/**
+ * "How to play" text for every game, shown from the lobby and the in-game ? button.
+ * Keep it short and accurate to the rules in shared/games/<id>.ts. Every registered game must have an
+ * entry (scripts/test-howto.ts checks this).
+ */
+export interface HowTo {
+  /** One sentence: how you win. */
+  goal: string;
+  /** How a turn / round works, in order. */
+  steps: string[];
+  /** Controls, scoring details, and what the lobby options do. */
+  tips?: string[];
+}
+
+export const HOW_TO: Record<string, HowTo> = {
+  jigsaw: {
+    goal: 'Put the picture back together — everyone works on the same table at the same time.',
+    steps: [
+      'Drag a piece to move it. Drop it next to a neighbouring piece and they snap together.',
+      'Joined pieces move as one group. Move groups into the dashed frame — they lock in place when they’re in the right spot.',
+      'You can only hold one group at a time. A group someone else is holding is outlined in their colour.',
+      'The puzzle is done when every piece is in the frame.',
+    ],
+    tips: [
+      'Drag empty space to pan; scroll or pinch to zoom. Press Fit twice to switch between the whole table and the picture.',
+      'With rotation on: right-click or press R to turn a piece; on touch, long-press or double-tap it.',
+      'Preview shows the picture; Ghost shows it faintly inside the frame. Edges moves all border pieces to the left; Scatter spreads loose pieces out.',
+      'Tap a name chip under the timer to jump to what that person is holding.',
+      'Progress is saved — you can leave and come back to the same room link later.',
+    ],
+  },
+
+  draw: {
+    goal: 'Score the most points by guessing other people’s drawings quickly — and drawing well when it’s your turn.',
+    steps: [
+      'Players take turns to draw. The drawer picks one of three words (if they don’t pick in 15 seconds, one is picked for them).',
+      'The drawer draws the word — no letters or numbers! Everyone else types guesses into the guess box.',
+      'Wrong guesses show for everyone. A correct guess stays hidden: others just see that you got it.',
+      'Letters of the word are revealed as hints as time runs down.',
+      'The turn ends when everyone has guessed or time runs out, and the word is shown.',
+    ],
+    tips: [
+      'Guessers: the faster you guess, the more points (100 down to 50), plus 10 for the first correct guess.',
+      'Drawer: 25 points for every person who guesses your word.',
+      '“Close!” means your guess is one letter off — only you can see that.',
+      'Drawing tools: colours, eraser, brush sizes, Undo (or Ctrl+Z) and Clear.',
+      'Options: drawing time, how many times everyone draws, and how hard the words are.',
+    ],
+  },
+
+  oddoneout: {
+    goal: 'Find the player who doesn’t know the secret word — or, if that’s you, blend in without getting caught.',
+    steps: [
+      'Everyone gets the same category and secret word — except one player, the Odd One Out, who only sees the category.',
+      'Take turns giving a one-word clue about the word. Be specific enough to prove you know it, but vague enough not to give it away.',
+      'Discuss who seems suspicious (in the chat, or out loud), then everyone votes. You can’t vote for yourself.',
+      'The player with the most votes is accused. If it’s a tie, nobody is caught.',
+      'If the Odd One Out is caught, they get one guess at the secret word — guessing it right steals the round.',
+    ],
+    tips: [
+      'Scoring: Odd One Out not caught → +2 for them. Caught but guessed the word → +2 for them. Caught and wrong → +1 for everyone else, and +1 more if you voted for them.',
+      'Odd One Out: listen to the clues to work out the word before it’s your turn.',
+      'On phones your secret card stays hidden — tap it to peek, so nobody next to you can see.',
+      'Option “decoy word”: the odd one gets a different word from the same category and doesn’t know they’re odd.',
+      'Tap “I’m ready” to skip the rest of a timer once everyone is done.',
+    ],
+  },
+
+  quiz: {
+    goal: 'Answer the most questions correctly, as fast as you can.',
+    steps: [
+      'Each question has a few answers to choose from and a countdown.',
+      'Tap your answer — you get one try, so choose carefully.',
+      'When everyone has answered (or time runs out), the right answer is shown with what everyone picked.',
+      'The leaderboard updates after every question. Most points at the end wins.',
+    ],
+    tips: [
+      'A correct answer is worth 500–1000 points: the faster you answer, the more you get. Wrong or no answer is 0.',
+      'Streak bonus: from your 3rd correct answer in a row you get +100, +200, then +300 extra.',
+      'Press Next to move on early; the host can skip straight away.',
+      'Options: number of questions, time per question, category and difficulty. Playing solo works too.',
+    ],
+  },
+
+  fourinarow: {
+    goal: 'Be the first to line up four of your discs in a row — across, down or diagonally.',
+    steps: [
+      'Take turns dropping one disc into a column. It falls to the lowest empty space.',
+      'Block your opponent when they have three in a row.',
+      'If the board fills up with no four in a row, it’s a draw.',
+    ],
+    tips: ['On a phone: tap a column once to preview, tap again to drop.'],
+  },
+
+  tictactoe: {
+    goal: 'Get three of your marks in a row — across, down or diagonally.',
+    steps: [
+      'Take turns placing your ✕ or ◯ in an empty square.',
+      'If all nine squares fill up with no line of three, it’s a draw.',
+    ],
+    tips: ['The starting player swaps every time you press Play again.'],
+  },
+
+  dots: {
+    goal: 'Claim the most boxes.',
+    steps: [
+      'Take turns drawing one line between two neighbouring dots.',
+      'If your line completes the fourth side of a box, the box is yours — and you take another turn.',
+      'When every line is drawn, the player with the most boxes wins.',
+    ],
+    tips: [
+      'Avoid drawing the third side of a box — your opponent will take it.',
+      'A line is drawn as soon as you tap it, so aim carefully on a phone.',
+      'Option: board size from 3×3 to 6×6 boxes.',
+    ],
+  },
+
+  reversi: {
+    goal: 'Have the most discs of your colour on the board when the game ends.',
+    steps: [
+      'Black moves first. On your turn, place a disc so that one or more straight lines of your opponent’s discs are trapped between your new disc and another of yours.',
+      'All trapped discs flip to your colour — in every direction at once.',
+      'You must flip at least one disc. If you can’t, your turn is skipped automatically.',
+      'The game ends when neither player can move.',
+    ],
+    tips: [
+      'The dots show where you can play.',
+      'Corners can never be flipped back — they’re worth fighting for.',
+    ],
+  },
+
+  gomoku: {
+    goal: 'Be the first to get five (or more) stones in a row — across, down or diagonally.',
+    steps: [
+      'Take turns placing one stone on any empty point where the lines cross.',
+      'Stones never move or get captured.',
+      'If the board fills up with no five in a row, it’s a draw.',
+    ],
+    tips: [
+      'Watch for an open row of three or four — block it before it’s too late.',
+      'On a phone: tap a point once to preview, tap again to place.',
+      'Option: 15×15 or a bigger 19×19 board.',
+    ],
+  },
+
+  mancala: {
+    goal: 'Collect the most seeds in your store (the big pit on your right).',
+    steps: [
+      'Your six pits are the bottom row. On your turn, pick one of your pits that has seeds.',
+      'All its seeds are sown one by one into the next pits, going anticlockwise — including your own store but skipping your opponent’s.',
+      'If your last seed lands in your own store, you take another turn.',
+      'If your last seed lands in an empty pit on your side, you capture it plus all the seeds in the pit opposite.',
+      'When one side is completely empty, the game ends and the other player keeps the seeds left on their side.',
+    ],
+    tips: ['Option: 3 to 6 seeds in each pit at the start.'],
+  },
+
+  seabattle: {
+    goal: 'Sink all five of your opponent’s ships before they sink yours.',
+    steps: [
+      'Place your fleet: tap a ship, then tap the grid to put it down. Rotate with the button or the R key, or press Randomize. Press Ready when you’re happy.',
+      'Once both players are ready, take turns firing one shot at a square in the enemy waters.',
+      'A hit shows ✕, a miss shows a dot. When every square of a ship is hit, it sinks and is revealed.',
+      'The first player to sink the whole enemy fleet wins.',
+    ],
+    tips: [
+      'The fleet: one ship each of length 5, 4, 3, 3 and 2. Ships can touch but not overlap.',
+      'Your opponent can never see your ships until the game is over.',
+      'Option “extra shot on hit”: you keep firing as long as you hit.',
+    ],
+  },
+
+  checkers: {
+    goal: 'Capture all of your opponent’s pieces, or leave them with no legal move.',
+    steps: [
+      'Pieces move one square diagonally forward, on the dark squares only.',
+      'Capture by jumping diagonally over an opponent’s piece into the empty square behind it. If you can keep jumping with the same piece, you must continue.',
+      'Reach the far side of the board and your piece is crowned a king — kings move and capture backwards too. Being crowned ends your turn.',
+      'Tap a piece to see where it can go, then tap the square to move.',
+    ],
+    tips: [
+      'Forced captures (on by default): if you can capture, you must.',
+      'Draw rule (on by default): 40 moves in a row with no capture and no ordinary piece moved is a draw.',
+    ],
+  },
+};
