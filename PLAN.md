@@ -59,7 +59,7 @@ Tic-tac-toe · Four in a Row · Dots and Boxes · Reversi · Gomoku · Mancala �
 
 ## Milestones
 
-Status (2026-11-21): 1–4 done and merged to `main`; 5 (polish) next.
+Status (2026-11-21): milestones 1–5 done and merged to `main`.
 
 1. **Skeleton + deploy** — rooms, lobby, nicknames, reconnect, chat, Docker + cloudflared
 2. **Turn framework** — Tic-tac-toe, Four in a Row
