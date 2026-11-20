@@ -1,0 +1,71 @@
+/* Jigsaw: full-bleed canvas with a floating HUD. */
+.jg { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.jg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.jg-toolbar {
+  position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 170px);
+  padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--border); box-shadow: var(--shadow); backdrop-filter: blur(6px);
+}
+.jg-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; min-width: 32px; padding: 0 9px;
+  justify-content: center; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  font-weight: 600; font-size: 0.88rem; line-height: 1;
+}
+.jg-btn:hover { background: var(--surface-2); }
+.jg-btn.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+.jg-label { font-size: 0.85rem; }
+
+.jg-info {
+  position: absolute; top: 10px; right: 10px; display: flex; gap: 12px; padding: 7px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border);
+  box-shadow: var(--shadow); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.9rem; pointer-events: none;
+}
+
+.jg-help {
+  position: absolute; top: 56px; left: 10px; max-width: min(360px, calc(100% - 20px)); padding: 12px 14px;
+  border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+  font-size: 0.88rem; cursor: pointer;
+}
+.jg-help ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+
+.jg-preview {
+  position: absolute; left: 10px; bottom: 10px; padding: 4px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); box-shadow: var(--shadow); cursor: pointer; line-height: 0;
+}
+.jg-preview img { display: block; max-width: min(260px, 40vw); max-height: min(200px, 30vh); border-radius: 7px; }
+
+.jg-loading {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-weight: 700; pointer-events: none;
+}
+
+.jg-done {
+  position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: min(340px, calc(100% - 24px));
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; animation: pop 0.3s ease-out;
+}
+.jg-done-title { font-size: 1.15rem; }
+.jg-done-x { position: absolute; top: 8px; right: 8px; }
+.jg-stats { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.jg-stats li { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.jg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.jg-stat-name { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jg-stat-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* lobby extras */
+.jg-lobby { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jg-lobby-label { font-weight: 600; font-size: 0.9rem; }
+.jg-seg { display: inline-flex; gap: 4px; }
+.jg-seg .btn { padding: 7px 10px; font-size: 0.88rem; }
+.jg-seg .btn.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+.jg-lobby-thumb { height: 40px; width: auto; max-width: 80px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+
+@media (max-width: 640px) {
+  .jg-label { display: none; }
+  .jg-toolbar { top: auto; bottom: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); flex-wrap: nowrap; }
+  .jg-btn { min-width: 36px; height: 36px; padding: 0 6px; font-size: 1rem; }
+  .jg-info { top: 8px; right: 8px; padding: 5px 10px; font-size: 0.85rem; }
+  .jg-preview { bottom: 62px; }
+  .jg-help { top: auto; bottom: 62px; }
+  .jg-done { top: 48px; }
+}
