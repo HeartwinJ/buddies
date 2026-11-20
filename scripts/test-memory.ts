@@ -1,4 +1,5 @@
 // Unit tests for the Memory module. Run: npx tsx scripts/test-memory.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { MEMORY_ICON_SETS, MEMORY_REVEAL_MS, MEMORY_SIZES, memory, type MemoryState } from '../shared/games/memory.ts';
 import { isError, type ActionReturn } from '../shared/games/types.ts';
 
@@ -189,6 +190,28 @@ function playOut(s: MemoryState, findPair: (seat: number) => boolean): MemorySta
   s.scores = [3, 3, 3];
   r = memory.result(s);
   ok(r && r.draw && r.winners.length === 0, 'everyone tied is a draw');
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(memory);
+  const s = T.setup({ players: ['a', 'b'], options: { size: '4x4', turnTimer: 30 }, random: rng(3) });
+  const c = turnClockOf(s)!;
+  ok(c.player === 'a', 'timer: a is on the clock');
+  T.tick!(s, c.deadline!, rng(9));
+  ok(s.flips === 2, 'timer: out of time → two random cards flipped');
+  if (s.phase === 'reveal') {
+    ok(c.player === null, 'timer: no clock during the reveal');
+    T.tick!(s, s.deadline!, rng(9));
+    ok(s.phase === 'pick' && c.player === 'b', 'timer: after the reveal b is on the clock');
+  } else ok(c.player === 'a' && s.up.length === 0, 'timer: a lucky match → a goes again with a fresh clock');
+
+  // One card already up: only the second is flipped.
+  const t = T.setup({ players: ['a', 'b'], options: { size: '4x4', turnTimer: 30 }, random: rng(4) });
+  T.action(t, 'a', { type: 'flip', index: 0 }, rng());
+  T.tick!(t, turnClockOf(t)!.deadline!, rng(5));
+  ok(t.flips === 2 && t.last?.cards[0] === 0, 'timer: completes a half-flipped pair');
 }
 
 if (failures) {

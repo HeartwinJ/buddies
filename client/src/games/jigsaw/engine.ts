@@ -23,14 +23,6 @@ interface Group {
   art?: GroupArt;
 }
 
-interface Cursor {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  at: number;
-}
-
 export interface Player {
   id: string;
   name: string;
@@ -47,6 +39,8 @@ export interface Holder {
 export interface EngineHooks {
   act: (a: JigsawAction) => Promise<Ack>;
   actVolatile: (a: JigsawAction) => void;
+  /** Share your pointer (0..1 over pointerArea(); see games/pointer.tsx), or null to hide it. */
+  pointer?: (pos: [number, number] | null, tap?: boolean) => void;
   toast: (msg: string) => void;
   /** Loading progress 0..1 (piece bitmaps). */
   onLoad?: (p: number) => void;
@@ -76,8 +70,6 @@ interface CamAnim {
 }
 
 const MOVE_MS = 50; // ~20 Hz drag updates
-const CURSOR_MS = 80; // ~12 Hz cursor updates
-const CURSOR_STALE_MS = 5000;
 const DOUBLE_TAP_MS = 320;
 const LONG_PRESS_MS = 480;
 const FLASH_MS = 750;
@@ -114,7 +106,6 @@ export class JigsawEngine {
   private pieceArt = new Int32Array(0);
   private artSeq = 0;
   private players = new Map<string, Player>();
-  private cursors = new Map<string, Cursor>();
   private flashes = new Map<number, { at: number; placed: boolean }>();
   private me = '';
   private seated = false;
@@ -143,8 +134,8 @@ export class JigsawEngine {
   private longPress?: number;
   private lastPointerType = 'mouse';
   private hover: { x: number; y: number } | null = null;
-  private lastCursorSent = 0;
-  private cursorTimer?: number;
+  /** Our pointer is currently shared. */
+  private sharing = false;
   private hud: () => (HTMLElement | null)[] = () => [];
   /** The user moved the camera since the last automatic fit. */
   private camTouched = false;
@@ -188,6 +179,7 @@ export class JigsawEngine {
     canvas.addEventListener('gesturestart', this.prevent as EventListener);
     canvas.addEventListener('touchstart', this.prevent as EventListener, { passive: false });
     window.addEventListener('keydown', this.onKey);
+    window.addEventListener('blur', this.hidePointer);
     this.raf = requestAnimationFrame(this.frame);
     // Test hook (screenshots / perf scripts): world → screen mapping.
     try {
@@ -209,7 +201,8 @@ export class JigsawEngine {
     this.mq.removeEventListener('change', this.readColors);
     window.removeEventListener('buddies:themechange', this.readColors);
     window.removeEventListener('keydown', this.onKey);
-    clearTimeout(this.cursorTimer);
+    window.removeEventListener('blur', this.hidePointer);
+    this.hidePointer();
     clearTimeout(this.longPress);
     if (this.drag?.timer) clearTimeout(this.drag.timer);
   }
@@ -260,6 +253,7 @@ export class JigsawEngine {
     this.players = new Map(players.map((p) => [p.id, p]));
     this.me = me;
     this.seated = seated;
+    if (!seated) this.hidePointer();
     this.dirty = true;
     this.updateHolders();
   }
@@ -327,6 +321,7 @@ export class JigsawEngine {
       } else this.doneAt = 1;
     }
     this.done = v.done;
+    if (v.done) this.hidePointer();
     this.updateHolders();
     this.dirty = true;
   }
@@ -369,13 +364,6 @@ export class JigsawEngine {
 
   onEvent(e: JigsawEvent) {
     if (!e || typeof e !== 'object') return;
-    if (e.t === 'c') {
-      const c = this.cursors.get(e.p);
-      if (c) Object.assign(c, { tx: e.x, ty: e.y, at: performance.now() });
-      else this.cursors.set(e.p, { x: e.x, y: e.y, tx: e.x, ty: e.y, at: performance.now() });
-      this.dirty = true;
-      return;
-    }
     if (e.t === 'snap') {
       // Pieces joined (or a group locked into the frame).
       play('snap');
@@ -703,6 +691,7 @@ export class JigsawEngine {
     }
     this.downAt = { t: performance.now(), x: sx, y: sy };
     clearTimeout(this.longPress);
+    if (e.pointerType !== 'mouse') this.sharePointer(...this.toWorld(sx, sy), true);
 
     if (this.pointers.size === 2) {
       // Second finger: end any drag, start pinch.
@@ -768,7 +757,7 @@ export class JigsawEngine {
     }
     const [wx, wy] = this.toWorld(sx, sy);
     this.hover = { x: wx, y: wy };
-    this.sendCursor();
+    this.sharePointer(wx, wy);
 
     if (this.pinch && this.pointers.size >= 2) return this.updatePinch();
     if (this.drag && this.drag.pid === e.pointerId) {
@@ -824,7 +813,10 @@ export class JigsawEngine {
   };
 
   private onLeave = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' && !this.drag) this.hover = null;
+    if (e.pointerType === 'mouse' && !this.drag) {
+      this.hover = null;
+      this.hidePointer();
+    }
   };
 
   private onWheel = (e: WheelEvent) => {
@@ -994,21 +986,39 @@ export class JigsawEngine {
     g.ty = g.y;
   }
 
-  private sendCursor() {
-    if (!this.seated) return;
-    const now = performance.now();
-    const send = () => {
-      this.lastCursorSent = performance.now();
-      if (this.hover) this.hooks.actVolatile({ t: 'cur', x: round1(this.hover.x), y: round1(this.hover.y) });
-    };
-    if (now - this.lastCursorSent >= CURSOR_MS) send();
-    else if (!this.cursorTimer) {
-      this.cursorTimer = window.setTimeout(() => {
-        this.cursorTimer = undefined;
-        send();
-      }, CURSOR_MS - (now - this.lastCursorSent));
-    }
+  // ---------- live pointers (shared relay, games/pointer.tsx) ----------
+
+  /** The surface pointers are shared on: the table plus a margin, in world space. */
+  private pointerArea() {
+    const v = this.view;
+    if (!v) return null;
+    const A = this.area();
+    const e = Math.max(v.pw, v.ph) * 2;
+    return { x: A.x - e, y: A.y - e, w: A.w + 2 * e, h: A.h + 2 * e };
   }
+
+  private sharePointer(wx: number, wy: number, tap = false) {
+    const B = this.pointerArea();
+    if (!this.seated || this.done || !B || !this.hooks.pointer) return;
+    this.hooks.pointer([(wx - B.x) / B.w, (wy - B.y) / B.h], tap);
+    this.sharing = true;
+  }
+
+  private hidePointer = () => {
+    if (!this.sharing) return;
+    this.sharing = false;
+    this.hooks.pointer?.(null);
+  };
+
+  /** Viewport position of someone's shared pointer, or null when it is outside the canvas. */
+  projectPointer = ([px, py]: [number, number]): [number, number] | null => {
+    const B = this.pointerArea();
+    if (!B) return null;
+    const [sx, sy] = this.toScreen(B.x + px * B.w, B.y + py * B.h);
+    if (sx < 0 || sy < 0 || sx > this.w || sy > this.h) return null;
+    const r = this.canvas.getBoundingClientRect();
+    return [r.left + sx, r.top + sy];
+  };
 
   // ---------- rendering ----------
 
@@ -1057,23 +1067,6 @@ export class JigsawEngine {
       }
       moving = true;
     }
-    for (const [id, c] of this.cursors) {
-      if (now - c.at > CURSOR_STALE_MS + 1000) {
-        this.cursors.delete(id);
-        moving = true;
-        continue;
-      }
-      if (c.x !== c.tx || c.y !== c.ty) {
-        c.x += (c.tx - c.x) * k;
-        c.y += (c.ty - c.y) * k;
-        if (Math.abs(c.tx - c.x) < 0.05 && Math.abs(c.ty - c.y) < 0.05) {
-          c.x = c.tx;
-          c.y = c.ty;
-        }
-        moving = true;
-      }
-      if (now - c.at > CURSOR_STALE_MS - 600) moving = true; // fading out
-    }
     for (const [id, f] of this.flashes) {
       if (now - f.at > FLASH_MS) this.flashes.delete(id);
       moving = true;
@@ -1119,7 +1112,6 @@ export class JigsawEngine {
     if (!this.done || win < 1 || !this.imgReady) this.drawGroups(now, S, tx, ty);
     if (this.done && this.imgReady && this.img) this.drawWin(win, S, tx, ty, W, H);
 
-    this.drawCursors();
   }
 
   private drawGroups(now: number, S: number, tx: number, ty: number) {
@@ -1248,42 +1240,6 @@ export class JigsawEngine {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
-    }
-  }
-
-  private drawCursors() {
-    const { ctx, dpr, cam } = this;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = '600 12px system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    const nowMs = performance.now();
-    for (const [id, c] of this.cursors) {
-      const p = this.players.get(id);
-      if (!p || !p.connected || id === this.me) continue;
-      const age = nowMs - c.at;
-      const alpha = age < CURSOR_STALE_MS - 600 ? 1 : Math.max(0, (CURSOR_STALE_MS - age) / 600);
-      if (alpha <= 0) continue;
-      const sx = (c.x - cam.x) * cam.z;
-      const sy = (c.y - cam.y) * cam.z;
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx, sy + 16);
-      ctx.lineTo(sx + 4.5, sy + 12);
-      ctx.lineTo(sx + 11, sy + 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      const label = p.name;
-      const tw = ctx.measureText(label).width;
-      roundRect(ctx, sx + 10, sy + 14, tw + 12, 18, 9);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.fillText(label, sx + 16, sy + 23);
-      ctx.globalAlpha = 1;
     }
   }
 

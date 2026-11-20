@@ -14,6 +14,10 @@
 .dab-slot.hover {
   stroke: var(--mine, var(--primary)) !important; stroke-width: 0.1; stroke-dasharray: none; opacity: 0.55;
 }
+.dab-slot.remote { /* the opponent's hovered line (pointer.tsx keyAt) */
+  stroke: var(--pc) !important; stroke-width: 0.1; stroke-dasharray: none; opacity: 0.5;
+  filter: drop-shadow(0 0 0.06px var(--pc));
+}
 .dab-line { stroke: var(--pc); stroke-width: 0.1; stroke-linecap: round; }
 .dab-line.last {
   stroke-width: 0.15;

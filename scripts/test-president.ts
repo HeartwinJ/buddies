@@ -1,4 +1,5 @@
 // Unit tests for the President module. Run: npx tsx scripts/test-president.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { clock, president, presidentPlayError, rolesFor, type PresState } from '../shared/games/president.ts';
 import { isError } from '../shared/games/types.ts';
 import { rankOf } from '../shared/games/cards.ts';
@@ -19,8 +20,8 @@ clock.now = () => now;
 const A = 'alice', B = 'bob', C = 'carol', D = 'dan';
 const act = (s: PresState, p: string, a: unknown) => president.action(s, p, a as any, rnd);
 
-function mk(hands: string[][], rounds = 1): PresState {
-  const s = president.setup({ players: [A, B, C, D].slice(0, hands.length), options: { rounds }, random: rnd });
+function mk(hands: string[][], rounds = 1, extra: Record<string, string> = {}): PresState {
+  const s = president.setup({ players: [A, B, C, D].slice(0, hands.length), options: { rounds, ...extra }, random: rnd });
   s.hands = hands.map((h) => [...h]);
   s.turn = 0;
   return s;
@@ -147,12 +148,79 @@ function mk(hands: string[][], rounds = 1): PresState {
   ok(president.view(s, null).hand === null, 'spectator has no hand');
 }
 
+// ---- variants: options ----
+{
+  const s = president.setup({ players: [A, B, C], options: { rounds: 1 }, random: rnd });
+  ok(!s.rules.twosClear && !s.rules.bombs, 'variants default to off');
+  const v = president.setup({ players: [A, B, C], options: { rounds: 1, twosClear: 'on', bombs: 'on' }, random: rnd });
+  ok(v.rules.twosClear && v.rules.bombs, 'variants switch on');
+  ok(president.view(v, A).rules.bombs, 'rules are in the view');
+  const meta = president.meta.options!.map((o) => o.key);
+  ok(meta.includes('twosClear') && meta.includes('bombs'), 'variant lobby options exist');
+}
+
+// ---- variants: 2s clear the pile ----
+{
+  // Off: a 2 is just the highest card; the trick goes on until everyone passes.
+  const off = mk([['5h', '9c'], ['2d', '7c'], ['4h', 'Qc']]);
+  act(off, A, { type: 'play', cards: ['5h'] });
+  act(off, B, { type: 'play', cards: ['2d'] });
+  ok(off.pile.length === 2 && off.turn === 2, 'off: a 2 does not clear the pile');
+
+  const s = mk([['5h', '9c'], ['2d', '7c', '8c'], ['4h', 'Qc']], 1, { twosClear: 'on' });
+  act(s, A, { type: 'play', cards: ['5h'] });
+  ok(!isError(act(s, B, { type: 'play', cards: ['2d'] })), 'on: B plays a 2');
+  ok(s.pile.length === 0 && s.turn === 1, 'on: the pile is cleared and B leads again');
+  const last = s.log[s.log.length - 1];
+  ok(last.kind === 'trick' && last.by === 1 && last.clear === 'two', 'on: logged as cleared by a 2');
+  ok(s.passed.every((p) => !p), 'on: passes reset');
+
+  // Pairs of 2s on a pair clear too; a lead of 2s clears at once.
+  const p = mk([['5h', '5c', '9c'], ['2d', '2c', '7c'], ['4h', 'Qc', 'Js']], 1, { twosClear: 'on' });
+  act(p, A, { type: 'play', cards: ['5h', '5c'] });
+  ok(isError(act(p, B, { type: 'play', cards: ['2d'] })), 'on: a single 2 cannot go on a pair');
+  act(p, B, { type: 'play', cards: ['2d', '2c'] });
+  ok(p.pile.length === 0 && p.turn === 1, 'on: a pair of 2s clears a pair');
+  const l = mk([['2h', '9c'], ['6d', '7c'], ['4h', 'Qc']], 1, { twosClear: 'on' });
+  act(l, A, { type: 'play', cards: ['2h'] });
+  ok(l.pile.length === 0 && l.turn === 0, 'on: leading a 2 clears and you lead again');
+
+  // Going out on a 2: the next player still in leads.
+  const o = mk([['5h'], ['2d'], ['4h', 'Qc'], ['6c', '8d']], 1, { twosClear: 'on' });
+  act(o, A, { type: 'play', cards: ['5h'] });
+  act(o, B, { type: 'play', cards: ['2d'] });
+  ok(o.pile.length === 0 && o.turn === 2 && o.finished.join() === '0,1', 'on: out on a 2 → next player in leads');
+}
+
+// ---- variants: four of a kind is a bomb ----
+{
+  const pile4 = [{ by: 0, cards: ['2s'] }];
+  ok(presidentPlayError({ pile: pile4 }, ['6h', '6c', '6d', '6s']) !== null, 'off: four 6s cannot go on a 2');
+  const rules = { twosClear: false, bombs: true };
+  ok(presidentPlayError({ pile: pile4, rules }, ['6h', '6c', '6d', '6s']) === null, 'on: four 6s bomb a 2');
+  ok(presidentPlayError({ pile: [{ by: 0, cards: ['Kh', 'Kc'] }], rules }, ['3h', '3c', '3d', '3s']) === null, 'on: low bomb on a pair');
+  ok(presidentPlayError({ pile: [{ by: 0, cards: ['Kh', 'Kc'] }], rules }, ['3h', '3c', '3d']) !== null, 'on: three of a kind is not a bomb');
+
+  const s = mk([['Ah', '9c'], ['6h', '6c', '6d', '6s', '8c'], ['4h', 'Qc']], 1, { bombs: 'on' });
+  act(s, A, { type: 'play', cards: ['Ah'] });
+  ok(!isError(act(s, B, { type: 'play', cards: ['6h', '6c', '6d', '6s'] })), 'on: B bombs an ace');
+  const last = s.log[s.log.length - 1];
+  ok(s.pile.length === 0 && s.turn === 1 && last.kind === 'trick' && last.clear === 'bomb', 'on: bomb clears the pile, B leads again');
+
+  // Bomb that ends the round: no extra trick, round just ends.
+  const e = mk([['Ah', '9c'], ['6h', '6c', '6d', '6s'], ['4h']], 1, { bombs: 'on' });
+  act(e, A, { type: 'play', cards: ['Ah'] });
+  act(e, B, { type: 'play', cards: ['6h', '6c', '6d', '6s'] });
+  ok(e.finished[0] === 1 && e.turn === 2 && e.phase === 'play', 'on: bombing out → next player in leads');
+}
+
 // ---- random full games finish ----
 {
   for (let g = 0; g < 100; g++) {
     const n = 3 + (g % 5);
     const players = Array.from({ length: n }, (_, i) => `p${i}`);
-    const s = president.setup({ players, options: { rounds: 3 }, random: rnd });
+    const variants = g % 4 === 1 ? { twosClear: 'on' } : g % 4 === 2 ? { bombs: 'on' } : g % 4 === 3 ? { twosClear: 'on', bombs: 'on' } : {};
+    const s = president.setup({ players, options: { rounds: 3, ...variants }, random: rnd });
     let steps = 0;
     while (s.phase !== 'over' && steps++ < 5000) {
       if (s.phase === 'swap') {
@@ -171,8 +239,9 @@ function mk(hands: string[][], rounds = 1): PresState {
       for (const c of hand) byRank.set(rankOf(c), [...(byRank.get(rankOf(c)) ?? []), c]);
       let play: string[] | null = null;
       for (const cs of byRank.values()) {
-        const cand = top ? cs.slice(0, top.cards.length) : cs.slice(0, 1 + Math.floor(rnd() * cs.length));
-        if (cand.length && !presidentPlayError(s, cand) && (!top || cand.length === top.cards.length)) {
+        const bomb = s.rules.bombs && cs.length === 4 && rnd() < 0.5;
+        const cand = bomb ? cs : top ? cs.slice(0, top.cards.length) : cs.slice(0, 1 + Math.floor(rnd() * cs.length));
+        if (cand.length && !presidentPlayError(s, cand) && (!top || bomb || cand.length === top.cards.length)) {
           play = cand;
           if (rnd() < 0.5) break;
         }
@@ -191,6 +260,19 @@ function mk(hands: string[][], rounds = 1): PresState {
     if (total !== 3 * (n * (n - 1)) / 2) ok(false, `random game ${g}: scores ${s.scores}`);
   }
   ok(true, '100 random games finish with correct score totals');
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(president);
+  const s = startTurnClock(T, mk([['5d', '3c', '9h'], ['4h', '9s'], ['6c', 'Kd']]), 30_000);
+  const c = turnClockOf(s)!;
+  ok(c.player === A, 'timer: alice is on the clock');
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.pile.length === 1 && s.pile[0].cards.join() === '3c' && s.turn === 1, 'timer: leading → plays the lowest single');
+  T.tick!(s, c.deadline!, rnd);
+  ok(s.passed[1] && s.turn === 2 && s.hands[1].length === 2, 'timer: following → passes');
 }
 
 if (failed) {

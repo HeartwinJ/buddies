@@ -113,6 +113,22 @@ export interface GameModule<S = any, A = any, V = any> {
    */
   nextTick?(state: S): number | null;
   tick?(state: S, now: number, random: () => number): ActionReturn<S>;
+  /**
+   * Optional per-turn time limit (see turntimer.ts). When present, the registry wraps the module with
+   * withTurnTimer(): a "Turn timer" lobby option is added (default Off) and, when it's on, the player being
+   * waited on gets a countdown; when it runs out `timeout` plays a sensible default move for them.
+   */
+  turnTimer?: TurnTimerSpec<S>;
+}
+
+export interface TurnTimerSpec<S> {
+  /**
+   * Who the game is waiting on right now, or null (game over, simultaneous / already-timed phases…).
+   * `key` identifies the decision: the countdown restarts whenever the player or the key changes.
+   */
+  waiting(state: S): { player: PlayerId; key: string } | null;
+  /** The player ran out of time: make a fair default move for them (e.g. roll, check/fold, pass, random legal play). */
+  timeout(state: S, player: PlayerId, random: () => number): ActionReturn<S>;
 }
 
 export function isError<S>(r: ActionReturn<S>): r is { error: string } {

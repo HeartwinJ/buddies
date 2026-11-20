@@ -1,4 +1,5 @@
 // Unit tests for the Ludo module. Run: npx tsx scripts/test-ludo.ts
+import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
 import { BASE, HOME, ludo, trackSquare, type LudoState } from '../shared/games/ludo.ts';
 import { isError } from '../shared/games/types.ts';
 
@@ -211,6 +212,23 @@ const move = (s: LudoState, who: string, token: number) => ludo.action(s, who, {
     games++;
   }
   ok(games === 200, '200 random games end with a winner who has every token home');
+}
+
+
+// ---- turn timer (option) ----
+{
+  const T = withTurnTimer(ludo);
+  const s = T.setup({ players: P, options: { tokens: 4, turnTimer: 60 }, random: Math.random });
+  const c = turnClockOf(s)!;
+  ok(c.player === 'red' && c.limit === 60_000, 'timer: red is on the clock');
+  T.tick!(s, c.deadline!, die(6));
+  ok(s.tokens[0].includes(0) && s.turn === 0 && s.phase === 'roll', 'timer: out of time → rolled a 6 and left the yard');
+  ok(c.player === 'red' && c.strikes.red === 1, 'timer: the bonus roll gets a fresh clock');
+  s.tokens[0] = [0, 10, BASE, BASE];
+  ok(!isError(T.action(s, 'red', { type: 'roll' }, die(3))) && s.phase === 'move', 'red rolls a 3 with two tokens to choose from');
+  ok(!c.strikes.red, 'timer: acting clears strikes');
+  T.tick!(s, c.deadline!, Math.random);
+  ok((s.tokens[0][0] === 3) !== (s.tokens[0][1] === 13) && s.turn === 1, 'timer: out of time → a random movable token moved');
 }
 
 if (failed) {

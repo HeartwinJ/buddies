@@ -5,8 +5,12 @@ import { evaluate } from './poker-eval.ts';
 /**
  * Texas Hold'em for 2–8 players, played for chips (no real money) until one player has them all.
  *
- * Each hand: the button moves to the next player still in; the next two post the small and big blinds
- * (heads-up: the button posts the small blind, acts first pre-flop and last after). Everyone gets two hole
+ * Blinds follow the dead-button rule: from hand 2 on, the big blind moves to the next player still in after
+ * last hand's big blind; last hand's big blind posts the small blind (if they busted, no small blind is posted
+ * that hand); the button goes to last hand's small-blind seat, even if that player has busted (a "dead"
+ * button on an empty seat). So nobody skips the big blind or posts it twice in a row. Heads-up: the big blind
+ * still moves on one; the other player has the button, posts the small blind, acts first pre-flop and last
+ * after. Everyone gets two hole
  * cards; betting rounds pre-flop, after the flop (3 board cards), the turn and the river. On your turn: fold,
  * check (nothing to call), call, bet/raise, or go all-in. A raise must be at least the size of the previous
  * bet/raise in that round (minimum the big blind); an all-in for less doesn't reopen the raising for players
@@ -14,8 +18,13 @@ import { evaluate } from './poker-eval.ts';
  * the best five-card hand among the players in it (split evenly; an odd chip goes to the first winner left
  * of the button). A player with no chips is out. Blinds can double every N hands.
  *
- * Hidden information: hole cards are only in their owner's view, until a showdown reveals the hands still in.
- * The deck is never in any view.
+ * Showdown: the last player to bet or raise on the river shows first; if nobody did (or the board was run
+ * out all-in), the first player still in left of the button. Going round from there, a player shows only if
+ * their hand beats or ties the best hand already shown in at least one contested pot they're in; otherwise
+ * it's mucked automatically (there's no "always show" choice). Every pot winner therefore shows.
+ *
+ * Hidden information: hole cards are only in their owner's view, until a showdown reveals the hands that are
+ * shown. Mucked hands and the deck are never in any other player's view.
  */
 
 export const HAND_END_MS = 6_000;
@@ -60,8 +69,10 @@ export interface HandResult {
   pots: PotResult[];
   /** Chips each seat won this hand (net of nothing — gross amount collected). */
   won: number[];
-  /** Showdown hands by seat (only seats that showed). */
+  /** Showdown hands in the order they were shown (only seats that showed). */
   shown: { seat: number; hole: Card[]; name: string; best: Card[] }[];
+  /** Seats that reached the showdown but mucked (cards stay hidden). */
+  mucked: number[];
 }
 
 export type PokerLog =
@@ -83,9 +94,15 @@ export interface PokerState {
   sb: number;
   bb: number;
   hand: number;
+  /** May be a seat whose player is out (a dead button). */
   button: number;
+  /** Seat that posted the small blind, or -1 when the small blind is dead this hand. */
   sbSeat: number;
+  /** The small blind's position (= sbSeat, or the busted seat when the small blind is dead). */
+  sbPos: number;
   bbSeat: number;
+  /** Last player to bet or raise in the current betting round (-1 = none). */
+  aggressor: number;
   deck: Card[];
   board: Card[];
   street: Street;
@@ -203,15 +220,28 @@ function startHand(s: PokerState, random: () => number) {
     p.raiseOpen = true;
   }
   const inPlay = (p: Seat) => !p.out;
-  s.button = s.hand === 1 ? (inPlay(s.seats[s.button]) ? s.button : nextSeat(s, s.button, inPlay)) : nextSeat(s, s.button, inPlay);
   const players = s.seats.filter(inPlay).length;
-  if (players === 2) {
-    s.sbSeat = s.button;
-    s.bbSeat = nextSeat(s, s.button, inPlay);
-  } else {
-    s.sbSeat = nextSeat(s, s.button, inPlay);
+  if (s.hand === 1) {
+    if (!inPlay(s.seats[s.button])) s.button = nextSeat(s, s.button, inPlay);
+    s.sbSeat = players === 2 ? s.button : nextSeat(s, s.button, inPlay);
     s.bbSeat = nextSeat(s, s.sbSeat, inPlay);
+    s.sbPos = s.sbSeat;
+  } else {
+    // Dead-button rule: the big blind always moves on to the next player still in.
+    const prevBb = s.bbSeat;
+    const prevSbPos = s.sbPos;
+    s.bbSeat = nextSeat(s, prevBb, inPlay);
+    if (players === 2) {
+      s.sbSeat = nextSeat(s, s.bbSeat, inPlay);
+      s.button = s.sbSeat;
+      s.sbPos = s.sbSeat;
+    } else {
+      s.sbSeat = inPlay(s.seats[prevBb]) ? prevBb : -1;
+      s.sbPos = prevBb;
+      s.button = prevSbPos;
+    }
   }
+  s.aggressor = -1;
   s.deck = shuffledDeck(random);
   s.board = [];
   s.result = null;
@@ -225,11 +255,11 @@ function startHand(s: PokerState, random: () => number) {
       s.seats[i].hole.push(s.deck.pop()!);
     }
   }
-  push(s, { kind: 'blind', by: s.sbSeat, amount: put(s.seats[s.sbSeat], s.sb), big: false });
+  if (s.sbSeat >= 0) push(s, { kind: 'blind', by: s.sbSeat, amount: put(s.seats[s.sbSeat], s.sb), big: false });
   push(s, { kind: 'blind', by: s.bbSeat, amount: put(s.seats[s.bbSeat], s.bb), big: true });
   s.street = 'preflop';
   // Normally the big blind; less if both blinds were short all-ins.
-  s.currentBet = Math.max(s.seats[s.sbSeat].bet, s.seats[s.bbSeat].bet);
+  s.currentBet = Math.max(s.sbSeat >= 0 ? s.seats[s.sbSeat].bet : 0, s.seats[s.bbSeat].bet);
   s.minRaise = s.bb;
   s.turn = nextSeat(s, s.bbSeat, canAct);
   if (bettingDone(s)) advanceStreet(s);
@@ -272,6 +302,7 @@ function advanceStreet(s: PokerState) {
     s.currentBet = 0;
     s.minRaise = s.bb;
     if (s.street === 'river') return showdown(s);
+    s.aggressor = -1;
     dealStreet(s);
     // With at most one player able to bet, just run the board out.
     if (s.seats.filter(canAct).length <= 1) continue;
@@ -315,6 +346,34 @@ function seatOrderFrom(s: PokerState, seats: number[]): number[] {
   return [...seats].sort((a, b) => ((a - s.button - 1 + n(s)) % n(s)) - ((b - s.button - 1 + n(s)) % n(s)));
 }
 
+/**
+ * Who shows and who mucks at the showdown. The river's last aggressor shows first (else the first player in
+ * left of the button); then, going round, each player shows only if they beat or tie the best hand shown so
+ * far in at least one contested pot they're in.
+ */
+export function showOrder(
+  s: Pick<PokerState, 'aggressor' | 'button' | 'seats'>,
+  contenders: number[],
+  pots: { eligible: number[] }[],
+  score: (seat: number) => number,
+): { shown: number[]; mucked: number[] } {
+  const count = s.seats.length;
+  const first = contenders.includes(s.aggressor) ? s.aggressor : (s.button + 1) % count;
+  const order = [...contenders].sort((a, b) => ((a - first + count) % count) - ((b - first + count) % count));
+  const contested = pots.map((p) => p.eligible.filter((i) => contenders.includes(i))).filter((e) => e.length > 1);
+  const bestShown = contested.map(() => -Infinity);
+  const shown: number[] = [];
+  const mucked: number[] = [];
+  for (const i of order) {
+    const mine = contested.map((e, k) => (e.includes(i) ? k : -1)).filter((k) => k >= 0);
+    if (mine.length === 0 || mine.some((k) => score(i) >= bestShown[k])) {
+      shown.push(i);
+      for (const k of mine) bestShown[k] = Math.max(bestShown[k], score(i));
+    } else mucked.push(i);
+  }
+  return { shown, mucked };
+}
+
 function showdown(s: PokerState) {
   const contenders = s.seats.map((p, i) => (live(p) ? i : -1)).filter((i) => i >= 0);
   const values = new Map(contenders.map((i) => [i, evaluate([...s.seats[i].hole, ...s.board])]));
@@ -331,12 +390,14 @@ function showdown(s: PokerState) {
     }
     return { amount: pot.amount, eligible: pot.eligible, winners };
   });
+  const { shown, mucked } = showOrder(s, contenders, pots, (i) => values.get(i)!.score);
   s.result = {
     hand: s.hand,
     uncontested: false,
     pots,
     won,
-    shown: contenders.map((i) => ({ seat: i, hole: s.seats[i].hole, name: values.get(i)!.name, best: values.get(i)!.best })),
+    shown: shown.map((i) => ({ seat: i, hole: s.seats[i].hole, name: values.get(i)!.name, best: values.get(i)!.best })),
+    mucked,
   };
   for (const [i, amount] of won.entries()) if (amount > 0) push(s, { kind: 'win', by: i, amount, name: values.get(i)!.name });
   finishHand(s, HAND_END_MS);
@@ -345,7 +406,7 @@ function showdown(s: PokerState) {
 function foldWin(s: PokerState, winner: number) {
   const amount = s.seats.reduce((a, p) => a + p.total, 0);
   const won = s.seats.map((_, i) => (i === winner ? amount : 0));
-  s.result = { hand: s.hand, uncontested: true, pots: [{ amount, eligible: [winner], winners: [winner] }], won, shown: [] };
+  s.result = { hand: s.hand, uncontested: true, pots: [{ amount, eligible: [winner], winners: [winner] }], won, shown: [], mucked: [] };
   push(s, { kind: 'win', by: winner, amount, name: null });
   finishHand(s, FOLD_END_MS);
 }
@@ -409,6 +470,7 @@ function raiseTo(s: PokerState, i: number, to: number) {
     }
   }
   s.currentBet = to;
+  s.aggressor = i;
   push(s, { kind: 'raise', by: i, to, allIn: p.allIn, bet: wasBet });
 }
 
@@ -474,7 +536,9 @@ export const poker: GameModule<PokerState, PokerAction, PokerView> = {
       // The first hand's button is the last seat, so the first seat posts the small blind (3+ players).
       button: players.length - 1,
       sbSeat: 0,
+      sbPos: 0,
       bbSeat: 0,
+      aggressor: -1,
       deck: [],
       board: [],
       street: 'preflop',
@@ -598,5 +662,14 @@ export const poker: GameModule<PokerState, PokerAction, PokerView> = {
     if (s.street !== 'over') return null;
     const w = s.seats.find((p) => !p.out);
     return w ? { winners: [w.id], summary: `Won all the chips in ${s.hand} hand${s.hand === 1 ? '' : 's'}` } : { winners: [], draw: true };
+  },
+
+  // Optional turn timer (turntimer.ts): out of time → check if you can, otherwise fold.
+  turnTimer: {
+    waiting: (s) => (optionsFor(s, s.turn) ? { player: s.seats[s.turn].id, key: `${s.hand}:${s.seq}` } : null),
+    timeout(s, pid, random) {
+      const opts = optionsFor(s, s.turn);
+      return poker.action(s, pid, { type: opts?.canCheck ? 'check' : 'fold' }, random);
+    },
   },
 };

@@ -20,9 +20,13 @@ import { rummy } from './rummy.ts';
 import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
+import { withTurnTimer } from './turntimer.ts';
 
-/** All playable games, in lobby display order (imports above stay alphabetical). */
-export const GAMES: GameModule[] = [
+/**
+ * All playable games, in lobby display order (imports above stay alphabetical).
+ * Games with a `turnTimer` spec get the optional turn timer (see turntimer.ts).
+ */
+export const GAMES: GameModule[] = ([
   jigsaw,
   draw,
   oddoneout,
@@ -44,7 +48,7 @@ export const GAMES: GameModule[] = [
   checkers,
   memory,
   snakes,
-];
+] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));
 
