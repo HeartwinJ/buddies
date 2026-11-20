@@ -62,6 +62,12 @@ export interface GameMeta {
   options?: GameOption[];
   /** Players who join mid-game get added via playerJoined (e.g. co-op jigsaw). Otherwise they spectate. */
   joinMidGame?: boolean;
+  /**
+   * With joinMidGame: what happens to people who arrive mid-game. 'play' (default) seats them via playerJoined;
+   * 'watch' leaves them as spectators until the next game (for games that only use joinMidGame so a leaver is
+   * dropped via playerLeft instead of stopping the game, e.g. Boomtown).
+   */
+  lateJoiners?: 'play' | 'watch';
   /** Ended games of this type keep their room alive longer and may be snapshotted to disk. */
   persistent?: boolean;
 }

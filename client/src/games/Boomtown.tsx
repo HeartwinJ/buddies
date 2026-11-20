@@ -701,7 +701,6 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
               Give up
             </button>
           )}
-          {!meP && <p className="muted bt-small">You’re watching this game.</p>}
         </section>
 
         <TradeList v={v} me={me} who={who} send={send} />
