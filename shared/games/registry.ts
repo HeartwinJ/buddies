@@ -1,8 +1,10 @@
 import type { GameMeta, GameModule } from './types.ts';
+import { reversi } from './reversi.ts';
 import { tictactoe } from './tictactoe.ts';
 
 /** All playable games. Add one line per game (keep alphabetical by import name to ease merges). */
 export const GAMES: GameModule[] = [
+  reversi,
   tictactoe,
 ];
 
