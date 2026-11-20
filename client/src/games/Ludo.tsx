@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BASE, COLOR_NAMES, HOME, HOME_COLUMN, SAFE_SQUARES, target, type LudoEvent, type LudoView } from '../../../shared/games/ludo.ts';
 import type { GameProps } from './types.ts';
 import { useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import { play } from '../sound.ts';
 import './ludo.css';
 
@@ -191,6 +192,10 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
   const [pending, setPending] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   useTurnAlert(myTurn && !anim);
+  // Show the pointer of the player to move. Squares, yards and tokens carry data-ptr keys, so pointers land
+  // on the same spot even though each player sees the board turned to put their own yard bottom-left.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn] });
   useEffect(() => setHover(null), [view.last?.seq]);
 
   const act = async (a: unknown) => {
@@ -268,13 +273,13 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
   else note = mySeat === -1 ? `${who(view.turn)} to roll` : `Waiting for ${who(view.turn)} to roll…`;
 
   const dieValue = view.phase === 'move' ? view.dice : (ev?.roll ?? null);
-  const dieSeat = anim ? ev!.seat : view.phase === 'move' ? view.turn : (ev?.seat ?? view.turn);
+  const dieSeat = anim ? ev!.seat : view.turn;
   const tally = room.game ? room.scores[room.game.id] : undefined;
   const showScore = !!tally && view.seats.some((id) => (tally[id] ?? 0) > 0);
 
   // ---------- board svg ----------
   const rect = ([r, c]: Pt, cls: string, key: string | number, style?: CSSProperties) => (
-    <rect key={key} x={c} y={r} width={1} height={1} className={cls} style={style} />
+    <rect key={key} data-ptr={key} x={c} y={r} width={1} height={1} className={cls} style={style} />
   );
   const colorVar = (color: number) => `var(--lu-c${color})`;
   const board = (
@@ -289,6 +294,7 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
         return (
           <g
             key={`y${color}`}
+            data-ptr={`y${color}`}
             className={`lu-yard ${view.colors.includes(color) ? '' : 'unused'} ${active ? 'active' : ''}`}
             style={{ ['--yc' as string]: colorVar(color) }}
           >
@@ -339,6 +345,7 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
         return (
           <polygon
             key={`t${color}`}
+            data-ptr={`c${color}`}
             points={pts.map(([r, c]) => `${c + 0.5},${r + 0.5}`).join(' ')}
             style={{ fill: colorVar(color) }}
             className="lu-tri"
@@ -377,7 +384,7 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
           })}
         </div>
 
-        <div className={`lu-board ${choosing ? 'choosing' : ''}`} aria-label="Ludo board">
+        <div ref={boardRef} className={`lu-board ${choosing ? 'choosing' : ''}`} aria-label="Ludo board">
           {board}
           {hoverAt && (
             <span className="lu-target" style={{ left: pct(hoverAt[1]), top: pct(hoverAt[0]), ['--pc' as string]: colorVar(myColor) }} />
@@ -416,6 +423,7 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
               return (
                 <button
                   key={key}
+                  data-ptr={`t${key}`}
                   className={cls}
                   style={style}
                   disabled={!isMovable || pending}
@@ -430,6 +438,7 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
             }),
           )}
         </div>
+        {pointers}
 
         <div className="lu-panel">
           <Die
