@@ -183,4 +183,20 @@ export const HOW_TO: Record<string, HowTo> = {
       'Draw rule (on by default): 40 moves in a row with no capture and no ordinary piece moved is a draw.',
     ],
   },
+
+  snakes: {
+    goal: 'Be the first to reach square 100.',
+    steps: [
+      'Everyone starts off the board. On your turn, press Roll (or Space) — the die is rolled for you and your token moves that many squares.',
+      'The board snakes back and forth: left to right along the bottom row, then right to left on the next, all the way up to 100.',
+      'Land at the foot of a ladder and you climb to its top. Land on a snake’s head and you slide down to its tail.',
+      'The first player to reach 100 wins.',
+    ],
+    tips: [
+      'Option “Finish”: any roll that reaches 100 wins, or you need the exact number (too high and you stay put), or the exact number with the extra squares counted back down from 100.',
+      'Option “Roll a 6”: rolling a six gives you another turn.',
+      'Option “Board”: the classic layout, or a random one. A random board shows a short code — enter it as the board code next time to play the same layout again.',
+      'If a player disconnects, their turns are rolled automatically so the game keeps going.',
+    ],
+  },
 };
