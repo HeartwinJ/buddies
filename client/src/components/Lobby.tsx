@@ -1,0 +1,108 @@
+import type { RoomView } from '../../../shared/protocol.ts';
+import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
+import { selectGame, startGame } from '../net.ts';
+import { toast } from '../ui.ts';
+
+export function Lobby({ room }: { room: RoomView }) {
+  const isHost = room.you === room.hostId;
+  const online = room.players.filter((p) => p.connected).length;
+  const selected = room.selectedGame ? GAME_BY_ID[room.selectedGame]?.meta : null;
+  const host = room.players.find((p) => p.id === room.hostId);
+
+  const pick = async (id: string) => {
+    if (!isHost) return;
+    const meta = GAME_BY_ID[id].meta;
+    const r = await selectGame(id, room.selectedGame === id ? room.options : defaultOptions(meta));
+    if (!r.ok) toast(r.error);
+  };
+
+  const setOption = async (key: string, value: string | number) => {
+    if (!room.selectedGame) return;
+    const r = await selectGame(room.selectedGame, { ...room.options, [key]: value });
+    if (!r.ok) toast(r.error);
+  };
+
+  const start = async () => {
+    const r = await startGame();
+    if (!r.ok) toast(r.error);
+  };
+
+  return (
+    <div className="lobby">
+      <div className="lobby-head">
+        <h2>Pick a game</h2>
+        <p className="muted">
+          {isHost ? 'You’re the host — choose a game and hit start.' : `Waiting for ${host?.name ?? 'the host'} to pick a game…`}
+        </p>
+      </div>
+
+      <div className="game-grid">
+        {GAME_METAS.map((g) => {
+          const fits = online >= g.minPlayers;
+          const active = room.selectedGame === g.id;
+          return (
+            <button
+              key={g.id}
+              className={`game-card ${active ? 'active' : ''} ${fits ? '' : 'dim'}`}
+              onClick={() => pick(g.id)}
+              disabled={!isHost}
+              aria-pressed={active}
+            >
+              <span className="game-icon" aria-hidden>
+                {g.icon}
+              </span>
+              <span className="game-name">{g.name}</span>
+              <span className="game-desc">{g.description}</span>
+              <span className="game-players">
+                {g.minPlayers === g.maxPlayers ? `${g.minPlayers} players` : `${g.minPlayers}–${g.maxPlayers} players`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <div className="lobby-footer card">
+          <div className="lobby-selected">
+            <span className="game-icon" aria-hidden>
+              {selected.icon}
+            </span>
+            <div>
+              <strong>{selected.name}</strong>
+              {online > selected.maxPlayers && (
+                <div className="muted small">Only {selected.maxPlayers} can play — others will watch.</div>
+              )}
+            </div>
+          </div>
+          {selected.options?.map((o) => (
+            <label key={o.key} className="field inline">
+              <span>{o.label}</span>
+              <select
+                value={String(room.options[o.key] ?? o.default)}
+                disabled={!isHost}
+                onChange={(e) => {
+                  const choice = o.choices.find((c) => String(c.value) === e.target.value);
+                  if (choice) setOption(o.key, choice.value);
+                }}
+              >
+                {o.choices.map((c) => (
+                  <option key={String(c.value)} value={String(c.value)}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <div className="spacer" />
+          {isHost ? (
+            <button className="btn btn-primary btn-lg" onClick={start} disabled={online < selected.minPlayers}>
+              {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : 'Start'}
+            </button>
+          ) : (
+            <span className="muted">Waiting for host to start…</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

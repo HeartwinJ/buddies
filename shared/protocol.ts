@@ -1,0 +1,70 @@
+import type { GameResult, PlayerId } from './games/types.ts';
+
+export const LIMITS = {
+  nameLength: 20,
+  chatLength: 300,
+  chatHistory: 100,
+  maxPlayersPerRoom: 12,
+} as const;
+
+export interface PlayerPublic {
+  id: PlayerId;
+  name: string;
+  color: string;
+  connected: boolean;
+}
+
+export type RoomStatus = 'lobby' | 'playing' | 'ended';
+
+export interface GameSession {
+  id: string;
+  /** Seated players in this round's turn order. */
+  seats: PlayerId[];
+  /** Personalised view produced by the module's view(). */
+  view: unknown;
+  result: GameResult | null;
+}
+
+export interface RoomView {
+  code: string;
+  hostId: PlayerId;
+  you: PlayerId;
+  players: PlayerPublic[];
+  status: RoomStatus;
+  selectedGame: string | null;
+  options: Record<string, string | number>;
+  game: GameSession | null;
+  /** Wins per player per game id for this room: scores[gameId][playerId]. */
+  scores: Record<string, Record<PlayerId, number>>;
+}
+
+export interface ChatMessage {
+  id: number;
+  from: PlayerId | null; // null = system
+  name: string;
+  text: string;
+  at: number;
+}
+
+export type Ack<T = {}> = ({ ok: true } & T) | { ok: false; error: string };
+
+export interface ClientToServer {
+  'room:create': (p: { name: string; token: string }, ack: (r: Ack<{ code: string }>) => void) => void;
+  'room:join': (p: { code: string; name: string; token: string }, ack: (r: Ack) => void) => void;
+  'room:leave': () => void;
+  'room:select': (p: { gameId: string; options: Record<string, string | number> }, ack: (r: Ack) => void) => void;
+  'room:start': (ack: (r: Ack) => void) => void;
+  'room:rematch': (ack: (r: Ack) => void) => void;
+  'room:lobby': (ack: (r: Ack) => void) => void;
+  'room:kick': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
+  'game:action': (action: unknown, ack: (r: Ack) => void) => void;
+  'chat:send': (text: string) => void;
+}
+
+export interface ServerToClient {
+  'room:state': (room: RoomView) => void;
+  'room:kicked': () => void;
+  'game:event': (data: unknown) => void;
+  'chat:history': (msgs: ChatMessage[]) => void;
+  'chat:message': (msg: ChatMessage) => void;
+}

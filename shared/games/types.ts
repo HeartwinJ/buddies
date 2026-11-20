@@ -1,0 +1,77 @@
+/**
+ * Game plugin interface. Every game is a self-contained module implementing GameModule.
+ * The server is authoritative: it calls setup/action/view and broadcasts results.
+ * Modules must be deterministic given their inputs (use ctx.random, never Math.random).
+ */
+
+export type PlayerId = string;
+
+export interface GameOption {
+  key: string;
+  label: string;
+  type: 'select';
+  choices: { value: string | number; label: string }[];
+  default: string | number;
+}
+
+export interface GameMeta {
+  id: string;
+  name: string;
+  description: string;
+  /** Emoji used as the card icon in the lobby. */
+  icon: string;
+  minPlayers: number;
+  maxPlayers: number;
+  options?: GameOption[];
+  /** Players who join mid-game get added via playerJoined (e.g. co-op jigsaw). Otherwise they spectate. */
+  joinMidGame?: boolean;
+  /** Ended games of this type keep their room alive longer and may be snapshotted to disk. */
+  persistent?: boolean;
+}
+
+export interface SetupContext {
+  /** Seated players in turn order. Rotated on each rematch so the starter alternates. */
+  players: PlayerId[];
+  options: Record<string, string | number>;
+  random: () => number;
+}
+
+export interface GameResult {
+  /** Winning player ids; empty with draw=true for a draw. Co-op wins list everyone. */
+  winners: PlayerId[];
+  draw?: boolean;
+  /** Short human-readable line, e.g. "Four in a row!" */
+  summary?: string;
+}
+
+/** Targeted one-off message for clients, delivered as the `game:event` socket event. */
+export interface GameEvent {
+  to: 'all' | 'others' | PlayerId;
+  data: unknown;
+}
+
+export interface ActionOutcome<S> {
+  state: S;
+  events?: GameEvent[];
+  /** Skip re-sending full views (for high-frequency actions like dragging). Default false. */
+  skipView?: boolean;
+}
+
+export type ActionReturn<S> = ActionOutcome<S> | { error: string };
+
+export interface GameModule<S = any, A = any, V = any> {
+  meta: GameMeta;
+  setup(ctx: SetupContext): S;
+  /** Apply a player's action. May mutate and return the same state object. */
+  action(state: S, playerId: PlayerId, action: A, random: () => number): ActionReturn<S>;
+  /** What a given player is allowed to see. playerId is null/unseated for spectators. */
+  view(state: S, playerId: PlayerId | null): V;
+  result(state: S): GameResult | null;
+  /** Optional hooks. */
+  playerJoined?(state: S, playerId: PlayerId): ActionReturn<S>;
+  playerLeft?(state: S, playerId: PlayerId): ActionReturn<S>;
+}
+
+export function isError<S>(r: ActionReturn<S>): r is { error: string } {
+  return 'error' in r;
+}
