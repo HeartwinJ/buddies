@@ -135,7 +135,7 @@ export const checkers: GameModule<CheckersState, CheckersAction, CheckersView> =
     id: 'checkers',
     name: 'Checkers',
     description: 'Jump, capture, crown. Clear the board to win.',
-    icon: '🔴',
+    icon: '🏁',
     minPlayers: 2,
     maxPlayers: 2,
     options: [
