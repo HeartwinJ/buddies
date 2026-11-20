@@ -8,10 +8,13 @@ Little multiplayer games for friends. No accounts: create a room, share the link
 npm install
 npm run dev        # server on :3000, Vite UI on http://localhost:5173
 npm run typecheck
+npm test                               # everything below (after npm run build)
 node scripts/smoke.mjs                 # end-to-end room/game test against a running server (:3000)
 node scripts/test-jigsaw.mjs           # jigsaw end-to-end test (starts its own server on :3101)
 npx tsx scripts/test-<game>.ts         # rules tests: fourinarow gomoku dots reversi mancala seabattle checkers
 ```
+
+CI (GitHub Actions) runs typecheck, build, `npm test` and a Docker build + container smoke test on every push to `main` and on pull requests.
 
 ## Deploy (Docker + Cloudflare Tunnel)
 
