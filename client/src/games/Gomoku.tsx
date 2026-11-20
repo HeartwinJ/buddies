@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import type { GomokuView } from '../../../shared/games/gomoku.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
-import { useSharedPointer } from './pointer.tsx';
+import { useRemoteHover, useSharedPointer } from './pointer.tsx';
 import './gomoku.css';
 
 const MARKS = ['●', '●'];
@@ -27,12 +27,11 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
   const [preview, setPreview] = useState<number | null>(null);
   const [touchPreview, setTouchPreview] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
-  const pointers = useSharedPointer(svgRef, { active: myTurn, from: view.seats[view.turn] });
   useEffect(() => {
     setPreview(null);
   }, [view.moves, myTurn]);
 
-  const pointAt = (e: RPointerEvent<SVGSVGElement>): number | null => {
+  const pointAt = (e: { clientX: number; clientY: number }): number | null => {
     const svg = svgRef.current;
     const ctm = svg?.getScreenCTM();
     if (!svg || !ctm) return null;
@@ -44,6 +43,14 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
     if (Math.hypot(p.x - x, p.y - y) > 0.75) return null;
     return y * size + x;
   };
+
+  // Share the hovered empty point so the opponent sees it highlighted.
+  const keyAt = (clientX: number, clientY: number) => {
+    const i = pointAt({ clientX, clientY });
+    return i !== null && board[i] === null ? String(i) : null;
+  };
+  const pointers = useSharedPointer(svgRef, { active: myTurn, from: view.seats[view.turn], keyAt });
+  const remoteHover = useRemoteHover({ from: view.seats[view.turn] });
 
   const onMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'mouse' || !myTurn) return;
@@ -133,6 +140,12 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
             />
           );
         })()}
+        {!myTurn &&
+          remoteHover.map(({ key, color }) => {
+            const i = Number(key);
+            if (board[i] !== null) return null; // also drops unknown keys (undefined)
+            return <circle key={key} className="gk-remote" cx={i % size} cy={Math.floor(i / size)} r={0.42} style={{ ['--pc' as string]: color }} />;
+          })}
         {preview !== null && myTurn && board[preview] === null && (
           <circle
             className={`gk-ghost ${touchPreview ? 'selected' : ''}`}

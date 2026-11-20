@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Dir, DotsView } from '../../../shared/games/dots.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
-import { useSharedPointer } from './pointer.tsx';
+import { useRemoteHover, useSharedPointer } from './pointer.tsx';
 import './dots.css';
 
 const PAD = 0.45; // margin around the outer dots, in box units
@@ -39,7 +39,27 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
   useMoveSound(drawn, view.lastBoxes.length > 0 ? 'capture' : 'move');
   useTurnAlert(myTurn);
   const boardRef = useRef<SVGSVGElement>(null);
-  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn] });
+  // Share the nearest undrawn line (same diamond tiling as the hit areas) so the opponent sees it highlighted.
+  const keyAt = (x: number, y: number): string | null => {
+    const ctm = boardRef.current?.getScreenCTM();
+    if (!ctm) return null;
+    const p = new DOMPoint(x, y).matrixTransform(ctm.inverse());
+    const hr = Math.round(p.y), hc = Math.floor(p.x); // horizontal candidate
+    const vr = Math.floor(p.y), vc = Math.round(p.x); // vertical candidate
+    const hd = Math.abs(p.y - hr) + Math.abs(p.x - hc - 0.5);
+    const vd = Math.abs(p.x - vc) + Math.abs(p.y - vr - 0.5);
+    if (hd <= vd && hd <= 0.5 && hr >= 0 && hr <= n && hc >= 0 && hc < n) {
+      const i = hr * n + hc;
+      return view.h[i] === null ? `h${i}` : null;
+    }
+    if (vd < hd && vd <= 0.5 && vr >= 0 && vr < n && vc >= 0 && vc <= n) {
+      const i = vr * (n + 1) + vc;
+      return view.v[i] === null ? `v${i}` : null;
+    }
+    return null;
+  };
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn], keyAt });
+  const remoteHover = new Map(useRemoteHover({ from: view.seats[view.turn] }).map((h) => [h.key, h.color]));
 
   const edges: Edge[] = [];
   view.h.forEach((owner, i) => edges.push({ dir: 'h', r: Math.floor(i / n), c: i % n, owner, key: `h${i}` }));
@@ -91,7 +111,12 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
         })}
         {edges.map((e) =>
           e.owner === null ? (
-            <line key={e.key} className={`dab-slot ${hover === e.key && myTurn ? 'hover' : ''}`} {...ends(e)} />
+            <line
+              key={e.key}
+              className={`dab-slot ${hover === e.key && myTurn ? 'hover' : ''} ${!myTurn && remoteHover.has(e.key) ? 'remote' : ''}`}
+              style={remoteHover.has(e.key) ? { ['--pc' as string]: remoteHover.get(e.key) } : undefined}
+              {...ends(e)}
+            />
           ) : (
             <line
               key={e.key}
