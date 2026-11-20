@@ -177,7 +177,8 @@ export const HOW_TO: Record<string, HowTo> = {
       'Each hand, the two players after the dealer button post the small and big blinds. Everyone gets two private cards.',
       'Betting goes round the table: fold, check (if there’s nothing to call), call, bet or raise, or go all in.',
       'Then three shared cards are dealt (the flop) and there’s another round of betting; then a fourth card (the turn), betting; and a fifth (the river), betting.',
-      'If everyone else folds, you win the pot. Otherwise the hands are shown: the best five-card hand from your two cards plus the five on the table wins.',
+      'If everyone else folds, you win the pot. Otherwise it’s a showdown: the best five-card hand from your two cards plus the five on the table wins.',
+      'At the showdown the last player to bet or raise on the river shows first (if nobody did, the first player left of the dealer). Going round, you only show if your hand beats or ties the best one shown so far in a pot you’re in — otherwise your cards are mucked automatically and nobody sees them.',
       'Hands, best first: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card. A-2-3-4-5 counts as a straight.',
     ],
     tips: [
@@ -185,6 +186,7 @@ export const HOW_TO: Record<string, HowTo> = {
       'Going all in for less than the bet still lets you win what you matched: the extra goes in a side pot for the others.',
       'Split pots are shared evenly; an odd chip goes to the first winner left of the dealer.',
       'Two players: the dealer posts the small blind and acts first before the flop.',
+      'When someone is knocked out, the big blind still moves on one player (dead-button rule): the dealer button can sit on an empty seat, and sometimes no small blind is posted. Nobody skips the big blind or pays it twice in a row.',
       'Options: starting chips, and how often the blinds double. Press Next hand to skip the pause between hands.',
     ],
   },
