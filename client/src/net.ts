@@ -39,6 +39,31 @@ export function setName(name: string) {
   storageSet('buddies.name', name.trim());
 }
 
+/** Code of the last room we were in (offered as "Rejoin" on the home page). */
+export function getLastRoom(): string | null {
+  const c = storageGet('buddies.lastRoom');
+  return c && /^[A-Z0-9]{4}$/.test(c) ? c : null;
+}
+function setLastRoom(code: string | null) {
+  try {
+    if (code) localStorage.setItem('buddies.lastRoom', code);
+    else localStorage.removeItem('buddies.lastRoom');
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Whether a room code still exists on the server. */
+export async function roomExists(code: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}`);
+    if (!res.ok) return false;
+    return !!((await res.json()) as { exists?: boolean }).exists;
+  } catch {
+    return false;
+  }
+}
+
 // ---------- socket + store ----------
 
 export const socket: Socket<ServerToClient, ClientToServer> = io({ autoConnect: true });
@@ -80,6 +105,7 @@ socket.on('chat:history', (chat) => set({ chat }));
 socket.on('chat:message', (msg) => set({ chat: [...state.chat, msg].slice(-100) }));
 socket.on('room:kicked', () => {
   wantedRoom = null;
+  setLastRoom(null);
   set({ room: null, chat: [], kicked: true });
 });
 
@@ -97,7 +123,10 @@ const TIMEOUT = { ok: false as const, error: 'Server did not respond' };
 export function createRoom(): Promise<Ack<{ code: string }>> {
   return new Promise((resolve) => {
     socket.timeout(8000).emit('room:create', { name: getName(), token: TOKEN }, (err, r) => {
-      if (!err && r.ok) wantedRoom = r.code;
+      if (!err && r.ok) {
+        wantedRoom = r.code;
+        setLastRoom(r.code);
+      }
       resolve(err ? TIMEOUT : r);
     });
   });
@@ -107,7 +136,9 @@ export function joinRoom(code: string): Promise<Ack> {
   wantedRoom = code.toUpperCase();
   set({ kicked: false });
   return new Promise((resolve) => {
-    socket.timeout(8000).emit('room:join', { code: wantedRoom!, name: getName(), token: TOKEN }, (err, r) => {
+    const joining = wantedRoom!;
+    socket.timeout(8000).emit('room:join', { code: joining, name: getName(), token: TOKEN }, (err, r) => {
+      if (!err && r.ok) setLastRoom(joining);
       resolve(err ? TIMEOUT : r);
     });
   });
@@ -149,6 +180,16 @@ export function act(action: unknown): Promise<Ack> {
 /** Fire-and-forget action (for high-frequency updates like drag moves). */
 export function actVolatile(action: unknown) {
   socket.volatile.emit('game:action', action, () => {});
+}
+
+/** Change your own nickname in the current room (also remembered for future rooms). */
+export function renameSelf(name: string): Promise<Ack<{ name: string }>> {
+  return new Promise((resolve) =>
+    socket.timeout(8000).emit('room:rename', { name }, (err, r) => {
+      if (!err && r.ok) setName(r.name);
+      resolve(err ? TIMEOUT : r);
+    }),
+  );
 }
 
 export function sendChat(text: string) {
