@@ -7,6 +7,7 @@ import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
 import { mancala } from './mancala.ts';
+import { memory } from './memory.ts';
 import { oddoneout } from './oddoneout.ts';
 import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
@@ -28,6 +29,7 @@ export const GAMES: GameModule[] = [
   mancala,
   seabattle,
   checkers,
+  memory,
 ];
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));
