@@ -8,7 +8,9 @@ Little multiplayer games for friends. No accounts: create a room, share the link
 npm install
 npm run dev        # server on :3000, Vite UI on http://localhost:5173
 npm run typecheck
-node scripts/smoke.mjs   # end-to-end test against a running server (:3000)
+node scripts/smoke.mjs                 # end-to-end room/game test against a running server (:3000)
+node scripts/test-jigsaw.mjs           # jigsaw end-to-end test (starts its own server on :3101)
+npx tsx scripts/test-<game>.ts         # rules tests: fourinarow gomoku dots reversi mancala seabattle checkers
 ```
 
 ## Deploy (Docker + Cloudflare Tunnel)
@@ -18,12 +20,13 @@ node scripts/smoke.mjs   # end-to-end test against a running server (:3000)
 3. `cp .env.example .env` and paste the token.
 4. `docker compose up -d --build`
 
-Jigsaw progress is saved under `./data`.
+Jigsaw progress and images are saved under `./data` (must be writable by uid 1000).
 
 ## Adding a game
 
 1. `shared/games/<id>.ts` — implement `GameModule` (see `shared/games/types.ts`, `tictactoe.ts` as the reference).
-2. Register it in `shared/games/registry.ts`.
-3. `client/src/games/<Name>.tsx` — React component receiving `GameProps`; register in `client/src/games/index.ts`.
+2. Register it in `shared/games/registry.ts` (array order = lobby order).
+3. `client/src/games/<Name>.tsx` — React component receiving `GameProps`, styles in `client/src/games/<id>.css`; register in `client/src/games/index.ts`.
+4. Optional: `fullBleed` / `LobbyExtras` statics on the component, an async prepare step in `server/src/hooks.ts`, `meta.persistent` for snapshot-to-disk.
 
 See `PLAN.md` for the roadmap.
