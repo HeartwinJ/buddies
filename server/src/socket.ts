@@ -120,6 +120,11 @@ export function registerSockets(io: IO, rooms: RoomManager) {
       if (room && socket.data.playerId) room.say(socket.data.playerId, text);
     });
 
+    socket.on('pointer:move', (p) => {
+      const room = current();
+      if (room && socket.data.playerId) room.pointer(socket.data.playerId, p);
+    });
+
     socket.on('disconnect', leaveCurrent);
   });
 }
