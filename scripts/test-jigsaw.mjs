@@ -158,6 +158,39 @@ v = B.view();
 assert(groupOf(v, v.pg[2])[4] === 1, 'piece 2 placed in frame');
 assert(!(await B.act({ t: 'grab', g: v.pg[2] })).ok, 'placed piece cannot be grabbed');
 
+// rejoin mid-drag: a second connection of the same player takes over, the first one drops
+{
+  v = B.view();
+  const gid = v.groups.find((g) => !g[4] && !g[5])[0];
+  assert((await B.act({ t: 'grab', g: gid })).ok, 'bob grabs a piece');
+  const B2 = client('Bob', 'b');
+  assert((await B2.ack('room:join', { code, name: 'Bob', token: B2.token })).ok, 'bob rejoins on a new connection');
+  B.s.disconnect();
+  await wait(150);
+  const held = groupOf(B2.view(), gid);
+  assert(held && held[5] === B2.state.you, 'lock kept while the player is still connected');
+  assert((await B2.act({ t: 'move', g: gid, x: held[1] + 5, y: held[2] })).ok, 'move from the new connection');
+  assert((await B2.act({ t: 'drop', g: gid, x: held[1] + 5, y: held[2] })).ok, 'drop from the new connection');
+  await wait(80);
+  assert(groupOf(B2.view(), B2.view().pg[v.pg.indexOf(gid)])[5] === '', 'lock released after drop');
+  // regrab after a drop that the server never saw (lock lost on a full disconnect)
+  assert((await B2.act({ t: 'grab', g: gid })).ok, 'grab again');
+  B2.s.disconnect();
+  await wait(150);
+  const B3 = client('Bob', 'b');
+  assert((await B3.ack('room:join', { code, name: 'Bob', token: B3.token })).ok, 'bob reconnects');
+  await wait(80);
+  assert(groupOf(B3.view(), gid)[5] === '', 'lock released when the only connection dropped');
+  const late = await B3.act({ t: 'drop', g: gid, x: 0, y: 0 });
+  assert(!late.ok, 'stale drop is refused (client then re-grabs and drops)');
+  assert((await B3.act({ t: 'grab', g: gid })).ok && (await B3.act({ t: 'drop', g: gid, x: held[1], y: held[2] })).ok, 're-grab + drop works');
+  B.s = B3.s;
+  B.state = B3.state;
+  B3.s.on('room:state', (st) => (B.state = st));
+  B.ack = B3.ack;
+  B.act = B3.act;
+}
+
 // helpers
 assert((await B.act({ t: 'edges' })).ok, 'edges aside');
 assert((await B.act({ t: 'scatter' })).ok, 'scatter');
