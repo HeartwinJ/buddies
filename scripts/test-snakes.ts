@@ -24,8 +24,7 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const P = ['alice', 'bob', 'carol'];
 /** A random() that makes rollDie return `n`. */
 const die = (n: number) => () => (n - 1) / 6 + 0.01;
-const fresh = (options: Record<string, string | number> = {}, players = P) =>
-  snakes.setup({ players, options, random: Math.random });
+const fresh = (options: Record<string, string | number> = {}, players = P) => snakes.setup({ players, options, random: Math.random });
 const roll = (s: SnakesState, who: string, n: number) => snakes.action(s, who, { type: 'roll' }, die(n));
 const EMPTY: Board = { ladders: [], snakes: [] };
 
@@ -39,7 +38,8 @@ const EMPTY: Board = { ladders: [], snakes: [] };
   ok(seen.size === 100, 'every square has its own cell');
   let adjacent = true;
   for (let n = 1; n < 100; n++) {
-    const a = cellOf(n), b = cellOf(n + 1);
+    const a = cellOf(n),
+      b = cellOf(n + 1);
     if (Math.abs(a.row - b.row) + Math.abs(a.col - b.col) !== 1) adjacent = false;
   }
   ok(adjacent, 'consecutive squares are always neighbours');
@@ -60,7 +60,10 @@ ok(CLASSIC.ladders.length === 9 && CLASSIC.snakes.length === 10, 'classic board:
   const r = fresh({ board: 'random', seed: 'Hello42' });
   ok(r.seed === 'hello42' && eq(r.board, randomBoard('hello42')), 'random board uses the given seed (case-insensitive)');
   const g = fresh({ board: 'random', seed: '' });
-  ok(typeof g.seed === 'string' && /^[a-z0-9]{5}$/.test(g.seed) && eq(g.board, randomBoard(g.seed)), 'blank seed → generated seed, reproducible');
+  ok(
+    typeof g.seed === 'string' && /^[a-z0-9]{5}$/.test(g.seed) && eq(g.board, randomBoard(g.seed)),
+    'blank seed → generated seed, reproducible',
+  );
   ok(fresh({ board: 'random', seed: 'bad seed!' }).seed !== 'bad seed!', 'invalid seed is replaced');
   ok(fresh({ seed: 'abc' }).seed === null, 'seed ignored on the classic board');
   ok(!('turnAt' in snakes.view(fresh(), 'alice')), 'view omits server-only fields');
@@ -72,7 +75,10 @@ ok(CLASSIC.ladders.length === 9 && CLASSIC.snakes.length === 10, 'classic board:
   const s = fresh();
   ok(isError(roll(s, 'bob', 3)), 'out-of-turn roll rejected');
   ok(isError(roll(s, 'mallory', 3)), 'non-player rejected');
-  ok(isError(snakes.action(s, 'alice', { type: 'move' } as any, die(3))) && isError(snakes.action(s, 'alice', null as any, die(3))), 'bad action rejected');
+  ok(
+    isError(snakes.action(s, 'alice', { type: 'move' } as any, die(3))) && isError(snakes.action(s, 'alice', null as any, die(3))),
+    'bad action rejected',
+  );
   ok(s.moveNo === 0, 'rejected actions change nothing');
 }
 

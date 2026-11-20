@@ -173,7 +173,8 @@ export function randomBoard(seed: string): Board {
     while ((board.ladders.length < nL || board.snakes.length < nS) && guard++ < 2000) {
       const ladder = board.ladders.length < nL && (board.snakes.length >= nS || rnd() < 0.5);
       // Pick the low end and a row span; snakes reach a bit further than ladders.
-      const span = ladder ? int(1, 5) : int(1, 6);
+      // Mostly short ones, the odd long one.
+      const span = 1 + Math.floor(rnd() ** 1.6 * (ladder ? 5 : 6));
       const lowRow = int(0, SIDE - 1 - span);
       const low = lowRow * SIDE + int(1, SIDE);
       const high = (lowRow + span) * SIDE + int(1, SIDE);

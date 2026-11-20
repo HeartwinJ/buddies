@@ -10,6 +10,8 @@
   --panel-w: clamp(220px, 28cqw, 300px);
   container-type: size;
   width: 100%; min-height: 0;
+}
+.sl-grid {
   display: grid; grid-template-columns: auto var(--panel-w);
   gap: 20px; justify-content: center; align-content: start; align-items: start;
 }
@@ -107,8 +109,8 @@
 
 /* phones (portrait): board on top, controls below; players as a compact grid */
 @container (max-width: 640px) {
-  .sl { grid-template-columns: 100%; gap: 10px; justify-items: center; }
-  .sl-board-wrap { width: min(100cqw, 100cqh - 150px); }
+  .sl-grid { grid-template-columns: 100%; gap: 10px; justify-items: center; }
+  .sl-board-wrap { width: min(100cqw, 100cqh - 200px); }
   .sl-panel { width: min(100cqw, 520px); gap: 8px; }
   .sl-note { order: 1; min-height: 0; padding: 6px 10px; font-size: 0.92rem; }
   .sl-rollbar { order: 0; }
@@ -121,10 +123,16 @@
 }
 /* phones (landscape): board fills the height, panel to the right */
 @media (orientation: landscape) and (max-height: 520px) {
-  .sl { --panel-w: clamp(200px, 36cqw, 300px); gap: 14px; }
-  .sl-panel { gap: 8px; }
-  .sl-note { min-height: 0; padding: 6px 10px; font-size: 0.9rem; }
-  .sl-players li { padding: 3px 8px; }
+  .sl { --panel-w: clamp(200px, 36cqw, 300px); }
+  .sl-grid { gap: 14px; }
+  .sl-panel { gap: 6px; max-height: 100cqh; overflow-y: auto; }
+  .sl-note { min-height: 0; padding: 4px 10px; font-size: 0.88rem; }
+  .sl-die { width: 44px; height: 44px; padding: 6px; border-width: 2px; border-radius: 11px; }
+  .sl-die span { width: 8px; height: 8px; }
+  .sl-roll.btn-lg { min-height: 42px; padding: 8px 12px; }
+  .sl-players { gap: 2px; }
+  .sl-players li { padding: 2px 8px; font-size: 0.9rem; }
+  .sl-chip { width: 22px; height: 22px; font-size: 0.7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sl-hop, .sl-die.rolling, .sl-roll.ready { animation: none; }

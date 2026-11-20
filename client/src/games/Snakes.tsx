@@ -37,7 +37,10 @@ function snakeCurve(j: Jump, i: number): Bezier {
 
 function bez([p0, p1, p2, p3]: Bezier, t: number): Pt {
   const u = 1 - t;
-  const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  const a = u * u * u,
+    b = 3 * u * u * t,
+    c = 3 * u * t * t,
+    d = t * t * t;
   return { x: a * p0.x + b * p1.x + c * p2.x + d * p3.x, y: a * p0.y + b * p1.y + c * p2.y + d * p3.y };
 }
 
@@ -53,7 +56,8 @@ function Snake({ j, i }: { j: Jump; i: number }) {
   pts.forEach((p, k) => {
     const q = pts[Math.min(N, k + 1)];
     const o = pts[Math.max(0, k - 1)];
-    const tx = q.x - o.x, ty = q.y - o.y;
+    const tx = q.x - o.x,
+      ty = q.y - o.y;
     const l = Math.hypot(tx, ty) || 1;
     const w = width(k / N);
     left.push(`${(p.x - (ty / l) * w).toFixed(1)},${(p.y + (tx / l) * w).toFixed(1)}`);
@@ -67,9 +71,9 @@ function Snake({ j, i }: { j: Jump; i: number }) {
   return (
     <g className="sl-snake" style={{ ['--sc' as string]: color }}>
       <path className="sl-snake-body" d={body} />
-      {pts.slice(4, N - 2).map((p, k) =>
-        k % 4 === 0 ? <circle key={k} className="sl-snake-spot" cx={p.x} cy={p.y} r={width((k + 4) / N) * 0.45} /> : null,
-      )}
+      {pts
+        .slice(4, N - 2)
+        .map((p, k) => (k % 4 === 0 ? <circle key={k} className="sl-snake-spot" cx={p.x} cy={p.y} r={width((k + 4) / N) * 0.45} /> : null))}
       <g transform={`translate(${head.x} ${head.y}) rotate(${ang})`}>
         <path className="sl-snake-tongue" d="M20 0 L34 0 M34 0 L40 -5 M34 0 L40 5" />
         <ellipse className="sl-snake-head" rx="24" ry="18" />
@@ -85,10 +89,13 @@ function Snake({ j, i }: { j: Jump; i: number }) {
 function Ladder({ j }: { j: Jump }) {
   const a = center(j.from);
   const b = center(j.to);
-  const dx = b.x - a.x, dy = b.y - a.y;
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len, uy = dy / len;
-  const nx = -uy * 17, ny = ux * 17;
+  const ux = dx / len,
+    uy = dy / len;
+  const nx = -uy * 17,
+    ny = ux * 17;
   const s = { x: a.x - ux * 22, y: a.y - uy * 22 };
   const e = { x: b.x + ux * 22, y: b.y + uy * 22 };
   const total = len + 44;
@@ -143,7 +150,11 @@ const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0,
 
 function Die({ value, rolling, color }: { value: number; rolling: boolean; color?: string }) {
   return (
-    <div className={`sl-die ${rolling ? 'rolling' : ''}`} style={{ ['--dc' as string]: color }} aria-label={rolling ? 'Rolling' : `Rolled ${value}`}>
+    <div
+      className={`sl-die ${rolling ? 'rolling' : ''}`}
+      style={{ ['--dc' as string]: color }}
+      aria-label={rolling ? 'Rolling' : `Rolled ${value}`}
+    >
       {Array.from({ length: 9 }, (_, k) => (
         <span key={k} className={PIPS[value]?.includes(k) ? 'pip' : ''} />
       ))}
@@ -406,84 +417,98 @@ export function Snakes({ view, room, me, send, nameOf }: GameProps<SnakesView>) 
   }
 
   const dieSeat = show.die?.seat ?? view.turn;
-  const rollLabel = over ? 'Game over' : canRoll ? (sending ? 'Rolling…' : 'Roll') : myTurn ? 'Wait…' : `${nameOf(view.seats[view.turn])}’s turn`;
+  const rollLabel = over
+    ? 'Game over'
+    : canRoll
+      ? sending
+        ? 'Rolling…'
+        : 'Roll'
+      : myTurn
+        ? 'Wait…'
+        : `${nameOf(view.seats[view.turn])}’s turn`;
 
   return (
     <div className="sl">
-      <div className="sl-board-wrap">
-        <svg className="sl-board" viewBox={`0 0 ${W} ${W}`} role="img" aria-label="Snakes and Ladders board">
-          {art}
-          {order.map((seat) => {
-            const tk = tokenAt(seat);
-            return (
-              <g
-                key={seat}
-                className={`sl-token ${tk.hidden ? 'hidden' : ''} ${tk.small ? 'small' : ''} ${seat === view.turn && !over ? 'turn' : ''}`}
-                style={{
-                  transform: `translate(${tk.at.x}px, ${tk.at.y}px)`,
-                  transitionDuration: `${tk.dur}ms`,
-                  transitionTimingFunction: tk.ease,
-                  ['--pc' as string]: colorOf(seat),
-                }}
-              >
-                <g key={tk.hop} className={tk.hop ? 'sl-hop' : ''}>
-                  <g className="sl-token-in">
-                    <circle className="sl-token-ring" r="31" />
-                    <circle className="sl-token-body" r="25" />
-                    <text className="sl-token-text" y="9" textAnchor="middle">
-                      {initial(seat)}
-                    </text>
+      <div className="sl-grid">
+        <div className="sl-board-wrap">
+          <svg className="sl-board" viewBox={`0 0 ${W} ${W}`} role="img" aria-label="Snakes and Ladders board">
+            {art}
+            {order.map((seat) => {
+              const tk = tokenAt(seat);
+              return (
+                <g
+                  key={seat}
+                  className={`sl-token ${tk.hidden ? 'hidden' : ''} ${tk.small ? 'small' : ''} ${seat === view.turn && !over ? 'turn' : ''}`}
+                  style={{
+                    transform: `translate(${tk.at.x}px, ${tk.at.y}px)`,
+                    transitionDuration: `${tk.dur}ms`,
+                    transitionTimingFunction: tk.ease,
+                    ['--pc' as string]: colorOf(seat),
+                  }}
+                >
+                  <g key={tk.hop} className={tk.hop ? 'sl-hop' : ''}>
+                    <g className="sl-token-in">
+                      <circle className="sl-token-ring" r="31" />
+                      <circle className="sl-token-body" r="25" />
+                      <text className="sl-token-text" y="9" textAnchor="middle">
+                        {initial(seat)}
+                      </text>
+                    </g>
                   </g>
                 </g>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+              );
+            })}
+          </svg>
+        </div>
 
-      <aside className="sl-panel">
-        <div className={`sl-note ${tone}`} role="status">
-          {note}
-        </div>
-        <div className="sl-rollbar">
-          <Die value={show.die?.value ?? 6} rolling={!!show.die?.rolling} color={colorOf(dieSeat)} />
-          {mySeat >= 0 ? (
-            <button className={`btn btn-lg sl-roll ${canRoll ? 'btn-primary ready' : ''}`} disabled={!canRoll || sending} onClick={roll}>
-              🎲 {rollLabel}
-            </button>
-          ) : (
-            <span className="muted small">Spectating</span>
-          )}
-        </div>
-        <ul className="sl-players">
-          {view.seats.map((id, seat) => {
-            const s = show.sq[seat];
-            return (
-              <li key={id} className={`${seat === view.turn && !over ? 'active' : ''} ${view.winner === seat ? 'won' : ''}`} style={{ ['--pc' as string]: colorOf(seat) }}>
-                <span className="sl-chip">{initial(seat)}</span>
-                <span className="sl-pname">
-                  {nameOf(id)}
-                  {id === me && <span className="muted"> (you)</span>}
-                  {view.away.includes(id) && <span className="muted small"> · away</span>}
-                </span>
-                <span className="sl-sq">{s === 0 ? 'Start' : s}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="sl-rules muted small">
-          {FINISH_TEXT[view.finish]}
-          {view.sixAgain ? ' · 6 rolls again' : ''}
-          {view.seed ? (
-            <>
-              {' · '}Board code <strong className="sl-seed">{view.seed}</strong>
-            </>
-          ) : (
-            ' · Classic board'
-          )}
-          {view.away.length > 0 && <div>Away players are rolled for automatically.</div>}
-        </div>
-      </aside>
+        <aside className="sl-panel">
+          <div className={`sl-note ${tone}`} role="status">
+            {note}
+          </div>
+          <div className="sl-rollbar">
+            <Die value={show.die?.value ?? 6} rolling={!!show.die?.rolling} color={colorOf(dieSeat)} />
+            {mySeat >= 0 ? (
+              <button className={`btn btn-lg sl-roll ${canRoll ? 'btn-primary ready' : ''}`} disabled={!canRoll || sending} onClick={roll}>
+                🎲 {rollLabel}
+              </button>
+            ) : (
+              <span className="muted small">Spectating</span>
+            )}
+          </div>
+          <ul className="sl-players">
+            {view.seats.map((id, seat) => {
+              const s = show.sq[seat];
+              return (
+                <li
+                  key={id}
+                  className={`${seat === view.turn && !over ? 'active' : ''} ${view.winner === seat ? 'won' : ''}`}
+                  style={{ ['--pc' as string]: colorOf(seat) }}
+                >
+                  <span className="sl-chip">{initial(seat)}</span>
+                  <span className="sl-pname">
+                    {nameOf(id)}
+                    {id === me && <span className="muted"> (you)</span>}
+                    {view.away.includes(id) && <span className="muted small"> · away</span>}
+                  </span>
+                  <span className="sl-sq">{s === 0 ? 'Start' : s}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="sl-rules muted small">
+            {FINISH_TEXT[view.finish]}
+            {view.sixAgain ? ' · 6 rolls again' : ''}
+            {view.seed ? (
+              <>
+                {' · '}Board code <strong className="sl-seed">{view.seed}</strong>
+              </>
+            ) : (
+              ' · Classic board'
+            )}
+            {view.away.length > 0 && <div>Away players are rolled for automatically.</div>}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
