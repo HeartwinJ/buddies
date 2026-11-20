@@ -2,6 +2,7 @@ import type { GameComponent } from './types.ts';
 import { Checkers } from './Checkers.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
+import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
@@ -18,6 +19,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   checkers: Checkers,
   dots: Dots,
   draw: Draw,
+  findmatch: FindMatch,
   fourinarow: FourInARow,
   gomoku: Gomoku,
   jigsaw: Jigsaw,

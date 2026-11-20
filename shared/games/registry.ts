@@ -2,6 +2,7 @@ import type { GameMeta, GameModule } from './types.ts';
 import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
+import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
@@ -19,6 +20,7 @@ export const GAMES: GameModule[] = [
   draw,
   oddoneout,
   quiz,
+  findmatch,
   ludo,
   fourinarow,
   tictactoe,
