@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { useSyncExternalStore } from 'react';
-import type { Ack, ChatMessage, ClientToServer, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import type { Ack, ChatMessage, ClientToServer, PointerMsg, PointerRelay, RoomView, ServerToClient } from '../../shared/protocol.ts';
 import { play } from './sound.ts';
 
 // ---------- identity (no accounts: a random secret token + nickname in localStorage) ----------
@@ -134,6 +134,20 @@ socket.on('game:event', (data) => gameListeners.forEach((l) => l(data)));
 export function onGameEvent(fn: GameEventListener): () => void {
   gameListeners.add(fn);
   return () => gameListeners.delete(fn);
+}
+
+type PointerListener = (p: PointerRelay) => void;
+const pointerListeners = new Set<PointerListener>();
+socket.on('pointer:move', (p) => pointerListeners.forEach((l) => l(p)));
+/** Subscribe to other players' live pointers (see games/pointer.tsx). Returns an unsubscribe fn. */
+export function onPointer(fn: PointerListener): () => void {
+  pointerListeners.add(fn);
+  return () => pointerListeners.delete(fn);
+}
+/** Share your pointer. Moves are volatile (droppable); hides are sent reliably. */
+export function sendPointer(p: PointerMsg) {
+  if (p.pos) socket.volatile.emit('pointer:move', p);
+  else socket.emit('pointer:move', p);
 }
 
 const TIMEOUT = { ok: false as const, error: 'Server did not respond' };
