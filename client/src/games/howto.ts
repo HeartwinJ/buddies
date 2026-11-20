@@ -179,6 +179,22 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  ludo: {
+    goal: 'Be the first to get all your tokens round the board and into home, the triangle in the middle.',
+    steps: [
+      'On your turn, roll the die. You need a 6 to bring a token out of your yard onto your start square.',
+      'Then pick one of your glowing tokens to move that many squares clockwise round the board. If only one move is possible it’s made for you.',
+      'Land on an opponent’s token and it goes back to their yard — except on the safe squares (the coloured start squares and the stars).',
+      'After a full lap, a token turns into your coloured home column. It needs the exact number to reach home.',
+      'Rolling a 6, capturing a token or getting one home gives you another roll. Three 6s in a row ends your turn.',
+    ],
+    tips: [
+      'Your yard is always at the bottom left. Hover or focus a token to see where it would land.',
+      'Your own tokens can share a square; there are no blockades.',
+      'Option: 4 tokens each (classic) or 2 for a quicker game.',
+    ],
+  },
+
   mancala: {
     goal: 'Collect the most seeds in your store (the big pit on your right).',
     steps: [
@@ -217,6 +233,37 @@ export const HOW_TO: Record<string, HowTo> = {
     tips: [
       'Forced captures (on by default): if you can capture, you must.',
       'Draw rule (on by default): 40 moves in a row with no capture and no ordinary piece moved is a draw.',
+    ],
+  },
+
+  memory: {
+    goal: 'Find the most matching pairs of cards.',
+    steps: [
+      'All cards start face down. On your turn, flip two cards — everyone sees them.',
+      'If they match, the pair is yours and you go again.',
+      'If they don’t match, they stay up for a moment, then flip back and the next player takes a turn.',
+      'When every pair has been found, the player with the most pairs wins.',
+    ],
+    tips: [
+      'Watch everyone’s turns, not just your own — every card that gets flipped is a clue.',
+      'Next up after a miss? Tap a card straight away to skip the wait.',
+      'Options: grid size (8 to 24 pairs) and the pictures on the cards.',
+    ],
+  },
+
+  snakes: {
+    goal: 'Be the first to reach square 100.',
+    steps: [
+      'Everyone starts off the board. On your turn, press Roll (or Space) — the die is rolled for you and your token moves that many squares.',
+      'The board snakes back and forth: left to right along the bottom row, then right to left on the next, all the way up to 100.',
+      'Land at the foot of a ladder and you climb to its top. Land on a snake’s head and you slide down to its tail.',
+      'The first player to reach 100 wins.',
+    ],
+    tips: [
+      'Option “Finish”: any roll that reaches 100 wins, or you need the exact number (too high and you stay put), or the exact number with the extra squares counted back down from 100.',
+      'Option “Roll a 6”: rolling a six gives you another turn.',
+      'Option “Board”: the classic layout, or a random one. A random board shows a short code — enter it as the board code next time to play the same layout again.',
+      'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
 };

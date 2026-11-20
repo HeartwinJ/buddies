@@ -7,11 +7,14 @@ import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
+import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
+import { memory } from './memory.ts';
 import { oddoneout } from './oddoneout.ts';
 import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
 import { seabattle } from './seabattle.ts';
+import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
 
 /** All playable games, in lobby display order (imports above stay alphabetical). */
@@ -21,6 +24,7 @@ export const GAMES: GameModule[] = [
   oddoneout,
   quiz,
   findmatch,
+  ludo,
   boomtown,
   fourinarow,
   tictactoe,
@@ -30,6 +34,8 @@ export const GAMES: GameModule[] = [
   mancala,
   seabattle,
   checkers,
+  memory,
+  snakes,
 ];
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));
