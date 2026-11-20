@@ -58,6 +58,8 @@ export interface SetupContext {
   players: PlayerId[];
   options: Record<string, string | number>;
   random: () => number;
+  /** On a rematch: the previous game's final state (same module), e.g. to avoid repeating content. */
+  previous?: unknown;
 }
 
 export interface GameResult {
@@ -86,8 +88,8 @@ export type ActionReturn<S> = ActionOutcome<S> | { error: string };
 export interface GameModule<S = any, A = any, V = any> {
   meta: GameMeta;
   setup(ctx: SetupContext): S;
-  /** Apply a player's action. May mutate and return the same state object. */
-  action(state: S, playerId: PlayerId, action: A, random: () => number): ActionReturn<S>;
+  /** Apply a player's action. May mutate and return the same state object. `now` = server time (epoch ms). */
+  action(state: S, playerId: PlayerId, action: A, random: () => number, now?: number): ActionReturn<S>;
   /** What a given player is allowed to see. playerId is null/unseated for spectators. */
   view(state: S, playerId: PlayerId | null): V;
   result(state: S): GameResult | null;
@@ -96,6 +98,8 @@ export interface GameModule<S = any, A = any, V = any> {
   playerLeft?(state: S, playerId: PlayerId): ActionReturn<S>;
   /** A seated player lost their last connection (they keep their seat for a grace period). E.g. release locks. */
   playerDisconnected?(state: S, playerId: PlayerId): ActionReturn<S>;
+  /** A seated player who had disconnected is back (still within the grace period). */
+  playerReconnected?(state: S, playerId: PlayerId): ActionReturn<S>;
   /**
    * Timers (round countdowns, reveal phases…). After every state change the server asks nextTick(state) for
    * the epoch-ms time at which tick() should run (null = no timer) and schedules exactly one timer.
