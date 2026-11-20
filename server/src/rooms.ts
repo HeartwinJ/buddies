@@ -102,12 +102,13 @@ export class Room {
       this.players.set(id, p);
       if (!this.hostId) this.hostId = id;
       this.system(`${name} joined`);
-      if (this.game && this.status === 'playing' && this.game.module.meta.joinMidGame && !this.game.seats.includes(id)) {
-        this.game.seats.push(id);
-        if (this.game.module.playerJoined) this.applyOutcome(id, this.game.module.playerJoined(this.game.state, id));
-      }
     } else if (p.name !== name) {
       p.name = name;
+    }
+    // Join-mid-game games seat newcomers, and members who weren't seated (e.g. offline when the game started).
+    if (this.game && this.status === 'playing' && this.game.module.meta.joinMidGame && !this.game.seats.includes(id)) {
+      this.game.seats.push(id);
+      if (this.game.module.playerJoined) this.applyOutcome(id, this.game.module.playerJoined(this.game.state, id));
     }
     if (p.leaveTimer) clearTimeout(p.leaveTimer);
     p.leaveTimer = undefined;
@@ -250,6 +251,8 @@ export class Room {
     if (typeof opts === 'string') return opts;
     if (!this.game || this.status !== 'ended' || this.game.module !== mod) return 'The room changed while starting';
     const seats = this.game.seats.filter((id) => this.players.has(id));
+    // Join-mid-game games also take everyone who arrived after the last game ended.
+    if (mod.meta.joinMidGame) for (const p of this.players.values()) if (p.connected && !seats.includes(p.id)) seats.push(p.id);
     if (seats.length < mod.meta.minPlayers) return 'Not enough players';
     this.begin(mod, [...seats.slice(1), seats[0]], opts);
     return null;

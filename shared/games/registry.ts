@@ -1,6 +1,7 @@
 import type { GameMeta, GameModule } from './types.ts';
 import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
+import { draw } from './draw.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
@@ -13,6 +14,7 @@ import { tictactoe } from './tictactoe.ts';
 /** All playable games, in lobby display order (imports above stay alphabetical). */
 export const GAMES: GameModule[] = [
   jigsaw,
+  draw,
   oddoneout,
   fourinarow,
   tictactoe,
