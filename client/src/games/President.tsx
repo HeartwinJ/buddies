@@ -18,6 +18,8 @@ function logText(e: PresLog, name: (seat: number) => string, me: number) {
     case 'pass':
       return `${who(e.by)} passed.`;
     case 'trick':
+      if (e.clear === 'bomb') return `💣 ${who(e.by)} bombed — pile cleared.`;
+      if (e.clear === 'two') return `${who(e.by)} cleared the pile with 2s.`;
       return `${who(e.by)} won the trick.`;
     case 'out':
       return `🏁 ${who(e.by)} finished ${ordinal(e.place)}!`;
@@ -60,7 +62,9 @@ export function President({ view, room, me, send, nameOf }: GameProps<PresView>)
       // One rank at a time; when following, never more than the count to match.
       const same = s.filter((x) => rankOf(x) === rankOf(c));
       const next = [...same, c];
-      return top ? next.slice(-top.cards.length) : next;
+      // With bombs on, all four of a rank may be picked whatever the count to match.
+      const bomb = view.rules?.bombs && hand.filter((x) => rankOf(x) === rankOf(c)).length === 4;
+      return top ? next.slice(-(bomb ? 4 : top.cards.length)) : next;
     });
   };
 
@@ -68,7 +72,9 @@ export function President({ view, room, me, send, nameOf }: GameProps<PresView>)
   const counts = new Map<string, number>();
   for (const c of hand) counts.set(rankOf(c), (counts.get(rankOf(c)) ?? 0) + 1);
   const playable = (c: Card) =>
-    !top || ((counts.get(rankOf(c)) ?? 0) >= top.cards.length && presValue(rankOf(c)) > presValue(rankOf(top.cards[0])));
+    !top ||
+    (!!view.rules?.bombs && counts.get(rankOf(c)) === 4) ||
+    ((counts.get(rankOf(c)) ?? 0) >= top.cards.length && presValue(rankOf(c)) > presValue(rankOf(top.cards[0])));
   const canPlay = myTurn && selected.length > 0 && !presidentPlayError(view, selected);
   const anyPlayable = hand.some(playable);
 

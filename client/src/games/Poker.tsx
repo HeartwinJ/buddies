@@ -69,11 +69,13 @@ export function Poker({ view, room, me, send, nameOf }: GameProps<PokerView>) {
 
   const shownBySeat = new Map((view.result?.shown ?? []).map((x) => [x.seat, x]));
   const won = view.result?.won ?? [];
+  const mucked = new Set(view.result?.mucked ?? []);
 
   const tagFor = (i: number) => {
     const p = view.seats[i];
     if (p.out) return `out · ${ordinal(p.place ?? 0)}`;
     if (view.street === 'handEnd' && won[i]) return `won ${fmt(won[i])}`;
+    if (view.street === 'handEnd' && mucked.has(i)) return 'mucked';
     if (p.folded) return 'folded';
     if (p.allIn) return 'all in';
     if (betting && view.turn === i) return 'to act';
@@ -121,7 +123,7 @@ export function Poker({ view, room, me, send, nameOf }: GameProps<PokerView>) {
             <Seat key={p.id} room={room} id={p.id} active={betting && view.turn === i} out={p.out || p.folded} tag={tagFor(i)}>
               {badges(i)}
               <span className="pk-chips">{fmt(p.chips)}</span>
-              {p.inHand && !shownBySeat.has(i) && (
+              {p.inHand && !shownBySeat.has(i) && !mucked.has(i) && (
                 <span className="pk-backs" aria-label="two cards">
                   <span className="pc-mini" />
                   <span className="pc-mini" />
@@ -158,6 +160,11 @@ export function Poker({ view, room, me, send, nameOf }: GameProps<PokerView>) {
                     {won[x.seat] > 0 && <span className="pk-res-won">+{fmt(won[x.seat])}</span>}
                   </div>
                 ))}
+              {view.result.mucked.length > 0 && (
+                <div className="pk-res-row">
+                  {view.result.mucked.map((i) => (i === seat ? 'You' : name(i))).join(', ')} mucked
+                </div>
+              )}
               {view.result.uncontested && (
                 <div className="pk-res-row win">
                   {won.findIndex((w) => w > 0) === seat ? 'You' : name(won.findIndex((w) => w > 0))} won {fmt(Math.max(...won))} — everyone else folded
