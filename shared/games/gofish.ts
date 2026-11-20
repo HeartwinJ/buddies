@@ -204,4 +204,17 @@ export const gofish: GameModule<GoFishState, GoFishAction, GoFishView> = {
     if (winners.length === s.players.length) return { winners: [], draw: true, summary: `Everyone made ${best} books` };
     return { winners, summary: winners.length > 1 ? `Tied on ${best} books` : `${best} books` };
   },
+
+  // Optional turn timer (turntimer.ts): out of time → ask a random player for a random rank you hold.
+  turnTimer: {
+    waiting: (s) => (s.over ? null : { player: s.players[s.turn], key: String(s.seq) }),
+    timeout(s, pid, random) {
+      const me = s.players.indexOf(pid);
+      const pick = <T,>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(random() * xs.length))];
+      const targets = s.players.filter((_, i) => i !== me && s.hands[i].length > 0);
+      const ranks = [...new Set(s.hands[me].map(rankOf))];
+      if (!targets.length || !ranks.length) return { error: 'Nothing to ask' };
+      return gofish.action(s, pid, { type: 'ask', target: pick(targets), rank: pick(ranks) }, random);
+    },
+  },
 };

@@ -42,7 +42,7 @@ export interface SnakesMove {
   /** Rolled a six (with "six rolls again" on) — same player goes again. */
   again: boolean;
   won: boolean;
-  /** Rolled automatically for a disconnected player. */
+  /** Rolled automatically (a disconnected player, or the turn timer ran out). */
   auto: boolean;
 }
 
@@ -382,5 +382,14 @@ export const snakes: GameModule<SnakesState, SnakesAction, SnakesView> = {
       doRoll(s, rollDie(random), true, now);
     }
     return { state: s };
+  },
+
+  // Optional turn timer (turntimer.ts): out of time → the server rolls for you.
+  turnTimer: {
+    waiting: (s) => (s.winner === null ? { player: s.seats[s.turn], key: String(s.moveNo) } : null),
+    timeout(s, _pid, random) {
+      doRoll(s, rollDie(random), true, Date.now());
+      return { state: s };
+    },
   },
 };

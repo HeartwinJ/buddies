@@ -378,4 +378,14 @@ export const president: GameModule<PresState, PresAction, PresView> = {
     if (winners.length === s.players.length) return { winners: [], draw: true, summary: `Everyone tied on ${top} points` };
     return { winners, summary: s.rounds === 1 ? 'Became President' : `${top} points` };
   },
+
+  // Optional turn timer (turntimer.ts): out of time → pass, or when leading, play your lowest single card.
+  turnTimer: {
+    waiting: (s) => (s.phase === 'play' ? { player: s.players[s.turn], key: `${s.round}:${s.seq}` } : null),
+    timeout(s, pid, random) {
+      if (s.pile.length) return president.action(s, pid, { type: 'pass' }, random);
+      const low = sortPres(s.hands[s.players.indexOf(pid)])[0];
+      return low ? president.action(s, pid, { type: 'play', cards: [low] }, random) : { error: 'No cards' };
+    },
+  },
 };

@@ -100,3 +100,34 @@
   .result-bar, .result-bar.won .result-title, .turn-player.active .turn-tag { animation: none; }
   .confetti { display: none; }
 }
+
+/* ---------- turn timer pill (games with the "Turn timer" option on; see TurnTimer in games/common.tsx) ---------- */
+.turn-timer {
+  position: relative; overflow: hidden; flex: 0 1 auto; min-width: 0;
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+  border: 2px solid var(--pc, var(--border)); background: var(--surface); font-size: 0.85rem; font-weight: 700;
+}
+/* Time left as a bar along the bottom edge. */
+.turn-timer::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
+  background: var(--pc, var(--primary)); transform-origin: left; transform: scaleX(var(--frac, 1));
+  transition: transform 0.25s linear;
+}
+.turn-timer-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12ch; }
+.turn-timer-time { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.turn-timer.mine { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc, var(--primary)) 22%, transparent); }
+.turn-timer.urgent .turn-timer-time { color: var(--danger); }
+.turn-timer.urgent::after { background: var(--danger); }
+.turn-timer.mine.urgent { animation: turn-timer-pulse 1s ease-in-out infinite; }
+@keyframes turn-timer-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 28%, transparent); } }
+@media (max-width: 600px) {
+  .turn-timer { padding: 3px 8px; gap: 4px; font-size: 0.78rem; }
+  .turn-timer-who { max-width: 7ch; }
+}
+@media (max-width: 380px) {
+  .turn-timer > [aria-hidden] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-timer.mine.urgent { animation: none; }
+  .turn-timer::after { transition: none; }
+}

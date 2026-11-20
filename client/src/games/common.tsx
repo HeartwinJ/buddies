@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { play, type SoundName } from '../sound.ts';
 import { serverNow } from '../net.ts';
+import { toast } from '../ui.ts';
+import type { TurnClockView } from '../../../shared/games/turntimer.ts';
 import './duo.css';
 
 /** Shared header for 2-player turn-based games: shows both players, their marks, and whose turn it is. */
@@ -119,4 +121,60 @@ export function useCountdown(deadline: number | null | undefined): number | null
   }, [deadline]);
   if (deadline == null) return null;
   return Math.max(0, deadline - serverNow());
+}
+
+/**
+ * Turn-timer pill (see shared/games/turntimer.ts): whose turn it is and how long they have left, with a
+ * shrinking bar. Warns (chime + red) in the last 10 seconds of your own turn, and tells you when time ran
+ * out on you. Renders nothing when the game has no turn timer running.
+ */
+export function TurnTimer({ clock, room }: { clock: TurnClockView | null | undefined; room: RoomView }) {
+  const left = useCountdown(clock?.deadline);
+  const mine = !!clock && clock.player === room.you;
+  const urgent = left != null && left <= 10_000;
+
+  // One warning chime when your own clock drops under 10 s (not for turns that are only 10 s long).
+  const warned = useRef<number | null>(null);
+  const deadline = clock?.deadline ?? null;
+  const limit = clock?.limit ?? 0;
+  useEffect(() => {
+    if (!mine || !urgent || deadline == null || warned.current === deadline) return;
+    warned.current = deadline;
+    if (limit > 10_000) play('turn');
+  }, [mine, urgent, deadline, limit]);
+
+  // Tell you (once) when the timer made a move for you.
+  const lapsedN = clock?.lapsed?.n ?? 0;
+  const lapsedMe = clock?.lapsed?.player === room.you;
+  const seen = useRef(lapsedN);
+  useEffect(() => {
+    if (lapsedN === seen.current) return;
+    seen.current = lapsedN;
+    if (lapsedMe) toast('Time ran out — a move was made for you', 'info');
+  }, [lapsedN, lapsedMe]);
+
+  if (!clock?.player || left == null || room.status !== 'playing') return null;
+  const p = room.players.find((x) => x.id === clock.player);
+  const name = p?.name ?? '?';
+  const secs = Math.ceil(left / 1000);
+  const label = secs >= 60 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${secs}s`;
+  const who = mine ? 'Your turn' : name;
+  const away = clock.away.includes(clock.player);
+  const frac = clock.limit > 0 ? Math.min(1, left / clock.limit) : 0;
+  return (
+    <span
+      className={`turn-timer${mine ? ' mine' : ''}${urgent ? ' urgent' : ''}`}
+      style={{ ['--pc' as string]: p?.color, ['--frac' as string]: frac }}
+      role="timer"
+      aria-label={`${who}: ${secs} seconds left`}
+      title={away ? `${mine ? 'You seem' : `${name} seems`} to be away — turns are kept short until ${mine ? 'you act' : 'they act'}` : `Time left for ${mine ? 'your' : `${name}’s`} turn`}
+    >
+      <span aria-hidden>⏱</span>
+      <span className="turn-timer-who">
+        {who}
+        {away && ' (away)'}
+      </span>
+      <span className="turn-timer-time">{label}</span>
+    </span>
+  );
 }
