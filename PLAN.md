@@ -45,7 +45,7 @@ docker-compose.yml   app + cloudflared (TUNNEL_TOKEN in .env)
 ## Games
 
 **2-player (turn framework: turns, rematch, alternate starter, running room score)**
-Tic-tac-toe · Connect Four · Dots and Boxes · Othello · Gomoku · Mancala · Battleship (hidden info) · Checkers
+Tic-tac-toe · Four in a Row · Dots and Boxes · Reversi · Gomoku · Mancala · Sea Battle (hidden info) · Checkers
 
 **Jigsaw (co-op, 1+ players)**
 - Random stock image from Lorem Picsum (downloaded + served by our server) or **upload your own photo**
@@ -60,7 +60,7 @@ Tic-tac-toe · Connect Four · Dots and Boxes · Othello · Gomoku · Mancala ·
 ## Milestones
 
 1. **Skeleton + deploy** — rooms, lobby, nicknames, reconnect, chat, Docker + cloudflared
-2. **Turn framework** — Tic-tac-toe, Connect Four
+2. **Turn framework** — Tic-tac-toe, Four in a Row
 3. **Jigsaw** — 3a single-player pieces/pan/zoom · 3b multiplayer locks/cursors/snapping · 3c Picsum + upload, options, persistence
-4. **Remaining 2-player games** — Dots and Boxes, Othello, Gomoku, Mancala, Battleship, Checkers
+4. **Remaining 2-player games** — Dots and Boxes, Reversi, Gomoku, Mancala, Sea Battle, Checkers
 5. **Polish** — mobile pass, sounds, animations, light/dark theme

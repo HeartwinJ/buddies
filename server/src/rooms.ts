@@ -128,7 +128,8 @@ export class Room {
       }
     }
     this.reassignHostIfNeeded();
-    if (this.players.size === 0) {
+    // Persistent games (jigsaw) keep their room alive while empty; checkEmpty schedules the long expiry.
+    if (this.players.size === 0 && !(this.status === 'playing' && this.game?.module.meta.persistent)) {
       this.onEmpty(this);
       return;
     }
