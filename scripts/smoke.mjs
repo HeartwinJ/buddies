@@ -39,6 +39,13 @@ assert(stateA.game.seats[0] === seats[1], 'starter alternates');
 a.emit('chat:send', 'hi bob');
 await wait(100);
 assert(chatB.some((m) => m.text === 'hi bob'), 'chat delivered');
+// rename inside the room
+const rn = await ack(a, 'room:rename', { name: '  Alicia   the   Great  ' });
+assert(rn.ok && rn.name === 'Alicia the Great', 'rename cleans the name');
+await wait(100);
+assert(stateB.players.find((p) => p.id === stateA.you)?.name === 'Alicia the Great', 'rename broadcast to others');
+assert(chatB.some((m) => m.from === null && m.text === 'Alice is now Alicia the Great'), 'rename system chat line');
+assert(!(await ack(a, 'room:rename', { name: 'Again' })).ok, 'rapid rename throttled');
 // reconnect keeps seat
 b.disconnect();
 await wait(150);
