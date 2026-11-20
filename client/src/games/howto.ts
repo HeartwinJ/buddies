@@ -143,6 +143,22 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  ludo: {
+    goal: 'Be the first to get all your tokens round the board and into home, the triangle in the middle.',
+    steps: [
+      'On your turn, roll the die. You need a 6 to bring a token out of your yard onto your start square.',
+      'Then pick one of your glowing tokens to move that many squares clockwise round the board. If only one move is possible it’s made for you.',
+      'Land on an opponent’s token and it goes back to their yard — except on the safe squares (the coloured start squares and the stars).',
+      'After a full lap, a token turns into your coloured home column. It needs the exact number to reach home.',
+      'Rolling a 6, capturing a token or getting one home gives you another roll. Three 6s in a row ends your turn.',
+    ],
+    tips: [
+      'Your yard is always at the bottom left. Hover or focus a token to see where it would land.',
+      'Your own tokens can share a square; there are no blockades.',
+      'Option: 4 tokens each (classic) or 2 for a quicker game.',
+    ],
+  },
+
   mancala: {
     goal: 'Collect the most seeds in your store (the big pit on your right).',
     steps: [
