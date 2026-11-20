@@ -5,15 +5,11 @@
   --ck-last: rgb(255 214 64 / 45%);
   /* Size container: the board shrinks to the stage height (e.g. when the result bar appears). */
   --ck-size: min(560px, calc(100cqw - 12px), calc(100cqh - 122px));
-  container-type: size;
-  display: flex; flex-direction: column; align-items: center; width: 100%;
 }
+/* Dark: an explicit dark choice, or system dark unless light was chosen. */
+:root[data-theme='dark'] .ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
 @media (prefers-color-scheme: dark) {
-  .ck {
-    --ck-light: #4a4160;
-    --ck-dark: #2a2340;
-    --ck-last: rgb(255 214 64 / 26%);
-  }
+  :root:not([data-theme='light']) .ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
 }
 
 .ck-status {
@@ -61,6 +57,18 @@
 .ck-piece.s1 { --pc: var(--p1); }
 .ck-piece.moved { animation: ck-land 0.25s ease-out; }
 @keyframes ck-land { from { transform: scale(1.15); } }
+/* Slide from the previous square: one cell = 1 / 0.78 of the piece's own size. */
+.ck-piece.slide { z-index: 3; animation: ck-slide 0.32s cubic-bezier(0.3, 0.8, 0.4, 1), ck-land 0.2s ease-out 0.3s; }
+@keyframes ck-slide {
+  from { transform: translate(calc(var(--dx) * 128.2%), calc(var(--dy) * 128.2%)) scale(1.12); }
+  70% { transform: translate(0, 0) scale(1.08); }
+}
+.ck-piece.ck-taken { position: absolute; pointer-events: none; animation: ck-taken 0.45s ease-in 0.12s both; }
+@keyframes ck-taken { from { opacity: 1; } to { opacity: 0; transform: scale(0.4) rotate(40deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ck-piece.moved, .ck-piece.slide { animation: none; }
+  .ck-piece.ck-taken { display: none; }
+}
 .ck-crown { color: #fff6c9; font-size: calc(var(--ck-size) / 8 * 0.42); line-height: 1; text-shadow: 0 1px 2px rgb(0 0 0 / 50%); }
 .ck-dot {
   position: absolute; z-index: 2; width: 34%; aspect-ratio: 1; border-radius: 50%;
@@ -68,6 +76,7 @@
   pointer-events: none;
 }
 
-@media (max-width: 700px) {
-  .ck { --ck-size: min(560px, calc(100cqw - 12px)); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .ck { --ck-size: min(calc(100cqh - 14px), calc(100cqw - 252px)); }
+  .ck-status { margin: 0; justify-content: flex-start; }
 }

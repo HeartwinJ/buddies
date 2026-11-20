@@ -73,11 +73,11 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
   const xy = (i: number) => [i % size, Math.floor(i / size)] as const;
 
   return (
-    <div className="gk">
+    <div className="gk duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={MARKS} />
       <svg
         ref={svgRef}
-        className={`gk-board ${myTurn ? 'can-play' : ''} ${win ? 'has-win' : ''}`}
+        className={`gk-board duo-board ${myTurn ? 'can-play' : ''} ${win ? 'has-win' : ''}`}
         viewBox={`${-PAD} ${-PAD} ${span + 2 * PAD} ${span + 2 * PAD}`}
         role="grid"
         aria-label={`Gomoku board ${size} by ${size}`}

@@ -35,6 +35,18 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
   const path = new Set(view.lastMove?.path ?? []);
   const lastTo = view.lastMove?.path.at(-1);
   const captured = new Set(view.lastMove?.captured ?? []);
+  // Slide the last-moved piece in from the square it came from (last step of the turn), in screen space.
+  const disp = (i: number) => (flip ? N * N - 1 - i : i);
+  const lastFrom = lmPath.length >= 2 ? lmPath.at(-2)! : null;
+  const slide =
+    lastFrom !== null && lastTo !== undefined
+      ? {
+          ['--dx' as string]: (disp(lastFrom) % N) - (disp(lastTo) % N),
+          ['--dy' as string]: Math.floor(disp(lastFrom) / N) - Math.floor(disp(lastTo) / N),
+        }
+      : undefined;
+  // The piece jumped on the last step fades out where it stood.
+  const justTaken = lastJump && lastFrom !== null && lastTo !== undefined ? (lastFrom + lastTo) / 2 : null;
 
   const onCell = async (cell: number) => {
     if (!myTurn || pending) return;
@@ -63,7 +75,7 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
   } else if (view.endReason) status = view.endReason;
 
   return (
-    <div className="ck" style={{ ['--p0' as string]: colorOf(0), ['--p1' as string]: colorOf(1) }}>
+    <div className="ck duo" style={{ ['--p0' as string]: colorOf(0), ['--p1' as string]: colorOf(1) }}>
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={marks} />
       <div className="ck-status" role="status">
         <span className={myTurn ? 'mine' : ''}>{status}</span>
@@ -73,7 +85,7 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
           </button>
         )}
       </div>
-      <div className="ck-board" role="grid" aria-label="Checkers board">
+      <div className="ck-board duo-board" role="grid" aria-label="Checkers board">
         {CELLS.map((d) => {
           const i = flip ? N * N - 1 - d : d;
           const r = Math.floor(i / N);
@@ -99,10 +111,14 @@ export function Checkers({ view, room, me, send, nameOf }: GameProps<CheckersVie
               aria-label={`${cellName(i)}${p ? ` ${nameOf(view.seats[p.s])} ${p.k ? 'king' : 'piece'}` : ''}`}
             >
               {p && (
-                <span className={`ck-piece s${p.s} ${p.k ? 'king' : ''} ${i === lastTo ? 'moved' : ''}`}>
+                <span
+                  className={`ck-piece s${p.s} ${p.k ? 'king' : ''} ${i === lastTo ? `moved${slide ? ' slide' : ''}` : ''}`}
+                  style={i === lastTo ? slide : undefined}
+                >
                   {p.k && <span className="ck-crown">♛</span>}
                 </span>
               )}
+              {justTaken === i && !p && <span className={`ck-piece s${1 - view.lastMove!.by} ck-taken`} aria-hidden />}
               {targets.has(i) && <span className="ck-dot" />}
             </button>
           );

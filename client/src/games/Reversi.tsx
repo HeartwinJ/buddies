@@ -33,7 +33,7 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
   }
 
   return (
-    <div className="rv">
+    <div className="rv duo">
       <TurnBanner
         room={room}
         seats={view.seats}
@@ -44,7 +44,7 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
         {note}
       </div>
       <div
-        className={`rv-board ${myTurn ? 'my-turn' : ''}`}
+        className={`rv-board duo-board ${myTurn ? 'my-turn' : ''}`}
         role="grid"
         aria-label="Reversi board"
         style={{ ['--hint' as string]: mySeat >= 0 ? colorOf(mySeat) : undefined }}

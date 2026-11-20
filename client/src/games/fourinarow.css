@@ -2,14 +2,11 @@
 .c4 {
   --c4-frame: color-mix(in srgb, var(--primary) 22%, var(--surface-2));
   --c4-hole: var(--bg);
-  width: 100%;
-  container-type: inline-size;
-  display: flex; flex-direction: column; align-items: center;
 }
 .c4-board {
   /* Fit the stage: never wider than the container, never taller than the viewport allows. */
-  --w: min(560px, 100cqi, calc((100dvh - 300px) * 7 / 6));
-  width: max(var(--w), 240px);
+  --w: min(560px, 100cqw, calc((100cqh - 100px) * 7 / 6));
+  width: var(--w);
   aspect-ratio: 7 / 6; flex-shrink: 0;
   display: grid; grid-template-columns: repeat(7, 1fr);
   gap: 0; padding: calc(var(--w) * 0.015);
@@ -58,6 +55,10 @@
 }
 @keyframes c4-win { to { transform: scale(0.88); } }
 .c4-hint { margin: 12px 0 0; min-height: 1.4em; text-align: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .c4-board { --w: min(calc(100cqh * 7 / 6), 100cqw - 240px); }
+  .c4-hint { margin: 0; }
+}
 
 .c4-disc.drop.win {
   animation: c4-drop calc(0.12s + var(--rows) * 0.06s) cubic-bezier(0.5, 0, 1, 1) both, c4-win 0.9s ease-in-out 0.5s infinite alternate;

@@ -97,6 +97,7 @@ function Grid({
             >
               {m === 1 && <span className="sb-dot" />}
               {m === 2 && <span className="sb-x">✕</span>}
+              {lastCell === i && m !== 0 && <span className={`sb-splash ${m === 2 ? 'boom' : 'ripple'}`} aria-hidden />}
             </button>
           );
         })}
@@ -121,7 +122,7 @@ export function SeaBattle({ view, room, me, send, nameOf }: GameProps<SeaBattleV
       : view.boards.map((b) => `🚢${b.shipsLeft}`);
 
   return (
-    <div className="sb">
+    <div className={`sb ${seated && view.phase !== 'placing' ? 'sb-duel' : ''}`}>
       <TurnBanner room={room} seats={view.seats} turn={view.phase === 'firing' ? view.turn : -1} marks={marks} />
       {view.phase === 'placing' && seated && !ended ? (
         <Placement view={view} mySeat={mySeat} send={send} color={colorOf(mySeat)} />
@@ -377,7 +378,7 @@ function Battle({
   };
 
   return (
-    <div className="sb-battle">
+    <div className={`sb-battle ${seated ? 'seated' : ''}`}>
       <div className="sb-status" role="status">
         <span>{status}</span>
         {prompt && <span className={`sb-prompt ${myTurn ? 'mine' : ''}`}>{prompt}</span>}

@@ -14,9 +14,9 @@ export function TicTacToe({ view, room, me, send }: GameProps<TicTacToeView>) {
   useTurnAlert(myTurn);
 
   return (
-    <div className="ttt">
+    <div className="ttt duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={MARKS} />
-      <div className={`ttt-board ${view.winLine ? 'has-win' : ''}`} role="grid" aria-label="Tic-tac-toe board">
+      <div className={`ttt-board duo-board ${view.winLine ? 'has-win' : ''}`} role="grid" aria-label="Tic-tac-toe board">
         {view.board.map((cell, i) => {
           const win = view.winLine?.includes(i);
           const color = cell === null ? undefined : room.players.find((p) => p.id === view.seats[cell])?.color;

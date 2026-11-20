@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { play, type SoundName } from '../sound.ts';
+import './duo.css';
 
 /** Shared header for 2-player turn-based games: shows both players, their marks, and whose turn it is. */
 export function TurnBanner({
@@ -30,10 +31,8 @@ export function TurnBanner({
         return (
           <div key={id} className={`turn-player ${active ? 'active' : ''}`} style={{ ['--pc' as string]: p?.color }}>
             {marks?.[i] && <span className="turn-mark">{marks[i]}</span>}
-            <span className="turn-name">
-              {name}
-              {id === room.you && ' (you)'}
-            </span>
+            <span className="turn-name">{name}</span>
+            {id === room.you && <span className="turn-you">(you)</span>}
             {showScore && (
               <span className="turn-score" title={`${name} has won ${tally![id] ?? 0} in this room`}>
                 {tally![id] ?? 0}

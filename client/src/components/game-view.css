@@ -57,6 +57,7 @@
 .turn-player.active { border-color: var(--pc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 20%, transparent); }
 .turn-mark { color: var(--pc); font-weight: 800; white-space: nowrap; }
 .turn-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
+.turn-you { margin-left: -4px; color: var(--muted); font-size: 0.85em; font-weight: 600; white-space: nowrap; }
 .turn-score {
   font-size: 0.78rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1;
   padding: 3px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
@@ -78,13 +79,13 @@
   .result-title { font-size: 1.05rem; }
   .turn-banner { gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; width: 100%; }
   .turn-player { padding: 5px 10px; gap: 6px; font-size: 0.9rem; flex: 0 1 auto; }
-  .turn-name { max-width: 9ch; }
+  .turn-name { max-width: 10ch; }
   .turn-tag { font-size: 0.66rem; }
 }
 @media (max-width: 380px) {
   .game-bar-name { display: none; }
   .turn-player { padding: 4px 8px; gap: 5px; font-size: 0.85rem; }
-  .turn-name { max-width: 7ch; }
+  .turn-name { max-width: 8ch; }
 }
 /* Short landscape phones: trim vertical chrome. */
 @media (max-height: 500px) {

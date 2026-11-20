@@ -163,7 +163,7 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
   };
 
   return (
-    <div className="mc">
+    <div className="mc duo">
       <TurnBanner
         room={room}
         seats={view.seats}
@@ -173,7 +173,7 @@ export function Mancala({ view, room, me, send, nameOf }: GameProps<MancalaView>
       <div className={`mc-note ${lm?.capture || lm?.extraTurn ? 'mc-note-hi' : ''}`} role="status">
         {note}
       </div>
-      <div className={`mc-board ${myTurn ? 'my-turn' : ''}`} aria-label="Mancala board">
+      <div className={`mc-board duo-board ${myTurn ? 'my-turn' : ''}`} aria-label="Mancala board">
         {store(opp, 'left')}
         <div className="mc-row top">{[...ownPits(opp)].reverse().map((i) => pit(i, true))}</div>
         <div className="mc-row bottom">{ownPits(persp).map((i) => pit(i, false))}</div>

@@ -1,0 +1,28 @@
+/*
+ * Shared layout for the 2-player board games. The game root (.duo) is a size container that fills the
+ * stage, so boards size themselves with cqw/cqh and shrink when the result bar appears.
+ * On short landscape screens (phones turned sideways) the banner and notes move to a left column and the
+ * board (.duo-board) takes the full height on the right.
+ */
+.duo {
+  container-type: size;
+  width: 100%; min-height: 0;
+  display: flex; flex-direction: column; align-items: center;
+}
+.duo-board { flex: none; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .duo {
+    display: grid;
+    grid-template-columns: minmax(0, 220px) auto;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 18px; justify-content: center; align-content: start; align-items: start;
+  }
+  .duo > * { grid-column: 1; margin-left: 0; margin-right: 0; }
+  .duo > .duo-board { grid-column: 2; grid-row: 1 / -1; align-self: center; }
+  .duo > .turn-banner { flex-direction: column; align-items: stretch; flex-wrap: nowrap; width: auto; margin: 0 0 8px; }
+  .duo > .turn-banner .turn-player { justify-content: flex-start; }
+  .duo > .turn-banner .turn-name { max-width: none; flex: 0 1 auto; }
+  .duo > .turn-banner .turn-tag { margin-left: auto; }
+  .duo > :not(.duo-board):not(.turn-banner) { text-align: left; justify-self: stretch; }
+}

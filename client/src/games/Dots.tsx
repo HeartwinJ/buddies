@@ -58,10 +58,10 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
 
   const size = n + 2 * PAD;
   return (
-    <div className="dab">
+    <div className="dab duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={view.scores.map((s) => `■ ${s}`)} />
       <svg
-        className={`dab-board ${myTurn ? 'can-play' : ''}`}
+        className={`dab-board duo-board ${myTurn ? 'can-play' : ''}`}
         viewBox={`${-PAD} ${-PAD} ${size} ${size}`}
         role="grid"
         aria-label={`Dots and Boxes, ${n} by ${n} boxes`}

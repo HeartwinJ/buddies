@@ -41,10 +41,10 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
   const winSet = new Set(view.winLine ?? []);
 
   return (
-    <div className="c4">
+    <div className="c4 duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={MARKS} />
       <div
-        className={`c4-board ${over && view.winLine ? 'has-win' : ''}`}
+        className={`c4-board duo-board ${over && view.winLine ? 'has-win' : ''}`}
         role="grid"
         aria-label="Four in a Row board"
         style={{ ['--mine' as string]: mySeat >= 0 ? colorOf(mySeat) : undefined }}
