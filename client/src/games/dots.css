@@ -1,0 +1,42 @@
+/* Dots and Boxes */
+.dab {
+  width: 100%;
+  container-type: inline-size;
+  display: flex; flex-direction: column; align-items: center;
+}
+.dab-board {
+  width: max(240px, min(600px, 100cqi, calc(100dvh - 250px)));
+  aspect-ratio: 1; display: block;
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.dab-dot { fill: var(--text); }
+.dab-slot {
+  stroke: var(--border); stroke-width: 0.05; stroke-linecap: round;
+  stroke-dasharray: 0.02 0.12;
+}
+.dab-board.can-play .dab-slot { stroke: color-mix(in srgb, var(--mine, var(--primary)) 30%, var(--border)); }
+.dab-slot.hover {
+  stroke: var(--mine, var(--primary)) !important; stroke-width: 0.1; stroke-dasharray: none; opacity: 0.55;
+}
+.dab-line { stroke: var(--pc); stroke-width: 0.1; stroke-linecap: round; }
+.dab-line.last {
+  stroke-width: 0.15;
+  filter: drop-shadow(0 0 0.08px var(--pc)) drop-shadow(0 0 0.08px var(--pc));
+  animation: dab-last 1s ease-in-out infinite alternate;
+}
+@keyframes dab-last { to { stroke-width: 0.11; } }
+.dab-hit { fill: transparent; cursor: pointer; }
+
+.dab-box rect { fill: color-mix(in srgb, var(--pc) 32%, var(--surface)); }
+.dab-box text {
+  fill: color-mix(in srgb, var(--pc) 75%, var(--text));
+  font-size: 0.38px; font-weight: 800; pointer-events: none;
+}
+.dab-box.fresh { animation: dab-fill 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
+@keyframes dab-fill { from { transform: scale(0.3); opacity: 0; } }
+.dab-hint { margin: 12px 0 0; min-height: 1.4em; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dab-line.last, .dab-box.fresh { animation: none; }
+}
