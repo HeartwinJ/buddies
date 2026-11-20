@@ -119,11 +119,12 @@ export function leaveRoom() {
   set({ room: null, chat: [] });
 }
 
-function call(event: 'room:start' | 'room:rematch' | 'room:lobby'): Promise<Ack> {
-  return new Promise((resolve) => socket.timeout(8000).emit(event, (err: unknown, r: Ack) => resolve(err ? TIMEOUT : r)));
+// start/rematch may wait for server-side preparation (e.g. downloading a puzzle image).
+function call(event: 'room:start' | 'room:rematch' | 'room:lobby', timeout = 8000): Promise<Ack> {
+  return new Promise((resolve) => socket.timeout(timeout).emit(event, (err: unknown, r: Ack) => resolve(err ? TIMEOUT : r)));
 }
-export const startGame = () => call('room:start');
-export const rematch = () => call('room:rematch');
+export const startGame = () => call('room:start', 30_000);
+export const rematch = () => call('room:rematch', 30_000);
 export const backToLobby = () => call('room:lobby');
 
 export function selectGame(gameId: string, options: Record<string, string | number>): Promise<Ack> {

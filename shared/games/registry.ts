@@ -3,21 +3,23 @@ import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gomoku } from './gomoku.ts';
+import { jigsaw } from './jigsaw.ts';
 import { mancala } from './mancala.ts';
 import { reversi } from './reversi.ts';
 import { seabattle } from './seabattle.ts';
 import { tictactoe } from './tictactoe.ts';
 
-/** All playable games. Add one line per game (keep alphabetical by import name to ease merges). */
+/** All playable games, in lobby display order (imports above stay alphabetical). */
 export const GAMES: GameModule[] = [
-  checkers,
-  dots,
+  jigsaw,
   fourinarow,
+  tictactoe,
+  dots,
+  reversi,
   gomoku,
   mancala,
-  reversi,
   seabattle,
-  tictactoe,
+  checkers,
 ];
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

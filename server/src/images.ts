@@ -1,0 +1,243 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync } from 'node:fs';
+import { open, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
+import { IMAGES_DIR } from './paths.ts';
+import type { PrepareResult } from './hooks.ts';
+
+/** Image store for jigsaw puzzles: random stock photos, uploads, and a generated fallback. */
+
+export const IMAGE_FILE_RE = /^[a-z0-9-]{1,64}\.(jpg|png|webp)$/;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const STOCK_LONG_SIDE = 2000;
+const FETCH_TIMEOUT_MS = 12_000;
+
+export function ensureImageDir() {
+  mkdirSync(IMAGES_DIR, { recursive: true });
+}
+
+export function imagePath(file: string): string | null {
+  return IMAGE_FILE_RE.test(file) ? path.join(IMAGES_DIR, file) : null;
+}
+
+export interface ImageInfo {
+  ext: 'jpg' | 'png' | 'webp';
+  w: number;
+  h: number;
+}
+
+/** Sniff type + pixel size from the file header (JPEG / PNG / WebP). */
+export function imageInfo(b: Buffer): ImageInfo | null {
+  if (b.length < 30) return null;
+  // PNG
+  if (b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a) {
+    return { ext: 'png', w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  }
+  // WebP
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+    const kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8 ') return { ext: 'webp', w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+    if (kind === 'VP8L') {
+      const bits = b.readUInt32LE(21);
+      return { ext: 'webp', w: (bits & 0x3fff) + 1, h: ((bits >> 14) & 0x3fff) + 1 };
+    }
+    if (kind === 'VP8X') return { ext: 'webp', w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+    return null;
+  }
+  // JPEG: walk segments to the first start-of-frame marker
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) {
+        i++;
+        continue;
+      }
+      const m = b[i + 1];
+      if (m === 0xff) {
+        i++;
+        continue;
+      }
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) {
+        i += 2;
+        continue;
+      }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        return { ext: 'jpg', h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+      }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
+function sane(info: ImageInfo | null): info is ImageInfo {
+  return !!info && info.w >= 64 && info.h >= 64 && info.w <= 12000 && info.h <= 12000 && Math.max(info.w / info.h, info.h / info.w) <= 4;
+}
+
+async function writeAtomic(file: string, data: Buffer) {
+  ensureImageDir();
+  const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
+  await writeFile(tmp, data);
+  await rename(tmp, file);
+}
+
+/** Store an uploaded image. Returns the new file name, or an error message. */
+export async function saveUpload(data: Buffer): Promise<{ file: string; w: number; h: number } | { error: string }> {
+  if (!data?.length) return { error: 'Empty upload' };
+  if (data.length > MAX_UPLOAD_BYTES) return { error: 'Image too large (max 10 MB)' };
+  const info = imageInfo(data);
+  if (!info) return { error: 'Only JPEG, PNG or WebP images are supported' };
+  if (!sane(info)) return { error: 'Image size not supported (min 64px, max 12000px, aspect up to 4:1)' };
+  const file = `u-${randomBytes(9).toString('hex')}.${info.ext}`;
+  await writeAtomic(path.join(IMAGES_DIR, file), data);
+  return { file, w: info.w, h: info.h };
+}
+
+async function readInfo(file: string): Promise<ImageInfo | null> {
+  const p = imagePath(file);
+  if (!p || !existsSync(p)) return null;
+  // Headers are near the start, but JPEG EXIF blocks can be large: read up to 512 KB.
+  const fh = await open(p, 'r');
+  try {
+    const buf = Buffer.alloc(512 * 1024);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+    return imageInfo(buf.subarray(0, bytesRead));
+  } finally {
+    await fh.close();
+  }
+}
+
+/** Download a random stock photo (once per photo id) and return its file name. */
+export async function randomStockImage(): Promise<string> {
+  const page = 1 + Math.floor(Math.random() * 30);
+  const listRes = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=30`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!listRes.ok) throw new Error(`photo list: HTTP ${listRes.status}`);
+  const list = (await listRes.json()) as { id: string; width: number; height: number }[];
+  const usable = list.filter((p) => /^\d+$/.test(String(p.id)) && p.width > 0 && p.height > 0 && Math.max(p.width / p.height, p.height / p.width) <= 2.5);
+  if (!usable.length) throw new Error('photo list empty');
+  const pick = usable[Math.floor(Math.random() * usable.length)];
+  const file = `picsum-${pick.id}.jpg`;
+  const dest = path.join(IMAGES_DIR, file);
+  if (existsSync(dest)) return file;
+  const k = Math.min(1, STOCK_LONG_SIDE / Math.max(pick.width, pick.height));
+  const w = Math.round(pick.width * k);
+  const h = Math.round(pick.height * k);
+  const res = await fetch(`https://picsum.photos/id/${pick.id}/${w}/${h}.jpg`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`photo download: HTTP ${res.status}`);
+  const data = Buffer.from(await res.arrayBuffer());
+  const info = imageInfo(data);
+  if (!info || info.ext !== 'jpg' || !sane(info)) throw new Error('photo download: not a usable JPEG');
+  await writeAtomic(dest, data);
+  return file;
+}
+
+// ---------- generated fallback picture (no network needed) ----------
+
+function hsl(h: number, s: number, l: number): [number, number, number] {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+/** A colourful seeded abstract picture as PNG: gradient sky, soft discs, wavy hills. */
+export function generatePicture(seed: number, W = 1600, H = 1200): Buffer {
+  let a = seed >>> 0;
+  const rnd = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const baseHue = rnd() * 360;
+  const discs = Array.from({ length: 14 }, () => ({
+    x: rnd() * W,
+    y: rnd() * H * 0.7,
+    r: 40 + rnd() * 160,
+    c: hsl((baseHue + 60 + rnd() * 240) % 360, 0.75, 0.55 + rnd() * 0.2),
+  }));
+  const hills = Array.from({ length: 4 }, (_, k) => ({
+    base: H * (0.55 + k * 0.1),
+    amp: 30 + rnd() * 50,
+    freq: (1 + rnd() * 3) / W,
+    phase: rnd() * Math.PI * 2,
+    c: hsl((baseHue + 150 + k * 25) % 360, 0.55, 0.42 - k * 0.07),
+  }));
+  const row = W * 3 + 1;
+  const raw = Buffer.alloc(row * H);
+  for (let y = 0; y < H; y++) {
+    raw[y * row] = 0;
+    const sky = hsl((baseHue + (y / H) * 60) % 360, 0.6, 0.78 - (y / H) * 0.25);
+    for (let x = 0; x < W; x++) {
+      let [r, g, b] = sky;
+      // checker texture so neighbouring pieces stay distinguishable
+      const tex = ((Math.floor(x / 40) + Math.floor(y / 40)) & 1) * 8;
+      for (const d of discs) {
+        const dist = Math.hypot(x - d.x, y - d.y);
+        if (dist < d.r) {
+          const k = Math.min(1, (d.r - dist) / 6) * 0.85;
+          r += (d.c[0] - r) * k;
+          g += (d.c[1] - g) * k;
+          b += (d.c[2] - b) * k;
+        }
+      }
+      for (const h of hills) {
+        if (y > h.base + Math.sin(x * h.freq * Math.PI * 2 + h.phase) * h.amp) [r, g, b] = h.c;
+      }
+      const o = y * row + 1 + x * 3;
+      raw[o] = Math.max(0, Math.min(255, r + tex));
+      raw[o + 1] = Math.max(0, Math.min(255, g + tex));
+      raw[o + 2] = Math.max(0, Math.min(255, b + tex));
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W, 0);
+  ihdr.writeUInt32BE(H, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // RGB
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw, { level: 6 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+async function generatedImage(): Promise<string> {
+  const seed = Math.floor(Math.random() * 8); // a small fixed set, cached on disk
+  const file = `generated-${seed}.png`;
+  const dest = path.join(IMAGES_DIR, file);
+  if (!existsSync(dest)) await writeAtomic(dest, generatePicture(seed + 1));
+  return file;
+}
+
+/** Resolve the jigsaw image option to a stored file + its pixel size before setup(). */
+export async function prepareJigsaw(options: Record<string, string | number>): Promise<PrepareResult> {
+  ensureImageDir();
+  let file = String(options.image ?? 'random');
+  let notice: string | undefined;
+  if (file === 'random') {
+    try {
+      file = await randomStockImage();
+    } catch (err) {
+      console.warn('[images] random photo failed, using generated picture:', (err as Error).message);
+      file = await generatedImage();
+      notice = 'Couldn’t fetch a random photo right now, so here is a generated picture instead.';
+    }
+  }
+  const info = await readInfo(file);
+  if (!info) throw new Error('That image is no longer available — choose another one');
+  return { options: { ...options, image: file, imageW: info.w, imageH: info.h }, notice };
+}
+

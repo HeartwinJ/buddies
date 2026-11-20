@@ -4,7 +4,8 @@ import type { ChatMessage, ClientToServer, PlayerPublic, RoomStatus, RoomView, S
 import { LIMITS } from '../../shared/protocol.ts';
 import { GAME_BY_ID, defaultOptions } from '../../shared/games/registry.ts';
 import type { ActionReturn, GameEvent, GameModule, GameResult, PlayerId } from '../../shared/games/types.ts';
-import { isError } from '../../shared/games/types.ts';
+import { isError, validOptionValue } from '../../shared/games/types.ts';
+import { PREPARE } from './hooks.ts';
 
 type IO = Server<ClientToServer, ServerToClient>;
 
@@ -36,6 +37,24 @@ interface ActiveGame {
   result: GameResult | null;
 }
 
+/** On-disk form of a room running a `persistent` game (see persist.ts). */
+export interface RoomSnapshot {
+  v: 1;
+  code: string;
+  status: RoomStatus;
+  selectedGame: string | null;
+  options: Record<string, string | number>;
+  scores: Record<string, Record<PlayerId, number>>;
+  game: { id: string; state: unknown; seats: PlayerId[]; result: GameResult | null };
+  savedAt: number;
+}
+
+export interface RoomHooks {
+  onEmpty: (room: Room) => void;
+  /** Status changed (game began, ended, or went back to the lobby). */
+  onStatus?: (room: Room) => void;
+}
+
 export class Room {
   hostId: PlayerId = '';
   players = new Map<PlayerId, Player>();
@@ -45,14 +64,22 @@ export class Room {
   game: ActiveGame | null = null;
   scores: Record<string, Record<PlayerId, number>> = {};
   chat: ChatMessage[] = [];
+  /** Bumped on every game state change (lets snapshots skip unchanged rooms). */
+  revision = 0;
+  private preparing = false;
+  disposed = false;
   private chatSeq = 0;
   private emptyTimer?: NodeJS.Timeout;
 
   constructor(
     readonly code: string,
     private readonly io: IO,
-    private readonly onEmpty: (room: Room) => void,
+    private readonly hooks: RoomHooks,
   ) {}
+
+  private onEmpty(room: Room) {
+    this.hooks.onEmpty(room);
+  }
 
   get channel() {
     return `room:${this.code}`;
@@ -97,6 +124,9 @@ export class Room {
     if (p.sockets.size > 0) return;
     p.connected = false;
     const seated = this.status !== 'lobby' && this.game?.seats.includes(id);
+    if (seated && this.status === 'playing' && this.game?.module.playerDisconnected) {
+      this.applyOutcome(id, this.game.module.playerDisconnected(this.game.state, id), false);
+    }
     p.leaveTimer = setTimeout(() => this.removePlayer(id, `${p.name} disconnected`), seated ? GAME_GRACE_MS : LOBBY_GRACE_MS);
     this.reassignHostIfNeeded();
     this.checkEmpty();
@@ -155,6 +185,7 @@ export class Room {
   }
 
   dispose() {
+    this.disposed = true;
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     for (const p of this.players.values()) if (p.leaveTimer) clearTimeout(p.leaveTimer);
   }
@@ -167,8 +198,8 @@ export class Room {
     if (this.status === 'playing') return 'A game is in progress';
     const opts = defaultOptions(mod.meta);
     for (const o of mod.meta.options ?? []) {
-      const v = options?.[o.key];
-      if (o.choices.some((c) => c.value === v)) opts[o.key] = v as string | number;
+      const v = validOptionValue(o, options?.[o.key]);
+      if (v !== undefined) opts[o.key] = v;
     }
     this.selectedGame = gameId;
     this.options = opts;
@@ -176,37 +207,110 @@ export class Room {
     return null;
   }
 
-  start(): string | null {
+  async start(): Promise<string | null> {
     const mod = this.selectedGame ? GAME_BY_ID[this.selectedGame] : null;
     if (!mod) return 'Pick a game first';
     if (this.status === 'playing') return 'A game is in progress';
-    const present = [...this.players.values()].filter((p) => p.connected).map((p) => p.id);
-    if (present.length < mod.meta.minPlayers) return `${mod.meta.name} needs at least ${mod.meta.minPlayers} players`;
-    this.begin(mod, present.slice(0, mod.meta.maxPlayers));
+    const present = () => [...this.players.values()].filter((p) => p.connected).map((p) => p.id);
+    const tooFew = `${mod.meta.name} needs at least ${mod.meta.minPlayers} players`;
+    if (present().length < mod.meta.minPlayers) return tooFew;
+    const opts = await this.prepare(mod);
+    if (typeof opts === 'string') return opts;
+    if ((this.status as RoomStatus) === 'playing' || this.disposed || this.selectedGame !== mod.meta.id) return 'The room changed while starting';
+    const seats = present();
+    if (seats.length < mod.meta.minPlayers) return tooFew;
+    this.begin(mod, seats.slice(0, mod.meta.maxPlayers), opts);
     this.system(`Started ${mod.meta.name}`);
     return null;
   }
 
-  rematch(): string | null {
+  async rematch(): Promise<string | null> {
     if (!this.game || this.status !== 'ended') return 'Nothing to rematch';
+    const mod = this.game.module;
+    const opts = await this.prepare(mod);
+    if (typeof opts === 'string') return opts;
+    if (!this.game || this.status !== 'ended' || this.game.module !== mod) return 'The room changed while starting';
     const seats = this.game.seats.filter((id) => this.players.has(id));
-    if (seats.length < this.game.module.meta.minPlayers) return 'Not enough players';
-    this.begin(this.game.module, [...seats.slice(1), seats[0]]);
+    if (seats.length < mod.meta.minPlayers) return 'Not enough players';
+    this.begin(mod, [...seats.slice(1), seats[0]], opts);
     return null;
+  }
+
+  /** Runs the game's optional server-side async preparation (hooks.ts). Returns setup options or an error. */
+  private async prepare(mod: GameModule): Promise<Record<string, string | number> | string> {
+    const hook = PREPARE[mod.meta.id];
+    if (!hook) return this.options;
+    if (this.preparing) return 'Already starting…';
+    this.preparing = true;
+    try {
+      const r = await hook(this.options);
+      if (r.notice) this.system(r.notice);
+      return r.options;
+    } catch (err) {
+      console.error(`[${this.code}] prepare failed`, err);
+      return err instanceof Error && err.message ? err.message : 'Could not prepare the game';
+    } finally {
+      this.preparing = false;
+    }
   }
 
   toLobby() {
     this.status = 'lobby';
     this.game = null;
+    this.revision++;
+    this.hooks.onStatus?.(this);
     this.broadcast();
   }
 
-  private begin(mod: GameModule, seats: PlayerId[]) {
-    const state = mod.setup({ players: seats, options: this.options, random: Math.random });
+  private begin(mod: GameModule, seats: PlayerId[], options: Record<string, string | number> = this.options) {
+    const state = mod.setup({ players: seats, options, random: Math.random });
     this.game = { module: mod, state, seats, result: null };
     this.status = 'playing';
+    this.revision++;
     this.checkResult();
+    this.hooks.onStatus?.(this);
     this.broadcast();
+  }
+
+  // ---------- snapshots (games with meta.persistent) ----------
+
+  snapshot(): RoomSnapshot | null {
+    if (!this.game || this.status === 'lobby') return null;
+    const g = this.game;
+    return {
+      v: 1,
+      code: this.code,
+      status: this.status,
+      selectedGame: this.selectedGame,
+      options: this.options,
+      scores: this.scores,
+      game: { id: g.module.meta.id, state: g.state, seats: g.seats, result: g.result },
+      savedAt: Date.now(),
+    };
+  }
+
+  /**
+   * Load a snapshot into this fresh, empty room. For joinMidGame games the seats are emptied
+   * (playerLeft is called for each) and players re-join through playerJoined; the first one becomes host.
+   */
+  restore(snap: RoomSnapshot): boolean {
+    const mod = GAME_BY_ID[snap?.game?.id];
+    if (!mod || snap.v !== 1) return false;
+    this.status = snap.status === 'ended' ? 'ended' : 'playing';
+    this.selectedGame = snap.selectedGame;
+    this.options = snap.options ?? {};
+    this.scores = snap.scores ?? {};
+    this.game = { module: mod, state: snap.game.state, seats: [], result: snap.game.result };
+    if (mod.meta.joinMidGame) {
+      for (const id of snap.game.seats ?? []) {
+        const out = mod.playerLeft?.(this.game.state, id);
+        if (out && !isError(out)) this.game.state = out.state;
+      }
+    } else {
+      this.game.seats = snap.game.seats ?? [];
+    }
+    this.checkEmpty();
+    return true;
   }
 
   action(id: PlayerId, action: unknown): string | null {
@@ -226,6 +330,7 @@ export class Room {
   private applyOutcome(actor: PlayerId, out: ActionReturn<unknown>, broadcast = true) {
     if (!this.game || isError(out)) return;
     this.game.state = out.state;
+    this.revision++;
     for (const ev of out.events ?? []) this.emitEvent(actor, ev);
     const ended = this.checkResult();
     if (broadcast && (!out.skipView || ended)) this.broadcast();
@@ -240,6 +345,7 @@ export class Room {
     const gid = this.game.module.meta.id;
     const tally = (this.scores[gid] ??= {});
     if (!result.draw) for (const w of result.winners) tally[w] = (tally[w] ?? 0) + 1;
+    this.hooks.onStatus?.(this);
     return true;
   }
 
@@ -302,16 +408,37 @@ export class Room {
 
 export class RoomManager {
   rooms = new Map<string, Room>();
+  /** Optional listeners (used by persist.ts). */
+  onStatus?: (room: Room) => void;
+  onDelete?: (room: Room) => void;
   constructor(private readonly io: IO) {}
+
+  private make(code: string): Room {
+    const room = new Room(code, this.io, { onEmpty: (r) => this.delete(r), onStatus: (r) => this.onStatus?.(r) });
+    this.rooms.set(code, room);
+    return room;
+  }
 
   create(): Room {
     let code: string;
     do {
       code = Array.from({ length: 4 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
     } while (this.rooms.has(code));
-    const room = new Room(code, this.io, (r) => this.delete(r));
-    this.rooms.set(code, room);
+    const room = this.make(code);
     console.log(`[rooms] created ${code} (${this.rooms.size} active)`);
+    return room;
+  }
+
+  /** Recreate a room from a snapshot (after a server restart). */
+  restore(snap: RoomSnapshot): Room | null {
+    const code = String(snap?.code ?? '');
+    if (!/^[A-Z0-9]{4}$/.test(code) || this.rooms.has(code)) return null;
+    const room = this.make(code);
+    if (!room.restore(snap)) {
+      this.rooms.delete(code);
+      return null;
+    }
+    console.log(`[rooms] restored ${code} (${this.rooms.size} active)`);
     return room;
   }
 
@@ -322,6 +449,7 @@ export class RoomManager {
   private delete(room: Room) {
     room.dispose();
     this.rooms.delete(room.code);
+    this.onDelete?.(room);
     console.log(`[rooms] deleted ${room.code} (${this.rooms.size} active)`);
   }
 }

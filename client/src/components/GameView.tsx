@@ -49,7 +49,7 @@ export function GameView({ room }: { room: RoomView }) {
         )}
       </div>
 
-      <div className="game-stage">
+      <div className={`game-stage${Component?.fullBleed ? ' full-bleed' : ''}`}>
         {Component ? (
           <Component view={game.view} room={room} seats={game.seats} me={room.you} send={send} nameOf={nameOf} />
         ) : (

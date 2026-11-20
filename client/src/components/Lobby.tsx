@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
 import { selectGame, startGame } from '../net.ts';
+import { GAME_COMPONENTS } from '../games/index.ts';
 import { toast } from '../ui.ts';
 
 export function Lobby({ room }: { room: RoomView }) {
   const isHost = room.you === room.hostId;
+  const [starting, setStarting] = useState(false);
   const online = room.players.filter((p) => p.connected).length;
   const selected = room.selectedGame ? GAME_BY_ID[room.selectedGame]?.meta : null;
   const host = room.players.find((p) => p.id === room.hostId);
@@ -16,14 +19,18 @@ export function Lobby({ room }: { room: RoomView }) {
     if (!r.ok) toast(r.error);
   };
 
-  const setOption = async (key: string, value: string | number) => {
+  const setOptions = async (patch: Record<string, string | number>) => {
     if (!room.selectedGame) return;
-    const r = await selectGame(room.selectedGame, { ...room.options, [key]: value });
+    const r = await selectGame(room.selectedGame, { ...room.options, ...patch });
     if (!r.ok) toast(r.error);
   };
+  const setOption = (key: string, value: string | number) => setOptions({ [key]: value });
+  const Extras = room.selectedGame ? GAME_COMPONENTS[room.selectedGame]?.LobbyExtras : undefined;
 
   const start = async () => {
+    setStarting(true);
     const r = await startGame();
+    setStarting(false);
     if (!r.ok) toast(r.error);
   };
 
@@ -74,7 +81,9 @@ export function Lobby({ room }: { room: RoomView }) {
               )}
             </div>
           </div>
-          {selected.options?.map((o) => (
+          {Extras && <Extras room={room} isHost={isHost} setOptions={setOptions} />}
+          {selected.options?.map((o) =>
+            o.type !== 'select' || o.hidden ? null : (
             <label key={o.key} className="field inline">
               <span>{o.label}</span>
               <select
@@ -92,11 +101,12 @@ export function Lobby({ room }: { room: RoomView }) {
                 ))}
               </select>
             </label>
-          ))}
+            ),
+          )}
           <div className="spacer" />
           {isHost ? (
-            <button className="btn btn-primary btn-lg" onClick={start} disabled={online < selected.minPlayers}>
-              {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : 'Start'}
+            <button className="btn btn-primary btn-lg" onClick={start} disabled={starting || online < selected.minPlayers}>
+              {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : starting ? 'Starting…' : 'Start'}
             </button>
           ) : (
             <span className="muted">Waiting for host to start…</span>

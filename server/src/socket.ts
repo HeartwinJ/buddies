@@ -38,13 +38,20 @@ export function registerSockets(io: IO, rooms: RoomManager) {
 
     /** Wrap a host-only or member-only handler with room lookup + error handling. */
     const withRoom =
-      (hostOnly: boolean, fn: (room: Room, id: string) => string | null) =>
-      (ack: (r: Ack) => void = noop) => {
+      (hostOnly: boolean, fn: (room: Room, id: string) => string | null | Promise<string | null>) =>
+      async (ack: (r: Ack) => void = noop) => {
+        if (typeof ack !== 'function') ack = noop;
         const room = current();
         const id = socket.data.playerId;
         if (!room || !id) return ack({ ok: false, error: 'Not in a room' });
         if (hostOnly && room.hostId !== id) return ack({ ok: false, error: 'Only the host can do that' });
-        const err = fn(room, id);
+        let err: string | null;
+        try {
+          err = await fn(room, id);
+        } catch (e) {
+          console.error('[socket] handler error', e);
+          err = 'Server error';
+        }
         ack(err ? { ok: false, error: err } : { ok: true });
       };
 
