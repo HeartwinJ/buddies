@@ -12,6 +12,7 @@ import { oddoneout } from './oddoneout.ts';
 import { quiz } from './quiz.ts';
 import { reversi } from './reversi.ts';
 import { seabattle } from './seabattle.ts';
+import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
 
 /** All playable games, in lobby display order (imports above stay alphabetical). */
@@ -30,6 +31,7 @@ export const GAMES: GameModule[] = [
   seabattle,
   checkers,
   memory,
+  snakes,
 ];
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

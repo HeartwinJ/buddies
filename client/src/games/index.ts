@@ -12,6 +12,7 @@ import { OddOneOut } from './OddOneOut.tsx';
 import { Quiz } from './Quiz.tsx';
 import { Reversi } from './Reversi.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
+import { Snakes } from './Snakes.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
@@ -29,5 +30,6 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   quiz: Quiz,
   reversi: Reversi,
   seabattle: SeaBattle,
+  snakes: Snakes,
   tictactoe: TicTacToe,
 };
