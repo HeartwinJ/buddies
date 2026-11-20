@@ -21,7 +21,7 @@ const botOf = (id) => bots.find((b) => b.state?.you === id);
 
 const c = await ack(bots[0].sock, 'room:create', { name: NAMES[0], token: bots[0].token });
 for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, name: b.name, token: b.token });
-await ack(bots[0].sock, 'room:select', { gameId: 'boomtown', options: { cash: 1500, limit: 't60', auctions: 'on' } });
+await ack(bots[0].sock, 'room:select', { gameId: 'boomtown', options: { cash: 1500, limit: 't60', auctions: 'on', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
 await ack(bots[0].sock, 'room:start');
 await wait(300);
 

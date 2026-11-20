@@ -107,7 +107,8 @@ for (const game of Object.keys(BOT)) {
   socks.forEach((s, i) => s.on('room:state', (st) => (states[i] = st)));
   const c = await ack(socks[0], 'room:create', { name: names[0], token: tokens[0] });
   for (let i = 1; i < socks.length; i++) await ack(socks[i], 'room:join', { code: c.code, name: names[i], token: tokens[i] });
-  await ack(socks[0], 'room:select', { gameId: game, options: {} });
+  // Turn timer on by default so the game bar shows its pill (TURN_TIMER=0 to turn it off).
+  await ack(socks[0], 'room:select', { gameId: game, options: { turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
   const st = await ack(socks[0], 'room:start');
   if (!st.ok) throw new Error(`${game}: ${st.error}`);
   await wait(200);

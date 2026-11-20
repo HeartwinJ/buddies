@@ -27,7 +27,7 @@ const view = () => bots[0].state?.game?.view;
 
 const c = await ack(bots[0].sock, 'room:create', { name: NAMES[0], token: bots[0].token });
 for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, name: b.name, token: b.token });
-await ack(bots[0].sock, 'room:select', { gameId: 'snakes', options: { finish: 'bounce', board: boardOpt, seed: '', six: 'again' } });
+await ack(bots[0].sock, 'room:select', { gameId: 'snakes', options: { finish: 'bounce', board: boardOpt, seed: '', six: 'again', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
 
 const browser = await chromium.launch();
 // [player index, viewport name, width, height, mobile, theme]
