@@ -4,12 +4,11 @@
   --rv-line: #1e6a40;
   --rv-black: #1b1b1f;
   --rv-white: #f7f6f2;
-  display: flex; flex-direction: column; align-items: center; width: 100%;
-  /* Size the board from the space the stage actually gives us (shrinks when the result bar shows). */
-  container-type: size; min-height: 380px;
 }
+/* Dark: an explicit dark choice, or system dark unless light was chosen. */
+:root[data-theme='dark'] .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
 @media (prefers-color-scheme: dark) {
-  .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
+  :root:not([data-theme='light']) .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
 }
 
 .rv-note {
@@ -25,7 +24,7 @@
   display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
   gap: 2px; padding: 6px; border-radius: 14px;
   background: var(--rv-line); box-shadow: var(--shadow);
-  width: min(620px, 100cqw, max(260px, calc(100cqh - 110px))); aspect-ratio: 1; flex: none;
+  width: min(620px, 100cqw, calc(100cqh - 110px)); aspect-ratio: 1; flex: none;
 }
 .rv-cell {
   position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0;
@@ -85,6 +84,10 @@
   49.9% { background: radial-gradient(circle at 35% 30%, #4a4a52, var(--rv-black) 60%); }
   50% { transform: scaleX(0.04); background: radial-gradient(circle at 35% 30%, #fff, var(--rv-white) 55%, #cfcdc6); }
   100% { transform: scaleX(1); background: radial-gradient(circle at 35% 30%, #fff, var(--rv-white) 55%, #cfcdc6); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .rv-board { width: min(100cqh, 100cqw - 240px); }
+  .rv-note { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rv-disc.flip, .rv-disc.placed { animation: none; }

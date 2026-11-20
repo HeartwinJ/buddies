@@ -112,6 +112,7 @@ export function registerSockets(io: IO, rooms: RoomManager) {
       ack(err ? { ok: false, error: err } : { ok: true, name: room.players.get(id)?.name ?? cleanName(p?.name) });
     });
 
+    socket.on('room:resign', (ack) => withRoom(false, (room, id) => room.resign(id))(ack));
     socket.on('game:action', (action, ack) => withRoom(false, (room, id) => room.action(id, action))(ack));
 
     socket.on('chat:send', (text) => {

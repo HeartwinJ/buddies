@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Dir, DotsView } from '../../../shared/games/dots.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './dots.css';
 
 const PAD = 0.45; // margin around the outer dots, in box units
@@ -34,6 +34,9 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
   const myTurn = !over && mySeat === view.turn;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color ?? 'var(--muted)';
   const [hover, setHover] = useState<string | null>(null);
+  const drawn = view.h.filter((o) => o !== null).length + view.v.filter((o) => o !== null).length;
+  useMoveSound(drawn, view.lastBoxes.length > 0 ? 'capture' : 'move');
+  useTurnAlert(myTurn);
 
   const edges: Edge[] = [];
   view.h.forEach((owner, i) => edges.push({ dir: 'h', r: Math.floor(i / n), c: i % n, owner, key: `h${i}` }));
@@ -55,10 +58,10 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
 
   const size = n + 2 * PAD;
   return (
-    <div className="dab">
+    <div className="dab duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={view.scores.map((s) => `■ ${s}`)} />
       <svg
-        className={`dab-board ${myTurn ? 'can-play' : ''}`}
+        className={`dab-board duo-board ${myTurn ? 'can-play' : ''}`}
         viewBox={`${-PAD} ${-PAD} ${size} ${size}`}
         role="grid"
         aria-label={`Dots and Boxes, ${n} by ${n} boxes`}

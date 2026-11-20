@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { COLS, ROWS, landingRow, type FourInARowView } from '../../../shared/games/fourinarow.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './fourinarow.css';
 
 const MARKS = ['●', '●'];
@@ -11,6 +11,8 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
   const over = room.status === 'ended';
   const myTurn = !over && mySeat === view.turn;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color ?? 'var(--muted)';
+  useMoveSound(view.moves, 'move');
+  useTurnAlert(myTurn);
 
   // Preview column: follows the mouse; on touch the first tap previews and a second tap drops.
   const [preview, setPreview] = useState<number | null>(null);
@@ -39,10 +41,10 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
   const winSet = new Set(view.winLine ?? []);
 
   return (
-    <div className="c4">
+    <div className="c4 duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={MARKS} />
       <div
-        className={`c4-board ${over && view.winLine ? 'has-win' : ''}`}
+        className={`c4-board duo-board ${over && view.winLine ? 'has-win' : ''}`}
         role="grid"
         aria-label="Four in a Row board"
         style={{ ['--mine' as string]: mySeat >= 0 ? colorOf(mySeat) : undefined }}

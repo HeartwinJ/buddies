@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { GomokuView } from '../../../shared/games/gomoku.ts';
 import type { GameProps } from './types.ts';
-import { TurnBanner } from './common.tsx';
+import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
 import './gomoku.css';
 
 const MARKS = ['●', '●'];
@@ -19,6 +19,8 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
   const over = room.status === 'ended';
   const myTurn = !over && mySeat === view.turn;
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color ?? 'var(--muted)';
+  useMoveSound(view.moves, 'move');
+  useTurnAlert(myTurn);
 
   // Hover point (mouse) or selected point (touch: first tap selects, second tap on the same point places).
   const [preview, setPreview] = useState<number | null>(null);
@@ -71,11 +73,11 @@ export function Gomoku({ view, room, me, send }: GameProps<GomokuView>) {
   const xy = (i: number) => [i % size, Math.floor(i / size)] as const;
 
   return (
-    <div className="gk">
+    <div className="gk duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={MARKS} />
       <svg
         ref={svgRef}
-        className={`gk-board ${myTurn ? 'can-play' : ''} ${win ? 'has-win' : ''}`}
+        className={`gk-board duo-board ${myTurn ? 'can-play' : ''} ${win ? 'has-win' : ''}`}
         viewBox={`${-PAD} ${-PAD} ${span + 2 * PAD} ${span + 2 * PAD}`}
         role="grid"
         aria-label={`Gomoku board ${size} by ${size}`}

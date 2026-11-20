@@ -6,14 +6,11 @@
   --mc-hole: #8d5d31;
   --mc-hole-2: #6f4521;
   --mc-label: #fff6e8;
-  display: flex; flex-direction: column; align-items: center; width: 100%;
-  container-type: inline-size;
 }
+/* Dark: an explicit dark choice, or system dark unless light was chosen. */
+:root[data-theme='dark'] .mc { --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a; --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2; }
 @media (prefers-color-scheme: dark) {
-  .mc {
-    --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a;
-    --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2;
-  }
+  :root:not([data-theme='light']) .mc { --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a; --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2; }
 }
 
 .mc-note {
@@ -115,6 +112,11 @@
   .mc-hole { aspect-ratio: 0.66; }
   .mc-seed { width: 21%; margin: -8% 0 0 -10.5%; }
   .mc-store .mc-hole { min-height: 120px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .mc-board { width: min(880px, 100cqw - 240px); }
+  .mc-note { margin: 0; }
+  .mc-hint { margin: 4px 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mc-seed { animation: none; }

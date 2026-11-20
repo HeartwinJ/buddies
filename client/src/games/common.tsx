@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
+import { play, type SoundName } from '../sound.ts';
+import './duo.css';
 
 /** Shared header for 2-player turn-based games: shows both players, their marks, and whose turn it is. */
 export function TurnBanner({
@@ -15,22 +18,89 @@ export function TurnBanner({
   marks?: string[];
 }) {
   const over = room.status === 'ended';
+  const seated = seats.includes(room.you);
+  // Running room score for this game, shown once anyone has won a round.
+  const tally = room.game ? room.scores[room.game.id] : undefined;
+  const showScore = !!tally && seats.some((id) => (tally[id] ?? 0) > 0);
   return (
     <div className="turn-banner">
       {seats.map((id, i) => {
         const p = room.players.find((x) => x.id === id);
         const active = !over && i === turn;
+        const name = p?.name ?? '?';
         return (
           <div key={id} className={`turn-player ${active ? 'active' : ''}`} style={{ ['--pc' as string]: p?.color }}>
             {marks?.[i] && <span className="turn-mark">{marks[i]}</span>}
-            <span className="turn-name">
-              {p?.name ?? '?'}
-              {id === room.you && ' (you)'}
-            </span>
-            {active && <span className="turn-tag">{id === room.you ? 'Your turn' : 'Their turn'}</span>}
+            <span className="turn-name">{name}</span>
+            {id === room.you && <span className="turn-you">(you)</span>}
+            {showScore && (
+              <span className="turn-score" title={`${name} has won ${tally![id] ?? 0} in this room`}>
+                {tally![id] ?? 0}
+              </span>
+            )}
+            {active && (
+              <span className="turn-tag">{id === room.you ? 'Your turn' : seated ? 'Their turn' : `${name}’s turn`}</span>
+            )}
           </div>
         );
       })}
     </div>
   );
+}
+
+/**
+ * Plays `sound` whenever `key` changes after the first render (i.e. a move was made by anyone).
+ * The first render never plays, so mounting / reloading / reconnecting into a game stays quiet.
+ * `key` should be a primitive that changes once per move (a move counter, a last-move signature…).
+ */
+export function useMoveSound(key: string | number | null | undefined, sound: SoundName | null) {
+  const prev = useRef(key);
+  useEffect(() => {
+    if (prev.current === key) return;
+    prev.current = key;
+    if (sound) play(sound);
+    // Only a key change triggers; the sound is read from the same render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
+const TITLE_PREFIX = '● Your turn · ';
+const stripPrefix = () => {
+  if (document.title.startsWith(TITLE_PREFIX)) document.title = document.title.slice(TITLE_PREFIX.length);
+};
+
+/**
+ * Your-turn awareness: plays the `turn` chime when your turn starts after the opponent moved, and while
+ * the tab is hidden prefixes the page title with "● Your turn" until the tab is visible again.
+ * On mount it stays quiet unless the tab is hidden (e.g. the game started while you were elsewhere).
+ */
+export function useTurnAlert(isMyTurn: boolean) {
+  const prev = useRef<boolean | null>(null);
+  useEffect(() => {
+    const first = prev.current === null;
+    const became = isMyTurn && prev.current === false;
+    prev.current = isMyTurn;
+    if (!isMyTurn) {
+      stripPrefix();
+      return;
+    }
+    if (!became && !(first && document.hidden)) return;
+    // Let the opponent's move sound land first.
+    const t = setTimeout(() => play('turn'), 260);
+    if (document.hidden && !document.title.startsWith(TITLE_PREFIX)) document.title = TITLE_PREFIX + document.title;
+    return () => clearTimeout(t);
+  }, [isMyTurn]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden) stripPrefix();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      stripPrefix();
+    };
+  }, []);
 }

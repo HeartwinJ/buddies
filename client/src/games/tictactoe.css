@@ -1,0 +1,33 @@
+/* tic-tac-toe */
+.ttt { --ttt-w: min(380px, 100cqw, 100cqh - 70px); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .ttt { --ttt-w: min(100cqh, 100cqw - 240px); }
+}
+.ttt-board {
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 8px;
+  /* Fit the stage both ways (the banner takes ~70px). */
+  width: var(--ttt-w); height: var(--ttt-w);
+}
+.ttt-cell {
+  border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); padding: 0;
+  font-size: min(4rem, calc(var(--ttt-w) / 5.5)); min-width: 0; min-height: 0; font-weight: 800; line-height: 1;
+  cursor: pointer; display: grid; place-items: center; touch-action: manipulation;
+  transition: background 0.15s, transform 0.08s;
+}
+.ttt-cell:disabled { cursor: default; }
+.ttt-cell:not(:disabled):active { transform: scale(0.96); }
+.ttt-ghost { opacity: 0; color: var(--muted); transition: opacity 0.12s; }
+@media (hover: hover) {
+  .ttt-cell:not(:disabled):hover { background: var(--surface-2); }
+  .ttt-cell:not(:disabled):hover .ttt-ghost { opacity: 0.35; }
+}
+.ttt-mark { display: block; animation: ttt-pop 0.28s cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes ttt-pop { from { transform: scale(0.2) rotate(-25deg); opacity: 0; } }
+.ttt-board.has-win .ttt-cell:not(.win) .ttt-mark { opacity: 0.4; transition: opacity 0.4s; }
+.ttt-cell.win { background: color-mix(in srgb, currentColor 18%, var(--surface)); }
+.ttt-cell.win .ttt-mark { animation: ttt-win 0.5s ease-out calc(var(--k) * 0.12s) both; }
+@keyframes ttt-win { 50% { transform: scale(1.25); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ttt-mark, .ttt-cell.win .ttt-mark { animation: none; }
+}

@@ -1,0 +1,102 @@
+/* ---------- game view ---------- */
+.game-view { height: 100%; display: flex; flex-direction: column; min-width: 0; }
+.game-bar {
+  display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 16px; min-height: 52px;
+  border-bottom: 1px solid var(--border);
+}
+.game-bar h2 { font-size: 1.05rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game-bar .btn { min-height: 36px; }
+.btn-icon { padding: 6px 9px; font-size: 1.05rem; line-height: 1; }
+.game-bar-resign { gap: 6px; }
+.game-bar-short { display: none; }
+.game-stage { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 20px 16px; }
+.game-stage.full-bleed { display: block; padding: 0; overflow: hidden; position: relative; }
+
+/* ---------- result bar ---------- */
+.result-bar {
+  position: relative; overflow: hidden;
+  margin: 0 16px 16px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  animation: pop 0.25s ease-out;
+}
+.result-text { min-width: 0; }
+.result-title { font-size: 1.15rem; }
+.result-actions { display: flex; gap: 8px; }
+.result-bar.won {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--primary) 12%, var(--surface)), var(--surface) 70%);
+}
+.result-bar.won .result-title { animation: result-cheer 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) 0.1s both; display: inline-block; }
+@keyframes result-cheer { from { transform: scale(0.6); } }
+
+/* A brief burst of confetti from the bottom of the winner's result bar. */
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i {
+  position: absolute; bottom: -10px; left: calc(4% + var(--i) * 5.2%);
+  width: 7px; height: 11px; border-radius: 2px; opacity: 0;
+  background: hsl(calc(250 + var(--i) * 47) 80% 62%);
+  animation: confetti-up 1.25s cubic-bezier(0.2, 0.7, 0.4, 1) calc(var(--i) * 25ms) both;
+}
+.confetti i:nth-child(3n) { background: #ffc94a; width: 6px; height: 6px; border-radius: 50%; }
+.confetti i:nth-child(3n + 1) { background: #4ad2a0; }
+.confetti i:nth-child(4n + 2) { background: #ff7aa2; }
+@keyframes confetti-up {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  60% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc((var(--i) - 9) * 3px), calc(-60px - (var(--i) * 7 % 5) * 9px)) rotate(calc(var(--i) * 97deg + 180deg));
+  }
+}
+
+/* ---------- turn banner (shared by the 2-player games) ---------- */
+.turn-banner { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px; }
+.turn-player {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; min-width: 0;
+  border: 2px solid var(--border); background: var(--surface); transition: border-color 0.2s, box-shadow 0.2s;
+}
+.turn-player.active { border-color: var(--pc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 20%, transparent); }
+.turn-mark { color: var(--pc); font-weight: 800; white-space: nowrap; }
+.turn-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
+.turn-you { margin-left: -4px; color: var(--muted); font-size: 0.85em; font-weight: 600; white-space: nowrap; }
+.turn-score {
+  font-size: 0.78rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1;
+  padding: 3px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
+}
+.turn-score::before { content: '🏆 '; font-size: 0.85em; }
+.turn-tag { font-size: 0.75rem; font-weight: 800; color: var(--pc); text-transform: uppercase; white-space: nowrap; }
+.turn-player.active .turn-tag { animation: turn-tag-in 0.3s ease-out; }
+@keyframes turn-tag-in { from { opacity: 0; transform: translateX(-4px); } }
+
+/* ---------- phones ---------- */
+@media (max-width: 600px) {
+  .game-bar { padding: 6px 8px 6px 12px; min-height: 46px; gap: 4px; }
+  .game-bar h2 { font-size: 0.98rem; }
+  .game-bar .btn { padding: 6px 8px; }
+  .game-bar .game-bar-label { display: none; }
+  .game-bar-short { display: inline; }
+  .game-stage { padding: 12px 10px; }
+  .result-bar { margin: 0 10px 10px; padding: 10px 12px; gap: 8px; }
+  .result-title { font-size: 1.05rem; }
+  .turn-banner { gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; width: 100%; }
+  .turn-player { padding: 5px 10px; gap: 6px; font-size: 0.9rem; flex: 0 1 auto; }
+  .turn-name { max-width: 10ch; }
+  .turn-tag { font-size: 0.66rem; }
+}
+@media (max-width: 380px) {
+  .game-bar-name { display: none; }
+  .turn-player { padding: 4px 8px; gap: 5px; font-size: 0.85rem; }
+  .turn-name { max-width: 8ch; }
+}
+/* Short landscape phones: trim vertical chrome. */
+@media (max-height: 500px) {
+  .game-bar { min-height: 40px; padding-top: 3px; padding-bottom: 3px; }
+  .game-stage { padding: 8px 12px; }
+  .turn-banner { margin-bottom: 6px; }
+  .turn-player { padding: 3px 10px; }
+  .result-bar { margin: 0 10px 6px; padding: 6px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-bar, .result-bar.won .result-title, .turn-player.active .turn-tag { animation: none; }
+  .confetti { display: none; }
+}

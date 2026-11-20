@@ -1,11 +1,6 @@
 /* Dots and Boxes */
-.dab {
-  width: 100%;
-  container-type: inline-size;
-  display: flex; flex-direction: column; align-items: center;
-}
 .dab-board {
-  width: max(240px, min(600px, 100cqi, calc(100dvh - 300px)));
+  width: min(600px, 100cqw, calc(100cqh - 100px));
   aspect-ratio: 1; display: block; flex-shrink: 0;
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
@@ -36,6 +31,10 @@
 .dab-box.fresh { animation: dab-fill 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
 @keyframes dab-fill { from { transform: scale(0.3); opacity: 0; } }
 .dab-hint { margin: 12px 0 0; min-height: 1.4em; text-align: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .dab-board { width: min(100cqh, 100cqw - 240px); }
+  .dab-hint { margin: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .dab-line.last, .dab-box.fresh { animation: none; }

@@ -3,19 +3,14 @@
   --gk-wood: #e7c991;
   --gk-wood-edge: #d2ae6c;
   --gk-line: #5d4724;
-  width: 100%;
-  container-type: inline-size;
-  display: flex; flex-direction: column; align-items: center;
 }
+/* Dark: an explicit dark choice, or system dark unless light was chosen. */
+:root[data-theme='dark'] .gk { --gk-wood: #4a3c26; --gk-wood-edge: #5c4b30; --gk-line: #d8c49a; }
 @media (prefers-color-scheme: dark) {
-  .gk {
-    --gk-wood: #4a3c26;
-    --gk-wood-edge: #5c4b30;
-    --gk-line: #d8c49a;
-  }
+  :root:not([data-theme='light']) .gk { --gk-wood: #4a3c26; --gk-wood-edge: #5c4b30; --gk-line: #d8c49a; }
 }
 .gk-board {
-  width: max(240px, min(680px, 100cqi, calc(100dvh - 300px)));
+  width: min(680px, 100cqw, calc(100cqh - 100px));
   aspect-ratio: 1; display: block; flex-shrink: 0;
   border-radius: 12px; box-shadow: var(--shadow);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
@@ -44,6 +39,10 @@
 .gk-ghost { fill: var(--pc); opacity: 0.4; pointer-events: none; }
 .gk-ghost.selected { opacity: 0.6; stroke: #fff; stroke-width: 0.06; stroke-dasharray: 0.15 0.1; }
 .gk-hint { margin: 12px 0 0; min-height: 1.4em; text-align: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .gk-board { width: min(100cqh, 100cqw - 240px); }
+  .gk-hint { margin: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .gk-stone.last, .gk-stone.win, .gk-winline { animation: none; stroke-dashoffset: 0; }
