@@ -31,11 +31,13 @@ const unit = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math
 /** Validates and normalises a client pointer message (see PointerMsg). Returns null if malformed. */
 export function cleanPointer(m: unknown): PointerMsg | null {
   if (!m || typeof m !== 'object') return null;
-  const { s, c, pos, tap } = m as Record<string, unknown>;
+  const { s, c, k, pos, tap } = m as Record<string, unknown>;
   if (typeof s !== 'string' || !POINTER_KEY.test(s)) return null;
   if (c !== undefined && (typeof c !== 'string' || !POINTER_KEY.test(c))) return null;
+  if (k !== undefined && (typeof k !== 'string' || !POINTER_KEY.test(k))) return null;
   const out: PointerMsg = { s, pos: null };
   if (c !== undefined) out.c = c;
+  if (k !== undefined) out.k = k;
   if (pos !== null) {
     if (!Array.isArray(pos) || pos.length !== 2) return null;
     const x = unit(pos[0]);

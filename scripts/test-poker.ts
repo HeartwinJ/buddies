@@ -1,5 +1,5 @@
 // Unit tests for the Texas Hold'em module. Run: npx tsx scripts/test-poker.ts
-import { buildPots, clock, poker, type PokerState } from '../shared/games/poker.ts';
+import { buildPots, clock, poker, showOrder, type PokerState } from '../shared/games/poker.ts';
 import { isError } from '../shared/games/types.ts';
 
 let failed = 0;
@@ -110,10 +110,164 @@ function rig(s: PokerState, holes: string[][], board: string[]) {
   ok(r.pots.length === 1 && r.pots[0].amount === 123, 'one pot of 123');
   ok(r.pots[0].winners.join() === '0,1', 'two broadway straights split');
   ok(r.won[0] === 62 && r.won[1] === 61, 'odd chip to the first winner left of the button');
-  ok(r.shown.length === 3 && r.shown[0].name === 'Straight, ace high', 'all live hands shown');
+  ok(r.shown.map((x) => x.seat).join() === '0,1' && r.shown[0].name === 'Straight, ace high', 'no river bet: first left of the button shows first; the tie shows');
+  ok(r.mucked.join() === '2', 'the losing hand is mucked');
   const v = poker.view(s, 'p2');
   ok(v.seats[0].hole?.join() === 'Ah,Kd', 'showdown reveals hole cards to everyone');
+  ok(v.seats[2].hole?.join() === '2c,3c', 'you still see your own mucked cards');
+  for (const viewer of ['p0', 'p1', null]) {
+    const json = JSON.stringify(poker.view(s, viewer));
+    ok(!json.includes('"2c"') && !json.includes('"3c"') && poker.view(s, viewer).seats[2].hole === null, `mucked cards hidden from ${viewer ?? 'spectators'}`);
+  }
   ok(chipsTotal(s) === 3000, 'chips conserved');
+}
+
+// ---- showdown order: the river's last aggressor shows first; later losers muck ----
+{
+  const s = mk(4);
+  // Button 3, SB 0, BB 1. p1 has the best hand, p2 second, p0 and p3 lose.
+  rig(s, [['7h', '2d'], ['Ah', 'Ad'], ['Kh', 'Kd'], ['8c', '3d']], ['As', '9c', '5d', 'Js', '4h']);
+  for (const seat of [2, 3, 0]) must(s, seat, { type: 'call' }, `seat ${seat} calls`);
+  must(s, 1, { type: 'check' }, 'BB checks');
+  for (let k = 0; k < 8 && s.street !== 'river'; k++) act(s, s.turn, { type: 'check' });
+  ok(s.street === 'river' && s.turn === 0, 'river, seat 0 to act');
+  must(s, 0, { type: 'check' }, 'check');
+  must(s, 1, { type: 'check' }, 'check');
+  must(s, 2, { type: 'raise', to: 40 }, 'seat 2 bets the river');
+  must(s, 3, { type: 'call' }, 'call');
+  must(s, 0, { type: 'call' }, 'call');
+  must(s, 1, { type: 'call' }, 'call');
+  const r = s.result!;
+  // Order 2, 3, 0, 1: seat 2 (aggressor) shows; 3 and 0 can't beat kings → muck; 1 wins → shows.
+  ok(r.shown.map((x) => x.seat).join() === '2,1', 'aggressor shows first, then only the winner');
+  ok(r.mucked.join() === '3,0', 'hands that cannot win are mucked in turn order');
+  ok(r.pots[0].winners.join() === '1', 'winner unaffected by mucking');
+  for (const viewer of ['p1', 'p2', null]) {
+    const v = poker.view(s, viewer);
+    const json = JSON.stringify(v);
+    ok(v.seats[0].hole === null && v.seats[3].hole === null && !['7h', '2d', '8c', '3d'].some((c) => json.includes(`"${c}"`)), `mucked cards never in ${viewer ?? 'spectator'}'s view`);
+  }
+  ok(poker.view(s, 'p3').seats[3].hole?.join() === '8c,3d' && poker.view(s, 'p3').seats[0].hole === null, 'a mucker sees only their own cards');
+  ok(!JSON.stringify(s.log).includes('"7h"'), 'mucked cards not in the log');
+}
+{
+  // Side pots: a hand that loses the main pot but can win a side pot it's in still shows.
+  const st = { aggressor: -1, button: 0, seats: [{}, {}, {}, {}] as never[] };
+  const scores = [0, 50, 10, 30];
+  // Main pot: 1, 2, 3; side pot: 2, 3. Order from seat 1: 1 shows (best), 2 loses main but leads side → shows,
+  // 3 beats 2 in the side pot → shows.
+  const r = showOrder(st, [1, 2, 3], [{ eligible: [1, 2, 3] }, { eligible: [2, 3] }], (i) => scores[i]);
+  ok(r.shown.join() === '1,2,3' && r.mucked.length === 0, 'side-pot contenders show when they can still win that pot');
+  const r2 = showOrder(st, [1, 2, 3], [{ eligible: [1, 2, 3] }, { eligible: [1, 3] }], (i) => scores[i]);
+  ok(r2.shown.join() === '1' && r2.mucked.join() === '2,3', 'beaten in every pot → muck');
+  const r3 = showOrder({ ...st, aggressor: 3 }, [1, 2, 3], [{ eligible: [1, 2, 3] }], (i) => scores[i]);
+  ok(r3.shown.join() === '3,1' && r3.mucked.join() === '2', 'aggressor first, then round the table');
+  const r4 = showOrder(st, [1, 2], [{ eligible: [1, 2] }, { eligible: [2] }], (i) => scores[i]);
+  ok(r4.mucked.join() === '2', 'an uncontested excess pot does not force a show');
+}
+
+// ---- dead button ----
+/** Ends the current hand at once with everyone folding to the big blind, then deals the next. */
+function foldRound(s: PokerState) {
+  for (let g = 0; g < 10 && !['handEnd', 'over'].includes(s.street); g++) act(s, s.turn, { type: 'fold' });
+  now = s.deadline! + 1;
+  poker.tick!(s, now, rnd);
+}
+function bust(s: PokerState, seats: number[]) {
+  // Simulate busting between hands: the hand is over, these seats lost everything.
+  for (const i of seats) {
+    const p = s.seats[i];
+    const k = s.seats.findIndex((q, j) => !q.out && !seats.includes(j));
+    s.seats[k].chips += p.chips;
+    p.chips = 0;
+    p.out = true;
+    p.place = s.seats.filter((q) => !q.out).length + 1;
+  }
+}
+{
+  const s = mk(5); // button 4, SB 0, BB 1
+  foldRound(s); // hand 2: button 0, SB 1, BB 2
+  ok(s.button === 0 && s.sbSeat === 1 && s.bbSeat === 2, 'normal rotation');
+  // The small blind (1) busts: BB moves to 3, last BB (2) posts the SB, button on seat 1's empty seat.
+  for (let g = 0; g < 10 && s.street !== 'handEnd'; g++) act(s, s.turn, { type: 'fold' });
+  bust(s, [1]);
+  now = s.deadline! + 1;
+  poker.tick!(s, now, rnd);
+  ok(s.bbSeat === 3 && s.sbSeat === 2 && s.button === 1, 'SB busts → dead button on the empty seat');
+  ok(s.turn === 4, 'pre-flop action starts left of the big blind');
+  for (let g = 0; g < 10 && s.street !== 'handEnd'; g++) act(s, s.turn, { type: 'fold' });
+  // Now the big blind (3) busts: BB moves to 4, no small blind (dead), button to last SB seat (2).
+  bust(s, [3]);
+  now = s.deadline! + 1;
+  poker.tick!(s, now, rnd);
+  ok(s.bbSeat === 4 && s.sbSeat === -1 && s.button === 2, 'BB busts → dead small blind, button moves to last SB');
+  ok(s.seats.reduce((a, p) => a + p.total, 0) === 20 && !s.log.slice(-2).some((e) => e.kind === 'blind' && !e.big), 'only the big blind is posted');
+  ok(s.turn === 0, 'action starts left of the big blind');
+  const v = poker.view(s, 'p0');
+  ok(v.sbSeat === -1 && v.button === 2, 'view: no small blind marker');
+  for (let g = 0; g < 10 && s.street !== 'handEnd'; g++) act(s, s.turn, { type: 'fold' });
+  now = s.deadline! + 1;
+  poker.tick!(s, now, rnd);
+  ok(s.bbSeat === 0 && s.sbSeat === 4 && s.button === 3, 'next hand: BB to 0, SB 4, dead button on seat 3');
+  foldRound(s);
+  ok(s.bbSeat === 2 && s.sbSeat === 0 && s.button === 4, 'back to normal once past the empty seats');
+}
+{
+  // Both blinds bust in the same hand (multi-bust): 6 players.
+  const s = mk(6); // hand 1: button 5, SB 0, BB 1
+  for (let g = 0; g < 10 && s.street !== 'handEnd'; g++) act(s, s.turn, { type: 'fold' });
+  bust(s, [0, 1]);
+  now = s.deadline! + 1;
+  poker.tick!(s, now, rnd);
+  ok(s.bbSeat === 2 && s.sbSeat === -1 && s.button === 0, 'both blinds bust → BB to next player, dead SB, dead button');
+  // Track that every live player posts the big blind exactly once per orbit.
+  const bbs = [s.bbSeat];
+  for (let h = 0; h < 7; h++) {
+    foldRound(s);
+    bbs.push(s.bbSeat);
+  }
+  ok(bbs.join() === '2,3,4,5,2,3,4,5', 'big blind visits every live player in order');
+}
+{
+  // Busting down to heads-up: no one posts the big blind twice in a row.
+  const s = mk(4); // button 3, SB 0, BB 1
+  for (let g = 0; g < 10 && s.street !== 'handEnd'; g++) act(s, s.turn, { type: 'fold' });
+  bust(s, [0, 3]);
+  now = s.deadline! + 1;
+  poker.tick!(s, now, rnd);
+  ok(s.bbSeat === 2 && s.sbSeat === 1 && s.button === 1, 'heads-up after a double bust: last BB becomes button/SB, BB moves on');
+  foldRound(s);
+  ok(s.bbSeat === 1 && s.sbSeat === 2 && s.button === 2, 'heads-up alternates');
+}
+{
+  // Random games with all the busting: blinds always posted by live players, BB never repeats while 3+ are in.
+  for (let g = 0; g < 80; g++) {
+    const count = 3 + (g % 6);
+    const s = mk(count, { chips: 500, blindsUp: 10 });
+    let lastBb = -1;
+    let bad = '';
+    for (let steps = 0; steps < 20000 && s.street !== 'over' && !bad; steps++) {
+      if (s.street === 'handEnd') {
+        now = s.deadline! + 1;
+        poker.tick!(s, now, rnd);
+        if (s.street === 'over') break;
+        const live = s.seats.filter((p) => !p.out).length;
+        if (s.seats[s.bbSeat].out || (s.sbSeat >= 0 && s.seats[s.sbSeat].out)) bad = 'blind posted by an out seat';
+        if (live >= 3 && s.bbSeat === lastBb) bad = 'big blind twice in a row';
+        lastBb = s.bbSeat;
+        continue;
+      }
+      if (lastBb < 0) lastBb = s.bbSeat;
+      const o = poker.view(s, s.seats[s.turn].id).options!;
+      const x = rnd();
+      act(s, s.turn, x < 0.3 ? { type: 'allin' } : x < 0.5 && !o.canCheck ? { type: 'fold' } : { type: o.canCheck ? 'check' : 'call' });
+    }
+    if (bad) {
+      ok(false, `dead-button random game ${g}: ${bad}`);
+      break;
+    }
+  }
+  ok(true, 'dead-button random games: blinds always valid');
 }
 
 // ---- side pots ----

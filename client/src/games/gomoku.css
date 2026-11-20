@@ -38,6 +38,11 @@
 
 .gk-ghost { fill: var(--pc); opacity: 0.4; pointer-events: none; }
 .gk-ghost.selected { opacity: 0.6; stroke: #fff; stroke-width: 0.06; stroke-dasharray: 0.15 0.1; }
+.gk-remote { /* the opponent's hovered point (pointer.tsx keyAt) */
+  fill: color-mix(in srgb, var(--pc) 22%, transparent); stroke: var(--pc); stroke-width: 0.07;
+  filter: drop-shadow(0 0 0.08px var(--pc)); pointer-events: none; animation: gk-remote-in 0.15s ease-out;
+}
+@keyframes gk-remote-in { from { opacity: 0; } }
 .gk-hint { margin: 12px 0 0; min-height: 1.4em; text-align: center; }
 @media (orientation: landscape) and (max-height: 520px) {
   .gk-board { width: min(100cqh, 100cqw - 240px); }
@@ -45,5 +50,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gk-stone.last, .gk-stone.win, .gk-winline { animation: none; stroke-dashoffset: 0; }
+  .gk-stone.last, .gk-stone.win, .gk-winline, .gk-remote { animation: none; stroke-dashoffset: 0; }
 }

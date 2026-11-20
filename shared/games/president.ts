@@ -15,6 +15,13 @@ import { deal, rankOf, removeCards, shuffledDeck, sortCards, validCardList, type
  * Vice-President swap 1 the same way (with 3 players the President and Scum swap 1). The Scum leads round 2+;
  * round 1 is led by whoever holds the 3♣. Most points after the last round wins.
  *
+ * Optional variants (lobby options, off by default):
+ * - "2s clear the pile": playing a 2 (or a matching set of 2s) ends the trick at once and the same player
+ *   leads again.
+ * - "Four of a kind is a bomb": four of a kind can be played on anything (any count, any rank, or as a lead)
+ *   and ends the trick at once; the bomber leads again.
+ * If the player who cleared the pile has just gone out, the next player still in leads.
+ *
  * Hidden information: view() shows only your own hand; swapped cards are seen only by the two players
  * swapping.
  */
@@ -56,12 +63,20 @@ export interface Play {
 export type PresLog =
   | { seq: number; kind: 'play'; by: number; cards: Card[] }
   | { seq: number; kind: 'pass'; by: number }
-  | { seq: number; kind: 'trick'; by: number }
+  /** `clear` is set when a 2 or a bomb ended the trick early. */
+  | { seq: number; kind: 'trick'; by: number; clear?: 'two' | 'bomb' }
   | { seq: number; kind: 'out'; by: number; place: number };
+
+/** Optional house rules. */
+export interface PresRules {
+  twosClear: boolean;
+  bombs: boolean;
+}
 
 export interface PresState {
   players: PlayerId[];
   rounds: number;
+  rules: PresRules;
   round: number;
   phase: 'swap' | 'play' | 'roundEnd' | 'over';
   deadline: number | null;
@@ -86,6 +101,7 @@ export type PresAction = { type: 'play'; cards: Card[] } | { type: 'pass' } | { 
 export interface PresView {
   players: PlayerId[];
   rounds: number;
+  rules: PresRules;
   round: number;
   phase: PresState['phase'];
   deadline: number | null;
@@ -211,19 +227,33 @@ function advance(s: PresState, from: number) {
     }
   }
   // Trick won by the last player to play.
-  push(s, { kind: 'trick', by: lastBy });
+  endTrick(s, lastBy);
+}
+
+/** Ends the trick: `by` (or the next player still in, if they're out) leads the next one. */
+function endTrick(s: PresState, by: number, clear?: 'two' | 'bomb') {
+  const n = s.players.length;
+  push(s, clear ? { kind: 'trick', by, clear } : { kind: 'trick', by });
   s.pile = [];
   s.passed = Array(n).fill(false);
-  let lead = lastBy;
-  for (let k = 0; k < n && !active(s, lead); k++) lead = (lastBy + 1 + k) % n;
+  let lead = by;
+  for (let k = 0; k < n && !active(s, lead); k++) lead = (by + 1 + k) % n;
   s.turn = lead;
 }
 
-export function presidentPlayError(s: Pick<PresState, 'pile'>, cards: Card[]): string | null {
+/** Whether a (valid, single-rank) play ends the trick at once under the house rules. */
+export function clearsPile(rules: PresRules | undefined, cards: Card[]): 'two' | 'bomb' | null {
+  if (rules?.bombs && cards.length === 4) return 'bomb';
+  if (rules?.twosClear && rankOf(cards[0]) === '2') return 'two';
+  return null;
+}
+
+export function presidentPlayError(s: Pick<PresState, 'pile'> & { rules?: PresRules }, cards: Card[]): string | null {
   const r = rankOf(cards[0]);
   if (!cards.every((c) => rankOf(c) === r)) return 'Play cards of one rank';
   const top = s.pile[s.pile.length - 1];
   if (!top) return null;
+  if (s.rules?.bombs && cards.length === 4) return null;
   if (cards.length !== top.cards.length) return `Play ${top.cards.length === 1 ? 'a single card' : `${top.cards.length} cards`}`;
   if (presValue(r) <= presValue(rankOf(top.cards[0]))) return 'Play a higher rank (or pass)';
   return null;
@@ -251,6 +281,26 @@ export const president: GameModule<PresState, PresAction, PresView> = {
         ],
         default: 3,
       },
+      {
+        key: 'twosClear',
+        label: '2s clear the pile',
+        type: 'select',
+        choices: [
+          { value: 'off', label: 'Off' },
+          { value: 'on', label: 'On' },
+        ],
+        default: 'off',
+      },
+      {
+        key: 'bombs',
+        label: 'Four of a kind is a bomb',
+        type: 'select',
+        choices: [
+          { value: 'off', label: 'Off' },
+          { value: 'on', label: 'On' },
+        ],
+        default: 'off',
+      },
     ],
   },
 
@@ -259,6 +309,7 @@ export const president: GameModule<PresState, PresAction, PresView> = {
     const s: PresState = {
       players: [...players],
       rounds: num(options.rounds, [1, 3, 5], 3),
+      rules: { twosClear: options.twosClear === 'on', bombs: options.bombs === 'on' },
       round: 0,
       phase: 'play',
       deadline: null,
@@ -306,7 +357,9 @@ export const president: GameModule<PresState, PresAction, PresView> = {
           s.finished.push(me);
           push(s, { kind: 'out', by: me, place: s.finished.length });
         }
-        advance(s, me);
+        const clear = clearsPile(s.rules, a.cards);
+        if (clear && s.hands.filter((h) => h.length > 0).length > 1) endTrick(s, me, clear);
+        else advance(s, me);
         return { state: s };
       }
       case 'pass': {
@@ -352,6 +405,7 @@ export const president: GameModule<PresState, PresAction, PresView> = {
     return {
       players: s.players,
       rounds: s.rounds,
+      rules: s.rules,
       round: s.round,
       phase: s.phase,
       deadline: s.deadline,
