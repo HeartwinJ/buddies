@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { COLS, ROWS, landingRow, type FourInARowView } from '../../../shared/games/fourinarow.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './fourinarow.css';
 
 const MARKS = ['●', '●'];
@@ -13,6 +14,8 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color ?? 'var(--muted)';
   useMoveSound(view.moves, 'move');
   useTurnAlert(myTurn);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn] });
 
   // Preview column: follows the mouse; on touch the first tap previews and a second tap drops.
   const [preview, setPreview] = useState<number | null>(null);
@@ -44,6 +47,7 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
     <div className="c4 duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={MARKS} />
       <div
+        ref={boardRef}
         className={`c4-board duo-board ${over && view.winLine ? 'has-win' : ''}`}
         role="grid"
         aria-label="Four in a Row board"
@@ -56,6 +60,7 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
             <button
               key={col}
               className={`c4-col ${preview === col && myTurn ? 'previewing' : ''}`}
+              data-ptr={col}
               disabled={!myTurn || full}
               onPointerDown={(e) => (pointerType.current = e.pointerType)}
               onPointerMove={(e) => {
@@ -89,6 +94,7 @@ export function FourInARow({ view, room, me, send }: GameProps<FourInARowView>) 
           );
         })}
       </div>
+      {pointers}
       {!over && (
         <p className="c4-hint muted small" aria-live="polite">
           {myTurn && preview !== null && touchPreview

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Dir, DotsView } from '../../../shared/games/dots.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './dots.css';
 
 const PAD = 0.45; // margin around the outer dots, in box units
@@ -37,6 +38,8 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
   const drawn = view.h.filter((o) => o !== null).length + view.v.filter((o) => o !== null).length;
   useMoveSound(drawn, view.lastBoxes.length > 0 ? 'capture' : 'move');
   useTurnAlert(myTurn);
+  const boardRef = useRef<SVGSVGElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn] });
 
   const edges: Edge[] = [];
   view.h.forEach((owner, i) => edges.push({ dir: 'h', r: Math.floor(i / n), c: i % n, owner, key: `h${i}` }));
@@ -61,6 +64,7 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
     <div className="dab duo">
       <TurnBanner room={room} seats={view.seats} turn={view.turn} marks={view.scores.map((s) => `■ ${s}`)} />
       <svg
+        ref={boardRef}
         className={`dab-board duo-board ${myTurn ? 'can-play' : ''}`}
         viewBox={`${-PAD} ${-PAD} ${size} ${size}`}
         role="grid"
@@ -116,6 +120,7 @@ export function Dots({ view, room, me, send, nameOf }: GameProps<DotsView>) {
               />
             ))}
       </svg>
+      {pointers}
       {!over && (
         <p className="dab-hint muted small" aria-live="polite">
           {hint}

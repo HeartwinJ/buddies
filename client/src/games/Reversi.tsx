@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import type { ReversiView } from '../../../shared/games/reversi.ts';
 import type { GameProps } from './types.ts';
 import { TurnBanner, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './reversi.css';
 
 const DISC = ['black', 'white'] as const;
@@ -15,6 +16,8 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
   const colorOf = (seat: number) => room.players.find((p) => p.id === view.seats[seat])?.color;
   useMoveSound(view.moveNo, 'move');
   useTurnAlert(myTurn);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: view.seats[view.turn] });
   const valid = new Set(myTurn ? view.valid : []);
   const last = view.lastMove;
   const flipOrder = new Map(last?.flips.map((c, k) => [c, k]) ?? []);
@@ -44,6 +47,7 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
         {note}
       </div>
       <div
+        ref={boardRef}
         className={`rv-board duo-board ${myTurn ? 'my-turn' : ''}`}
         role="grid"
         aria-label="Reversi board"
@@ -67,6 +71,7 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
             <button
               key={i}
               className={`rv-cell ${canPlay ? 'hint' : ''}`}
+              data-ptr={i}
               disabled={!canPlay}
               onClick={() => send({ type: 'place', cell: i })}
               aria-label={d === null ? `${name}${canPlay ? ', valid move' : ''}` : `${name}, ${DISC[d]}`}
@@ -85,6 +90,7 @@ export function Reversi({ view, room, me, send, nameOf }: GameProps<ReversiView>
           );
         })}
       </div>
+      {pointers}
     </div>
   );
 }
