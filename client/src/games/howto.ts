@@ -200,6 +200,21 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  memory: {
+    goal: 'Find the most matching pairs of cards.',
+    steps: [
+      'All cards start face down. On your turn, flip two cards — everyone sees them.',
+      'If they match, the pair is yours and you go again.',
+      'If they don’t match, they stay up for a moment, then flip back and the next player takes a turn.',
+      'When every pair has been found, the player with the most pairs wins.',
+    ],
+    tips: [
+      'Watch everyone’s turns, not just your own — every card that gets flipped is a clue.',
+      'Next up after a miss? Tap a card straight away to skip the wait.',
+      'Options: grid size (8 to 24 pairs) and the pictures on the cards.',
+    ],
+  },
+
   snakes: {
     goal: 'Be the first to reach square 100.',
     steps: [
