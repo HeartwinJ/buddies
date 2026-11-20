@@ -20,6 +20,7 @@ import {
 } from '../../../shared/games/boomtown.ts';
 import type { GameProps } from './types.ts';
 import { useCountdown, useMoveSound, useTurnAlert } from './common.tsx';
+import { useSharedPointer } from './pointer.tsx';
 import './boomtown.css';
 
 const $ = (n: number) => `$${n.toLocaleString('en-US')}`;
@@ -464,6 +465,9 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
   useMoveSound(Object.keys(v.props).length, 'snap');
   useMoveSound(v.card?.seq ?? 0, 'click');
   useTurnAlert(myTurn && v.phase === 'roll');
+  // Everyone sees where the player to move is pointing on the board.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useSharedPointer(boardRef, { active: myTurn, from: over ? undefined : cur?.id });
 
   const logRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -563,7 +567,7 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
   return (
     <div className="bt">
       <div className="bt-board-wrap">
-        <div className="bt-board">
+        <div className="bt-board" ref={boardRef}>
           {SPACES.map((sp, i) => {
             const { row, col, side } = cellOf(i);
             const o = v.props[i];
@@ -573,6 +577,7 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
             return (
               <button
                 key={i}
+                data-ptr={i}
                 className={`bt-space s-${side}${corner ? ' corner' : ''}${o?.mortgaged ? ' mortgaged' : ''}${cur && cur.pos === i && !over ? ' active' : ''}`}
                 style={{ gridRow: row, gridColumn: col, ['--dc' as string]: d?.color, ['--oc' as string]: o ? who(o.owner).color : undefined }}
                 onClick={() => setDeed(i)}
@@ -616,6 +621,7 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
             )}
           </div>
         </div>
+        {pointers}
       </div>
 
       <aside className="bt-side">

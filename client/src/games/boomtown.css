@@ -14,7 +14,7 @@
 .bt-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
 /* ---------- board ---------- */
-.bt-board-wrap { flex: 0 0 auto; width: min(100%, calc(100dvh - 150px), 760px); min-width: 300px; }
+.bt-board-wrap { flex: 0 0 auto; width: min(100%, max(260px, calc(100dvh - 150px)), 760px); }
 .bt-board {
   container-type: inline-size; aspect-ratio: 1; width: 100%;
   display: grid; grid-template-columns: 1.35fr repeat(7, 1fr) 1.35fr; grid-template-rows: 1.35fr repeat(7, 1fr) 1.35fr;
@@ -32,8 +32,8 @@
 .bt-space.active { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 60%, transparent); }
 .bt-space.mortgaged { background: repeating-linear-gradient(135deg, var(--bt-cell) 0 6px, var(--surface-2) 6px 12px); }
 .bt-space.mortgaged .bt-name { opacity: 0.55; }
-.bt-band { position: absolute; left: 0; right: 0; top: 0; height: 18%; background: var(--dc); }
-.bt-space:has(.bt-band) { padding-top: calc(18% + 0.4cqi); }
+.bt-band { position: absolute; left: 0; right: 0; top: 0; height: 2.2cqi; background: var(--dc); }
+.bt-space:has(.bt-band) { padding-top: 2.7cqi; }
 .bt-icon { font-size: 3.2cqi; line-height: 1; }
 .bt-space.corner .bt-icon { font-size: 5cqi; }
 .bt-name { font-size: 1.35cqi; line-height: 1.1; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; }
@@ -107,7 +107,7 @@
 .bt-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; vertical-align: middle; }
 
 /* ---------- side panel ---------- */
-.bt-side { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+.bt-side { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 12px; }
 .bt-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px; }
 .bt-card h4 { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .bt-debt { border-color: color-mix(in srgb, var(--bt-bad) 50%, var(--border)); background: color-mix(in srgb, var(--bt-bad) 8%, var(--surface)); display: flex; flex-direction: column; gap: 8px; }
@@ -153,13 +153,12 @@
 }
 .bt-close { margin-left: auto; }
 .bt-deed-head {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 12px 12px 16px;
-  background: var(--dc); color: #fff;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px 12px 16px;
+  border-top: 12px solid var(--dc); border-bottom: 1px solid var(--border);
 }
-.bt-deed-head:not([style*='#']) { color: var(--text); }
-.bt-deed-head h3 { margin: 0; font-size: 1.2rem; flex-basis: 100%; order: 2; }
-.bt-deed-head .bt-close { color: inherit; }
-.bt-deed-district { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.9; }
+.bt-modal h3 { margin: 0; font-size: 1.2rem; text-transform: none; letter-spacing: normal; color: var(--text); }
+.bt-deed-head h3 { flex-basis: 100%; order: 2; }
+.bt-deed-district { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .bt-deed-icon { font-size: 1.6rem; }
 .bt-deed-body { padding: 12px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .bt-deed-text { margin: 0; }
@@ -175,22 +174,24 @@
 .bt-deed-here { display: flex; align-items: center; gap: 4px; font-size: 0.9rem; color: var(--muted); }
 .bt-deed-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); justify-content: flex-end; }
 .bt-modal-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--border); }
-.bt-modal-head h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 6px; }
+.bt-modal-head h3 { font-size: 1.1rem; display: flex; align-items: center; gap: 6px; }
 .bt-trade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; overflow-y: auto; }
 .bt-trade-side h4 { margin: 0 0 8px; }
 .bt-trade-props { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
 .bt-trade-props label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.bt-trade-props input { min-height: 0; width: 18px; height: 18px; padding: 0; margin: 0; flex-shrink: 0; }
 .bt-trade-props label.disabled { opacity: 0.5; cursor: not-allowed; }
 .bt-trade-cash { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; margin-top: 6px; flex-wrap: wrap; }
 .bt-trade-cash input { width: 90px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
 
 /* ---------- narrow layouts ---------- */
-@media (max-width: 980px) {
+/* Portrait-ish narrow screens: the side panel goes under the board. */
+@media (max-width: 980px) and (max-aspect-ratio: 5/4) {
   .bt { flex-direction: column; align-items: center; }
   .bt-board-wrap { width: min(100%, 720px); min-width: 0; }
   .bt-side { width: min(100%, 720px); min-width: 0; }
 }
-@media (max-width: 520px) {
+@media (max-width: 520px), (max-height: 500px) {
   .bt { gap: 12px; }
   .bt-die { width: 32px; height: 32px; padding: 4px; border-radius: 7px; }
   .bt-title { display: none; }
