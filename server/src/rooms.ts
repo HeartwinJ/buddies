@@ -28,6 +28,7 @@ export function cleanName(name: unknown): string {
 interface Player extends PlayerPublic {
   sockets: Set<string>;
   leaveTimer?: NodeJS.Timeout;
+  renamedAt?: number;
 }
 
 interface ActiveGame {
@@ -115,6 +116,22 @@ export class Room {
     this.emptyTimer = undefined;
     if (!this.players.get(this.hostId)?.connected) this.hostId = id;
     return p;
+  }
+
+  /** Rename a member. Returns an error string, or null on success (including no-op renames). */
+  rename(id: PlayerId, rawName: unknown): string | null {
+    const p = this.players.get(id);
+    if (!p) return 'Not in this room';
+    const name = cleanName(rawName);
+    if (name === p.name) return null;
+    const now = Date.now();
+    if (p.renamedAt && now - p.renamedAt < 1000) return 'Slow down a little';
+    p.renamedAt = now;
+    const old = p.name;
+    p.name = name;
+    this.system(`${old} is now ${name}`);
+    this.broadcast();
+    return null;
   }
 
   removeSocket(id: PlayerId, socketId: string) {

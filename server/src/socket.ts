@@ -103,6 +103,15 @@ export function registerSockets(io: IO, rooms: RoomManager) {
       })(ack),
     );
 
+    socket.on('room:rename', (p, ack = noop) => {
+      if (typeof ack !== 'function') ack = noop;
+      const room = current();
+      const id = socket.data.playerId;
+      if (!room || !id) return ack({ ok: false, error: 'Not in a room' });
+      const err = room.rename(id, p?.name);
+      ack(err ? { ok: false, error: err } : { ok: true, name: room.players.get(id)?.name ?? cleanName(p?.name) });
+    });
+
     socket.on('game:action', (action, ack) => withRoom(false, (room, id) => room.action(id, action))(ack));
 
     socket.on('chat:send', (text) => {

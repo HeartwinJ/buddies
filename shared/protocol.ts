@@ -57,6 +57,8 @@ export interface ClientToServer {
   'room:rematch': (ack: (r: Ack) => void) => void;
   'room:lobby': (ack: (r: Ack) => void) => void;
   'room:kick': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
+  /** Change your own nickname (same cleaning as join). Broadcasts state + a system chat line. */
+  'room:rename': (p: { name: string }, ack: (r: Ack<{ name: string }>) => void) => void;
   'game:action': (action: unknown, ack: (r: Ack) => void) => void;
   'chat:send': (text: string) => void;
 }
