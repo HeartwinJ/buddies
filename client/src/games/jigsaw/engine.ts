@@ -1,5 +1,6 @@
 import { clampGroupOrigin, rotVec, tableArea, type JigsawAction, type JigsawEvent, type JigsawView } from '../../../../shared/games/jigsaw.ts';
 import type { Ack } from '../../../../shared/protocol.ts';
+import { play } from '../../sound.ts';
 import { buildPaths, bitmapRes, drawBitmap, renderGroup, renderPiece, tabMargin, type Geometry, type GroupArt, type PieceArt } from './pieces.ts';
 
 /** Client-side jigsaw: canvas rendering, camera, input, and syncing with the authoritative server. */
@@ -320,7 +321,7 @@ export class JigsawEngine {
     if (v.done && !wasDone) {
       if (this.fitted && this.built > 0) {
         // Finished while we were watching: celebrate.
-        // SOUND: win
+        // (win sound is played by GameView when the result arrives)
         this.doneAt = performance.now();
         this.fit('frame', true);
       } else this.doneAt = 1;
@@ -377,7 +378,7 @@ export class JigsawEngine {
     }
     if (e.t === 'snap') {
       // Pieces joined (or a group locked into the frame).
-      // SOUND: snap
+      play('snap');
       this.flashes.set(e.g, { at: performance.now(), placed: e.placed });
       this.dirty = true;
       return;
