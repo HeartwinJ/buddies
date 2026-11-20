@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
-import { open, rename, writeFile } from 'node:fs/promises';
+import { open, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
-import { IMAGES_DIR } from './paths.ts';
+import { IMAGES_DIR, ROOMS_DIR } from './paths.ts';
 import type { PrepareResult } from './hooks.ts';
 
 /** Image store for jigsaw puzzles: random stock photos, uploads, and a generated fallback. */
@@ -75,6 +75,13 @@ function sane(info: ImageInfo | null): info is ImageInfo {
   return !!info && info.w >= 64 && info.h >= 64 && info.w <= 12000 && info.h <= 12000 && Math.max(info.w / info.h, info.h / info.w) <= 4;
 }
 
+/** Mark a cached file as recently used (cleanup goes by modification time). */
+async function touch(p: string, file: string): Promise<string> {
+  const t = new Date();
+  await utimes(p, t, t).catch(() => {});
+  return file;
+}
+
 async function writeAtomic(file: string, data: Buffer) {
   ensureImageDir();
   const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
@@ -119,7 +126,7 @@ export async function randomStockImage(): Promise<string> {
   const pick = usable[Math.floor(Math.random() * usable.length)];
   const file = `picsum-${pick.id}.jpg`;
   const dest = path.join(IMAGES_DIR, file);
-  if (existsSync(dest)) return file;
+  if (existsSync(dest)) return touch(dest, file);
   const k = Math.min(1, STOCK_LONG_SIDE / Math.max(pick.width, pick.height));
   const w = Math.round(pick.width * k);
   const h = Math.round(pick.height * k);
@@ -219,6 +226,7 @@ async function generatedImage(): Promise<string> {
   const file = `generated-${seed}.png`;
   const dest = path.join(IMAGES_DIR, file);
   if (!existsSync(dest)) await writeAtomic(dest, generatePicture(seed + 1));
+  else await touch(dest, file);
   return file;
 }
 
@@ -241,3 +249,83 @@ export async function prepareJigsaw(options: Record<string, string | number>): P
   return { options: { ...options, image: file, imageW: info.w, imageH: info.h }, notice };
 }
 
+
+// ---------- cleanup of unused images ----------
+
+const DAY = 24 * 60 * 60_000;
+/** Unreferenced images older than this are deleted. */
+export const IMAGE_MAX_AGE_MS = Number(process.env.IMAGE_MAX_AGE_MS) > 0 ? Number(process.env.IMAGE_MAX_AGE_MS) : 3 * DAY;
+const CLEANUP_EVERY_MS = 6 * 60 * 60_000;
+/** Leftover temp files from interrupted writes. */
+const TMP_MAX_AGE_MS = 60 * 60_000;
+
+/** Image file names mentioned by room snapshots on disk (options.image and the jigsaw state's image). */
+async function snapshotImages(): Promise<Set<string>> {
+  const out = new Set<string>();
+  let names: string[] = [];
+  try {
+    names = await readdir(ROOMS_DIR);
+  } catch {
+    return out;
+  }
+  for (const name of names) {
+    if (!name.endsWith('.json')) continue;
+    try {
+      const snap = JSON.parse(await readFile(path.join(ROOMS_DIR, name), 'utf8'));
+      for (const v of [snap?.options?.image, snap?.game?.state?.image?.file]) if (typeof v === 'string') out.add(v);
+    } catch {
+      /* half-written or foreign file: ignore */
+    }
+  }
+  return out;
+}
+
+/**
+ * Delete images that no live room or snapshot refers to and that have not been written/used for
+ * IMAGE_MAX_AGE_MS. `referenced` lists the names live rooms use. Returns the deleted names.
+ */
+export async function cleanupImages(referenced: Iterable<string>, now = Date.now()): Promise<string[]> {
+  const keep = await snapshotImages();
+  for (const f of referenced) keep.add(f);
+  let names: string[];
+  try {
+    names = await readdir(IMAGES_DIR);
+  } catch {
+    return [];
+  }
+  const deleted: string[] = [];
+  for (const name of names) {
+    const tmp = name.endsWith('.tmp');
+    if (keep.has(name) || (!tmp && !IMAGE_FILE_RE.test(name))) continue;
+    const p = path.join(IMAGES_DIR, name);
+    try {
+      const st = await stat(p);
+      if (!st.isFile() || now - st.mtimeMs < (tmp ? TMP_MAX_AGE_MS : IMAGE_MAX_AGE_MS)) continue;
+      await unlink(p);
+      deleted.push(name);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT') console.warn(`[images] could not delete ${name}: ${code ?? err}`);
+    }
+  }
+  if (deleted.length) console.log(`[images] cleanup removed ${deleted.length} unused image(s)`);
+  return deleted;
+}
+
+/** Run cleanupImages now and every few hours. */
+export function startImageCleanup(referenced: () => Iterable<string>) {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await cleanupImages(referenced());
+    } catch (err) {
+      console.error('[images] cleanup failed', err);
+    } finally {
+      running = false;
+    }
+  };
+  void run();
+  setInterval(run, CLEANUP_EVERY_MS).unref();
+}

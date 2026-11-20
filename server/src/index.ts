@@ -7,7 +7,7 @@ import type { ClientToServer, ServerToClient } from '../../shared/protocol.ts';
 import { RoomManager } from './rooms.ts';
 import { registerSockets } from './socket.ts';
 import { setupPersistence } from './persist.ts';
-import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload } from './images.ts';
+import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload, startImageCleanup } from './images.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const CLIENT_DIST = path.resolve(process.cwd(), 'client/dist');
@@ -29,6 +29,14 @@ try {
 } catch (err) {
   console.error('[server] cannot create image directory', err);
 }
+// Images used by live rooms (selected option, or the running puzzle's picture) are never cleaned up.
+startImageCleanup(function* () {
+  for (const room of rooms.rooms.values()) {
+    if (typeof room.options.image === 'string') yield room.options.image;
+    const file = (room.game?.state as { image?: { file?: unknown } } | null)?.image?.file;
+    if (typeof file === 'string') yield file;
+  }
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.rooms.size, sockets: io.engine.clientsCount });
@@ -42,6 +50,9 @@ app.get('/api/rooms/:code', (req, res) => {
 // ---------- images (jigsaw puzzles) ----------
 
 const uploadsByIp = new Map<string, number[]>();
+setInterval(() => {
+  for (const [ip, times] of uploadsByIp) if (times.every((t) => Date.now() - t > 10 * 60_000)) uploadsByIp.delete(ip);
+}, 10 * 60_000).unref();
 app.post('/api/images', express.raw({ type: () => true, limit: MAX_UPLOAD_BYTES }), async (req, res) => {
   const ip = String(req.headers['cf-connecting-ip'] ?? req.ip ?? '');
   const recent = (uploadsByIp.get(ip) ?? []).filter((t) => Date.now() - t < 10 * 60_000);

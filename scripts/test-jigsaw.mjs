@@ -1,7 +1,7 @@
 // Socket-level jigsaw test. Spawns its own server (tsx) with a temporary DATA_DIR.
 // Usage: node scripts/test-jigsaw.mjs   (env: PORT, default 3101)
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
@@ -237,7 +237,21 @@ const snapFile = path.join(DATA_DIR, 'rooms', `${pcode}.json`);
 assert(existsSync(snapFile), 'snapshot written to data/rooms');
 P.s.disconnect();
 await stopServer('SIGKILL'); // hard kill: relies on the periodic snapshot
+// image cleanup on startup: old + unreferenced files go, recent or referenced ones stay
+const imgDir = path.join(DATA_DIR, 'images');
+const old = (Date.now() - 4 * 24 * 3600_000) / 1000;
+const png = makePng(80, 80);
+for (const f of ['u-0000000old.png', 'picsum-999999.jpg', 'u-0000000new.png', 'u-x.png.abcd.tmp']) writeFileSync(path.join(imgDir, f), png);
+for (const f of ['u-0000000old.png', 'picsum-999999.jpg', 'u-x.png.abcd.tmp', globalThis.uploaded]) utimesSync(path.join(imgDir, f), old, old);
 await startServer();
+await wait(300);
+{
+  const left = new Set(readdirSync(imgDir));
+  assert(!left.has('u-0000000old.png') && !left.has('picsum-999999.jpg'), 'old unreferenced images deleted on startup');
+  assert(!left.has('u-x.png.abcd.tmp'), 'stale temp file deleted');
+  assert(left.has('u-0000000new.png'), 'recent unreferenced image kept');
+  assert(left.has(globalThis.uploaded), 'old image used by a snapshot/room kept');
+}
 const Q = client('Quinn', 'q');
 const qj = await Q.ack('room:join', { code: pcode, name: 'Quinn', token: Q.token });
 assert(qj.ok, 'room exists after restart');
