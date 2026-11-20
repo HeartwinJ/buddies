@@ -392,7 +392,7 @@ function DrawGame({ view, room, me, send, nameOf }: GameProps<DrawView>) {
             return (
               <li
                 key={id}
-                className={`dg-score ${id === view.drawer && view.phase !== 'over' ? 'drawer' : ''} ${view.guessed.includes(id) ? 'got' : ''} ${away ? 'away' : ''}`}
+                className={`dg-score ${id === view.drawer && view.phase !== 'over' ? 'drawer' : ''} ${view.guessed.includes(id) && view.phase !== 'over' ? 'got' : ''} ${away ? 'away' : ''}`}
                 style={{ ['--pc' as string]: colorOf(id) }}
                 title={away ? `${nameOf(id)} is offline` : undefined}
               >
@@ -437,7 +437,9 @@ function DrawGame({ view, room, me, send, nameOf }: GameProps<DrawView>) {
                     ? 'You got it! 🎉'
                     : view.phase === 'draw'
                       ? 'Type your guess…'
-                      : 'Wait for the next drawing…'
+                      : view.phase === 'over'
+                        ? 'Game over'
+                        : 'Get ready…'
             }
             aria-label="Your guess"
             autoComplete="off"
