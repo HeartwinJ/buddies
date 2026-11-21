@@ -445,6 +445,77 @@ function Auction({ v, me, who, send }: { v: BView; me: string; who: (id: string)
   );
 }
 
+/** The game log, newest at the bottom, kept scrolled to the end. */
+function Log({ v, who, className }: { v: BView; who: (id: string) => Who; className?: string }) {
+  const ref = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [v.logSeq]);
+  return (
+    <ol className={`bt-log${className ? ' ' + className : ''}`} ref={ref} aria-label="What happened">
+      {v.log.map((e) => (
+        <li key={e.n}>
+          <LogLine parts={e.parts} who={who} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Your holdings grouped into sets (districts, transit, utilities) with how much of each set you have. */
+function MyProps({ v, me, onOpen }: { v: BView; me: string; onOpen: (i: number) => void }) {
+  const mine = Object.keys(v.props)
+    .map(Number)
+    .filter((i) => v.props[i].owner === me)
+    .sort((a, b) => a - b);
+  const setOf = (i: number) => SPACES[i].district ?? SPACES[i].kind;
+  const groups = new Map<string, number[]>();
+  for (const i of mine) groups.set(setOf(i), [...(groups.get(setOf(i)) ?? []), i]);
+  return (
+    <section className="bt-card">
+      <h4>
+        Your properties <span className="bt-count">{mine.length}</span>
+      </h4>
+      {mine.length === 0 ? (
+        <p className="muted bt-small bt-empty">Nothing yet. Land on a space that’s for sale to buy it.</p>
+      ) : (
+        <div className="bt-groups">
+          {[...groups].map(([key, spaces]) => {
+            const d = DISTRICTS[key];
+            const total = SPACES.filter((_, j) => setOf(j) === key).length;
+            const label = d ? d.name : key === 'transit' ? 'Transit' : 'Utilities';
+            return (
+              <div key={key} className="bt-group" style={{ ['--dc' as string]: d?.color ?? 'var(--muted)' }}>
+                <div className="bt-group-head">
+                  <span className="bt-swatch" />
+                  <span className="bt-group-name">{label}</span>
+                  <span className={`bt-group-n${spaces.length === total ? ' full' : ''}`}>{spaces.length === total ? 'Full set' : `${spaces.length}/${total}`}</span>
+                </div>
+                <ul className="bt-group-list">
+                  {spaces.map((i) => {
+                    const o = v.props[i];
+                    return (
+                      <li key={i}>
+                        <button className={`bt-prop${o.mortgaged ? ' m' : ''}`} onClick={() => onOpen(i)}>
+                          {!d && <span aria-hidden>{SPACES[i].icon}</span>}
+                          <span className="bt-ellipsis">{SPACES[i].name}</span>
+                          {o.level > 0 && <span className="bt-prop-build">{o.level === 5 ? '🏢' : '🏠'.repeat(o.level)}</span>}
+                          {o.mortgaged && <span className="bt-tag">Mortgaged</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
   const who = (id: string): Who => {
     const p = room.players.find((x) => x.id === id);
@@ -469,11 +540,15 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
   const boardRef = useRef<HTMLDivElement>(null);
   const pointers = useSharedPointer(boardRef, { active: myTurn, from: over ? undefined : cur?.id });
 
-  const logRef = useRef<HTMLOListElement>(null);
+  // A big board has room for the log in its middle (like a real table); small boards keep it in the side panel.
+  const [roomy, setRoomy] = useState(false);
   useEffect(() => {
-    const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [v.logSeq]);
+    const el = boardRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setRoomy(el.clientWidth >= 540));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const curName = cur ? who(cur.id).name : '';
   const card = v.card ? CARD_BY_ID[v.card.id] : null;
@@ -574,21 +649,28 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
             const d = sp.district ? DISTRICTS[sp.district] : null;
             const here = v.players.filter((p) => !p.bankrupt && p.pos === i);
             const corner = i % 8 === 0;
+            const active = !!cur && cur.pos === i && !over;
             return (
               <button
                 key={i}
                 data-ptr={i}
-                className={`bt-space s-${side}${corner ? ' corner' : ''}${o?.mortgaged ? ' mortgaged' : ''}${cur && cur.pos === i && !over ? ' active' : ''}`}
-                style={{ gridRow: row, gridColumn: col, ['--dc' as string]: d?.color, ['--oc' as string]: o ? who(o.owner).color : undefined }}
+                className={`bt-space s-${side}${corner ? ' corner' : ''}${o ? ' owned' : ''}${o?.mortgaged ? ' mortgaged' : ''}${active ? ' active' : ''}`}
+                style={{ gridRow: row, gridColumn: col, ['--dc' as string]: d?.color, ['--oc' as string]: o ? who(o.owner).color : undefined, ['--ac' as string]: active ? who(cur.id).color : undefined }}
                 onClick={() => setDeed(i)}
-                aria-label={`${sp.name}${o ? `, owned by ${who(o.owner).name}` : ''}`}
+                aria-label={`${sp.name}${o ? `, owned by ${who(o.owner).name}` : ''}${o?.level ? `, ${o.level === 5 ? 'tower' : `${o.level} house${o.level > 1 ? 's' : ''}`}` : ''}`}
+                title={sp.name}
               >
-                {d && <span className="bt-band" />}
-                {!d && <span className="bt-icon">{sp.icon}</span>}
-                <span className="bt-name">{sp.name}</span>
-                {sp.price && !o && <span className="bt-price">{$(sp.price)}</span>}
-                {o && o.level > 0 && <span className="bt-build">{o.level === 5 ? '🏢' : '🏠'.repeat(o.level)}</span>}
-                {o && o.level > 0 && <span className="bt-build-n">{o.level === 5 ? 'T' : o.level}</span>}
+                {d && (
+                  <span className="bt-band">
+                    {o && o.level > 0 && (o.level === 5 ? <i className="tower" /> : Array.from({ length: o.level }, (_, k) => <i key={k} />))}
+                  </span>
+                )}
+                <span className="bt-body">
+                  {!d && <span className="bt-icon">{sp.icon}</span>}
+                  <span className="bt-name">{sp.name}</span>
+                  {sp.price && !o && <span className="bt-price">{$(sp.price)}</span>}
+                  {o?.mortgaged && <span className="bt-mtag">Mortgaged</span>}
+                </span>
                 {o && <span className="bt-owned" />}
                 {here.length > 0 && (
                   <span className="bt-tokens">
@@ -603,13 +685,15 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
             );
           })}
           <div className="bt-center">
-            <div className="bt-title">
-              BOOM<span>TOWN</span>
-            </div>
-            <div className="bt-meta">
-              Round {v.round}
-              {v.opts.limitRounds ? ` of ${v.opts.limitRounds}` : ''}
-              {clockLeft != null && (clockLeft > 0 ? ` · ⏱ ${fmtClock(clockLeft)}` : ' · final round')}
+            <div className="bt-center-top">
+              <div className="bt-title">
+                BOOM<span>TOWN</span>
+              </div>
+              <div className="bt-meta">
+                Round {v.round}
+                {v.opts.limitRounds ? ` of ${v.opts.limitRounds}` : ''}
+                {clockLeft != null && (clockLeft > 0 ? ` · ⏱ ${fmtClock(clockLeft)}` : ' · final round')}
+              </div>
             </div>
             <Dice dice={v.dice} seq={v.rollSeq} />
             <div className="bt-prompt">{prompt}</div>
@@ -619,6 +703,7 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
                 <span>{card.text}</span>
               </div>
             )}
+            {roomy && <Log v={v} who={who} className="bt-log-center" />}
           </div>
         </div>
         {pointers}
@@ -642,79 +727,65 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
         )}
 
         <section className="bt-card">
+          <h4>Players</h4>
           <ul className="bt-players">
             {v.players.map((p, k) => {
               const w = who(p.id);
-              const props = owners(p.id);
+              const n = owners(p.id).length;
+              const turn = k === v.turn && !over;
               return (
-                <li key={p.id} className={`bt-player${k === v.turn && !over ? ' turn' : ''}${p.bankrupt ? ' out' : ''}`} style={{ ['--pc' as string]: w.color }}>
-                  <div className="bt-player-top">
-                    <Token who={w} />
-                    <span className="bt-player-name">
-                      {w.name}
-                      {p.id === me && <span className="muted"> (you)</span>}
-                    </span>
+                <li key={p.id} className={`bt-player${turn ? ' turn' : ''}${p.bankrupt ? ' out' : ''}`} style={{ ['--pc' as string]: w.color }}>
+                  <Token who={w} />
+                  <div className="bt-player-name">
+                    <span className="bt-ellipsis">{w.name}</span>
+                    {p.id === me && <span className="muted"> (you)</span>}
                     {p.jailed && <span title="In the Lock-up">🔒</span>}
                     {p.freeCards > 0 && <span title="Escape cards">🎟️{p.freeCards > 1 ? p.freeCards : ''}</span>}
-                    <span className="bt-cash">{p.bankrupt ? (p.left ? 'Left' : 'Bankrupt') : $(p.cash)}</span>
                   </div>
-                  {!p.bankrupt && (
-                    <div className="bt-player-bottom">
-                      <span className="bt-chips">
-                        {props.map((i) => {
-                          const d = SPACES[i].district;
-                          return (
-                            <button
-                              key={i}
-                              className={`bt-chip${v.props[i].mortgaged ? ' m' : ''}`}
-                              style={{ ['--dc' as string]: d ? DISTRICTS[d].color : 'var(--muted)' }}
-                              title={SPACES[i].name}
-                              aria-label={SPACES[i].name}
-                              onClick={() => setDeed(i)}
-                            >
-                              {v.props[i].level ? (v.props[i].level === 5 ? 'T' : v.props[i].level) : !d ? SPACES[i].icon : ''}
-                            </button>
-                          );
-                        })}
-                      </span>
-                      <span className="bt-worth muted" title="Net worth">
-                        worth {$(v.worth[p.id] ?? 0)}
-                      </span>
-                      {playing && p.id !== me && !over && (
-                        <button className="btn btn-xs" onClick={() => setTradeWith(p.id)}>
-                          Trade
-                        </button>
-                      )}
-                    </div>
+                  <div className="bt-player-money">
+                    {p.bankrupt ? (
+                      <span className="bt-player-sub">{p.left ? 'Left' : 'Bankrupt'}</span>
+                    ) : (
+                      <>
+                        <span className="bt-cash">{$(p.cash)}</span>
+                        <span className="bt-player-sub" title={`Net worth · ${n} propert${n === 1 ? 'y' : 'ies'}`}>
+                          worth {$(v.worth[p.id] ?? 0)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {playing && !p.bankrupt && p.id !== me && !over && (
+                    <button className="btn btn-xs bt-trade-btn" onClick={() => setTradeWith(p.id)} aria-label={`Trade with ${w.name}`}>
+                      Trade
+                    </button>
                   )}
                 </li>
               );
             })}
           </ul>
-          {playing && !over && !myDebt && (
-            <button
-              className="btn btn-ghost btn-xs bt-giveup"
-              onClick={() => {
-                if (confirm('Give up? Your property goes back to the bank and you’re out of the game.')) send({ type: 'bankrupt' });
-              }}
-            >
-              Give up
-            </button>
-          )}
         </section>
 
         <TradeList v={v} me={me} who={who} send={send} />
 
-        <section className="bt-card">
-          <h4>What happened</h4>
-          <ol className="bt-log" ref={logRef}>
-            {v.log.map((e) => (
-              <li key={e.n}>
-                <LogLine parts={e.parts} who={who} />
-              </li>
-            ))}
-          </ol>
-        </section>
+        {playing && <MyProps v={v} me={me} onOpen={setDeed} />}
+
+        {!roomy && (
+          <section className="bt-card">
+            <h4>What happened</h4>
+            <Log v={v} who={who} />
+          </section>
+        )}
+
+        {playing && !over && !myDebt && (
+          <button
+            className="btn btn-ghost btn-xs bt-giveup"
+            onClick={() => {
+              if (confirm('Give up? Your property goes back to the bank and you’re out of the game.')) send({ type: 'bankrupt' });
+            }}
+          >
+            Give up
+          </button>
+        )}
       </aside>
 
       {deed != null && <Deed v={v} i={deed} me={me} who={who} send={send} onClose={() => setDeed(null)} />}
