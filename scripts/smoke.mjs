@@ -53,6 +53,33 @@ assert(stateA.game.seats[0] === seats[1], 'starter alternates');
   await wait(100);
   assert(stateA.status === 'playing', 'playing again');
 }
+// Rematch skips a player who has dropped off and seats a spectator who's here instead.
+{
+  const sx = mk(), sy = mk();
+  let stX, stY;
+  sx.on('room:state', (s) => (stX = s));
+  sy.on('room:state', (s) => (stY = s));
+  const r = await ack(sx, 'room:create', { name: 'Xena', token: tok('x') });
+  await ack(sy, 'room:join', { code: r.code, name: 'Yuri', token: tok('y') });
+  await ack(sx, 'room:select', { gameId: 'tictactoe', options: {} });
+  await ack(sx, 'room:start');
+  const sz = mk();
+  let stZ;
+  sz.on('room:state', (s) => (stZ = s));
+  await ack(sz, 'room:join', { code: r.code, name: 'Zoe', token: tok('z') });
+  await wait(100);
+  const zoe = stZ.you, yuri = stY.you;
+  assert(!stZ.game.seats.includes(zoe), 'late joiner watches a 2-player game');
+  sx.disconnect(); // the host drops off; Yuri (next in join order) becomes host
+  await wait(150);
+  assert(stY.hostId === yuri, 'host passes to a connected player');
+  assert((await ack(sy, 'room:resign')).ok, 'game ends');
+  assert((await ack(sy, 'room:rematch')).ok, 'rematch with the old host away');
+  await wait(100);
+  assert(stZ.status === 'playing' && stZ.game.seats.length === 2 && stZ.game.seats.includes(zoe) && stZ.game.seats.includes(yuri), 'away player left out, spectator seated');
+  sy.disconnect();
+  sz.disconnect();
+}
 a.emit('chat:send', 'hi bob');
 await wait(100);
 assert(chatB.some((m) => m.text === 'hi bob'), 'chat delivered');

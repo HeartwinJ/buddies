@@ -18,7 +18,16 @@ for (const f of readdirSync('scripts').filter((f) => /^test-.*\.ts$/.test(f)).so
 }
 
 const PORT = process.env.SMOKE_PORT ?? '3190';
+// Something already answering on the port (e.g. a server orphaned by an interrupted run) would be tested instead
+// of the fresh build, silently.
+if (await fetch(`http://localhost:${PORT}/api/health`).then(() => true, () => false)) {
+  console.error(`✖ port ${PORT} is already in use — stop whatever is running there, or set SMOKE_PORT`);
+  process.exit(1);
+}
 const server = spawn('node', ['server/dist/index.js'], { env: { ...process.env, PORT, DATA_DIR: 'data-test' }, stdio: 'ignore' });
+// run() exits the process on failure, which skips `finally`: make sure the server never outlives this script
+// (an orphan keeps the port, and the next run would silently test the old server).
+process.on('exit', () => server.kill());
 try {
   for (let i = 0; i < 50; i++) {
     try {

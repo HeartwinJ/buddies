@@ -285,11 +285,16 @@ export class Room {
     const opts = await this.prepare(mod);
     if (typeof opts === 'string') return opts;
     if (!this.game || this.status !== 'ended' || this.game.module !== mod) return 'The room changed while starting';
-    const seats = this.game.seats.filter((id) => this.players.has(id));
-    // Join-mid-game games also take everyone who arrived after the last game ended.
-    if (mod.meta.joinMidGame) for (const p of this.players.values()) if (p.connected && !seats.includes(p.id)) seats.push(p.id);
+    // Last game's players who are still here (someone who has dropped off isn't dealt in, so nobody waits on them),
+    // rotated so a different player starts; then free seats go to connected spectators in join order.
+    const kept = this.game.seats.filter((id) => this.players.get(id)?.connected);
+    const seats = [...kept.slice(1), ...kept.slice(0, 1)];
+    for (const p of this.players.values()) {
+      if (seats.length >= mod.meta.maxPlayers) break;
+      if (p.connected && !seats.includes(p.id)) seats.push(p.id);
+    }
     if (seats.length < mod.meta.minPlayers) return 'Not enough players';
-    this.begin(mod, [...seats.slice(1), seats[0]], opts, this.game.state);
+    this.begin(mod, seats, opts, this.game.state);
     return null;
   }
 
