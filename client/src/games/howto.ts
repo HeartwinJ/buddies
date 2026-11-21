@@ -146,7 +146,7 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
     tips: [
       'Select cards in your hand to see what you can do: Lay down meld lights up for a valid set or run, and melds you can add to glow.',
-      'If the stock runs out, the discard pile (except its top card) is shuffled into a new stock. If there’s nothing left to draw, the hand ends and the fewest points left wins.',
+      'If the stock runs out, the discard pile (except its top card) is shuffled into a new stock — twice at most. The next time it runs out (or there’s nothing left to draw), the hand ends and the fewest points left wins.',
       'Points left in hand at the end: aces 1, number cards their value, J/Q/K 10.',
       'Use Sort by rank / suit to arrange your hand.',
     ],

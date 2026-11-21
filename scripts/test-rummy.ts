@@ -1,6 +1,6 @@
 // Unit tests for the Rummy module. Run: npx tsx scripts/test-rummy.ts
 import { startTurnClock, turnClockOf, withTurnTimer } from '../shared/games/turntimer.ts';
-import { asMeld, asRun, asSet, cardPoints, rummy, type RummyState } from '../shared/games/rummy.ts';
+import { MAX_RESHUFFLES, asMeld, asRun, asSet, cardPoints, rummy, type RummyState } from '../shared/games/rummy.ts';
 import { isError } from '../shared/games/types.ts';
 
 let failed = 0;
@@ -155,6 +155,29 @@ function mk(hands: string[][], stock: string[], discard: string[]): RummyState {
   ok(!isError(T.action(s, B, { type: 'draw', from: 'discard' }, rnd)) && c.player === B, 'bob takes the discard');
   T.tick!(s, c.deadline!, rnd);
   ok(s.turn === 0 && s.discard[s.discard.length - 1] !== thrown && s.hands[1].includes(thrown), 'timer: never throws back the card just taken');
+}
+
+// ---- a hand that can never be won still ends: the stock is rebuilt at most MAX_RESHUFFLES times ----
+{
+  // Both full sets of 7s and 9s are on the table (nothing can be laid off on a 4-card set) and each player holds one
+  // card, so nobody can ever meld or go out. Before the cap this looped forever.
+  const melded = ['7c', '7d', '7h', '7s', '9c', '9d', '9h', '9s'];
+  const deck = ['A', '2', '3', '4', '5', '6', '8', 'T', 'J', 'Q', 'K'].flatMap((r) => ['c', 'd', 'h', 's'].map((x) => r + x));
+  const s = mk([[deck.pop()!], [deck.pop()!]], deck.slice(1), [deck[0]]);
+  s.melds = [
+    { id: 1, kind: 'set', cards: melded.slice(0, 4), by: 0 },
+    { id: 2, kind: 'set', cards: melded.slice(4), by: 1 },
+  ];
+  let turns = 0;
+  for (; turns < 2000 && s.phase !== 'over'; turns++) {
+    const p = s.players[s.turn];
+    act(s, p, { type: 'draw', from: 'stock' });
+    if (s.phase === 'over') break;
+    act(s, p, { type: 'discard', card: s.hands[s.turn][0] });
+  }
+  const r = rummy.result(s);
+  ok(s.phase === 'over' && r !== null && s.reshuffles === MAX_RESHUFFLES, `unwinnable hand ends after ${MAX_RESHUFFLES} reshuffles (${turns} turns)`);
+  ok(!!r && /Stock ran out/.test(r.summary ?? ''), 'and is scored on points');
 }
 
 if (failed) {

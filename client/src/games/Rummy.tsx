@@ -28,7 +28,7 @@ function logText(e: RummyLog, name: (seat: number) => string, me: number) {
     case 'out':
       return `🎉 ${who(e.by)} went out!`;
     case 'stalemate':
-      return 'Nothing left to draw — the hand is over.';
+      return 'The stock ran out for good — the hand is over.';
   }
 }
 

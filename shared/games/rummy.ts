@@ -48,6 +48,8 @@ export interface RummyState {
   winner: number | null;
   log: RummyLog[];
   seq: number;
+  /** How many times the discard pile has been shuffled back into the stock (capped so a hand always ends). */
+  reshuffles?: number;
 }
 
 export type RummyAction =
@@ -78,6 +80,11 @@ export interface RummyView {
 }
 
 const LOG_MAX = 40;
+/**
+ * The stock is rebuilt from the discard pile at most this many times; the next time it runs out the hand ends on
+ * points. Without a cap a hand can loop forever (e.g. everyone down to one card that fits no meld on the table).
+ */
+export const MAX_RESHUFFLES = 2;
 /** A log entry before it gets its sequence number (Omit distributed over the union). */
 type NoSeq<T> = T extends unknown ? Omit<T, 'seq'> : never;
 
@@ -125,10 +132,12 @@ function push(s: RummyState, e: NoSeq<RummyLog>) {
   if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
 }
 
-/** Refills an empty stock from the discard pile (all but its top card). Ends the hand if nothing can be drawn. */
+/** Refills an empty stock from the discard pile (all but its top card). Ends the hand if nothing can be drawn
+ *  or the stock has already been rebuilt MAX_RESHUFFLES times. */
 function ensureStock(s: RummyState, random: () => number) {
   if (s.stock.length > 0 || s.phase === 'over') return;
-  if (s.discard.length > 1) {
+  if (s.discard.length > 1 && (s.reshuffles ?? 0) < MAX_RESHUFFLES) {
+    s.reshuffles = (s.reshuffles ?? 0) + 1;
     const top = s.discard.pop()!;
     s.stock = shuffle(s.discard, random);
     s.discard = [top];
@@ -176,6 +185,7 @@ export const rummy: GameModule<RummyState, RummyAction, RummyView> = {
       winner: null,
       log: [],
       seq: 0,
+      reshuffles: 0,
     };
   },
 
