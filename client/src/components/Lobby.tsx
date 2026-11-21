@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
+import { optionShown, validOptionValue, type TextOption } from '../../../shared/games/types.ts';
 import { selectGame, startGame } from '../net.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
 import { playerCountLabel, toast } from '../ui.ts';
@@ -28,6 +29,9 @@ export function Lobby({ room }: { room: RoomView }) {
   };
   const setOption = (key: string, value: string | number) => setOptions({ [key]: value });
   const Extras = room.selectedGame ? GAME_COMPONENTS[room.selectedGame]?.LobbyExtras : undefined;
+  // Current values (defaults filled in) decide which conditional (showIf) options are shown.
+  const values = selected ? { ...defaultOptions(selected), ...room.options } : room.options;
+  const shownOptions = selected?.options?.filter((o) => optionShown(o, values)) ?? [];
 
   // When the footer is not sticky (short screens) bring it into view after a game is picked.
   useEffect(() => {
@@ -89,11 +93,13 @@ export function Lobby({ room }: { room: RoomView }) {
             </div>
             <HowToButton gameId={selected.id} />
           </div>
-          {(Extras || selected.options?.some((o) => o.type === 'select' && !o.hidden)) && (
+          {(Extras || shownOptions.length > 0) && (
             <div className="lobby-options">
               {Extras && <Extras room={room} isHost={isHost} setOptions={setOptions} />}
-              {selected.options?.map((o) =>
-                o.type !== 'select' || o.hidden ? null : (
+              {shownOptions.map((o) =>
+                o.type === 'text' ? (
+                  <TextOptionField key={o.key} option={o} value={String(values[o.key] ?? '')} disabled={!isHost} onCommit={(v) => setOption(o.key, v)} />
+                ) : (
                   <label key={o.key} className="field inline">
                     <span>{o.label}</span>
                     <select
@@ -127,5 +133,55 @@ export function Lobby({ room }: { room: RoomView }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** A free-text lobby option. Edits stay local until Enter or leaving the field, then go to the server. */
+function TextOptionField({
+  option,
+  value,
+  disabled,
+  onCommit,
+}: {
+  option: TextOption;
+  value: string;
+  disabled: boolean;
+  onCommit: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  // Follow the room's value unless the host is mid-edit.
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [value, editing]);
+  const commit = () => {
+    setEditing(false);
+    const v = draft.trim();
+    if (v === value) return setDraft(value);
+    if (validOptionValue(option, v) === undefined) {
+      toast(`That ${option.label.toLowerCase()} isn’t valid`);
+      return setDraft(value);
+    }
+    onCommit(v);
+  };
+  return (
+    <label className="field inline">
+      <span>{option.label}</span>
+      <input
+        value={draft}
+        disabled={disabled}
+        maxLength={option.maxLength}
+        placeholder={option.placeholder}
+        size={Math.min(option.maxLength, 12)}
+        autoComplete="off"
+        spellCheck={false}
+        onFocus={() => setEditing(true)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+    </label>
   );
 }

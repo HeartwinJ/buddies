@@ -28,7 +28,7 @@
 .pk-backs { display: inline-flex; }
 .pk-backs .pc-mini + .pc-mini { margin-left: -5px; }
 
-.pk-felt { flex-direction: column; gap: 10px; }
+.pk-felt { flex-direction: column; gap: 10px; container-type: inline-size; }
 .pk-board { display: flex; gap: 8px; justify-content: center; }
 .pk-pot { font-weight: 700; font-size: 1.05rem; }
 .pk-pot strong { font-variant-numeric: tabular-nums; }
@@ -45,6 +45,11 @@
 .pk-res-hand { flex: 1; min-width: 0; }
 .pk-res-won { font-weight: 900; color: #ffe08a; font-variant-numeric: tabular-nums; }
 .pk-res-pots { display: flex; flex-direction: column; align-items: center; font-size: 0.85rem; opacity: 0.85; }
+/* Wide felts with four or more hands shown: two columns of results so the showdown fits without scrolling. */
+@container (min-width: 640px) {
+  .pk-result:has(> .pk-res-row:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .pk-result > .pk-res-pots { grid-column: 1 / -1; }
+}
 .pk-next { align-self: center; }
 
 .pk-mine.turn { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent), var(--shadow); }
@@ -68,6 +73,21 @@
   .pk-mine .ct-prompt { text-align: center; }
   .pk-mine-body { gap: 8px; }
   .pk-row > .btn { padding: 8px 10px; font-size: 0.92rem; }
+  .pk-raise { gap: 6px; }
+  .pk-raise input[type='range'] { flex-basis: 60px; min-width: 60px; }
+  .pk-raise > .btn { flex: none; }
+  .pk-res-row { padding: 3px 8px; gap: 6px; font-size: 0.86rem; line-height: 1.25; }
+  .pk-res-name { min-width: 4ch; }
+}
+/* Shorter portrait phones (e.g. 360×740): smaller cards so the raise controls stay on screen. */
+@media (max-width: 600px) and (max-height: 780px) and (orientation: portrait) {
+  .pk-board .pc-md { --pc-w: 46px; }
+  .pk-felt { gap: 6px; }
+  .pk-hole .pc-lg { --pc-w: 56px; }
+  .pk-hole { padding: 2px; }
+  .pk-res-row { padding-top: 1px; padding-bottom: 1px; }
+  .pk-mine.ended .ct-prompt { display: none; }
+  .pk-row > .btn { min-height: 40px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .pk-board .pc-md { --pc-w: 40px; }
@@ -77,5 +97,20 @@
   .pk-result { gap: 2px; }
   .pk-res-row { padding: 2px 8px; }
   .pk-res-row .pc-row { display: none; }
+  /* Board and pot side by side; the log / showdown below them. */
+  .pk-felt { flex-direction: row; flex-wrap: wrap; gap: 4px 10px; }
+  .pk-felt > .ct-log, .pk-felt > .pk-result { flex-basis: 100%; }
+  /* Between hands: the felt (with everyone's hands) takes the wide right column; seats, your box and the
+     "Next hand" button stack on the left. */
+  .pk:has(> .pk-mine.ended) { grid-template-rows: auto auto auto auto 1fr; }
+  .pk:has(> .pk-mine.ended) > * { grid-column: 1; }
+  .pk:has(> .pk-mine.ended) > .ct-felt { grid-column: 2; grid-row: 1 / -1; align-self: start; margin-top: 0; }
+  .pk:has(> .pk-mine.ended) > .ct-mine { grid-row: auto; margin-top: 6px; }
+  .pk-mine.ended .ct-prompt { display: none; }
+  .pk-mine.ended { padding-top: 4px; padding-bottom: 4px; }
 }
+/* Between hands your box shrinks to one row (chips + cards side by side) to leave room for the showdown. */
+.pk-mine.ended { flex-direction: row; align-items: center; gap: 4px 12px; padding-bottom: 8px; }
+.pk-mine.ended .ct-mine-head { flex: 1 1 0; min-width: 0; }
+.pk-mine.ended .pk-mine-body { flex: none; }
 .pk-mine.ended .pk-hole .pc { --pc-w: 44px; }

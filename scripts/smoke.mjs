@@ -75,5 +75,24 @@ assert(stateB.status === 'playing' && stateB.game.seats.includes(stateB.you), 'b
 a.emit('room:leave');
 await wait(150);
 assert(stateB.hostId === stateB.you && stateB.status === 'lobby', 'host transferred, game stopped');
+// join-mid-game with lateJoiners 'watch' (Boomtown): a newcomer spectates (unseated), a 'play' game (Find Match) seats them
+{
+  const late = async (gameId, extra) => {
+    const [h, g, n] = [mk(), mk(), mk()];
+    let st;
+    n.on('room:state', (s) => (st = s));
+    const rc = await ack(h, 'room:create', { name: 'Hana', token: tok(extra[0]) });
+    await ack(g, 'room:join', { code: rc.code, name: 'Gus', token: tok(extra[1]) });
+    await ack(h, 'room:select', { gameId, options: {} });
+    assert((await ack(h, 'room:start')).ok, `${gameId} started`);
+    await ack(n, 'room:join', { code: rc.code, name: 'Nia', token: tok(extra[2]) });
+    await wait(100);
+    const seated = st.game.seats.includes(st.you);
+    [h, g, n].forEach((s) => s.close());
+    return seated;
+  };
+  assert(!(await late('boomtown', 'hgn')), 'boomtown: mid-game joiner spectates (not seated)');
+  assert(await late('findmatch', 'ijk'), 'findmatch: mid-game joiner is seated');
+}
 console.log('\nALL PASSED');
 process.exit(0);

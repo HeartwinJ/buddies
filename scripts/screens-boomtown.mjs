@@ -21,7 +21,7 @@ const botOf = (id) => bots.find((b) => b.state?.you === id);
 
 const c = await ack(bots[0].sock, 'room:create', { name: NAMES[0], token: bots[0].token });
 for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, name: b.name, token: b.token });
-await ack(bots[0].sock, 'room:select', { gameId: 'boomtown', options: { cash: 1500, limit: 't60', auctions: 'on' } });
+await ack(bots[0].sock, 'room:select', { gameId: 'boomtown', options: { cash: 1500, limit: 't60', auctions: 'on', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
 await ack(bots[0].sock, 'room:start');
 await wait(300);
 
@@ -63,7 +63,10 @@ const PAGES = [
   [0, 'desk', 1280, 800, false, 'dark'],
   [1, 'p390', 390, 844, true, 'light'],
   [1, 'p390', 390, 844, true, 'dark'],
+  [1, 'p360', 360, 740, true, 'light'],
+  [1, 'p360', 360, 740, true, 'dark'],
   [2, 'land', 844, 390, true, 'light'],
+  [2, 'land', 844, 390, true, 'dark'],
 ];
 const pages = [];
 for (const [pi, vp, width, height, mobile, theme] of PAGES) {
@@ -130,6 +133,30 @@ for (let k = 0; k < 200; k++) {
 if (view().phase === 'auction') {
   await ack(bots[1].sock, 'game:action', { type: 'bid', amount: 40 });
   await shootAll('auction');
+}
+
+// Someone who joins mid-game watches: the game bar shows the standard Spectating chip.
+for (const [vp, width, height, mobile, theme] of [
+  ['desk', 1280, 800, false, 'light'],
+  ['p360', 360, 740, true, 'dark'],
+  ['land', 844, 390, true, 'dark'],
+]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1, colorScheme: theme });
+  await ctx.addInitScript(
+    ([t, th]) => {
+      localStorage.setItem('buddies.token', t);
+      localStorage.setItem('buddies.name', 'Dev');
+      localStorage.setItem('buddies.theme', th);
+    },
+    [rnd('d'), theme],
+  );
+  const page = await ctx.newPage();
+  await page.goto(`${URL}/r/${c.code}`);
+  await page.waitForSelector('.bt-board');
+  await wait(500);
+  await page.screenshot({ path: `${out}/boomtown-spectator-${vp}-${theme}.png` });
+  if (!(await page.locator('.game-bar .chip', { hasText: 'Spectating' }).count())) problems.push(`spectator ${vp}: no Spectating chip`);
+  await ctx.close();
 }
 
 console.log(problems.length ? problems.join('\n') : 'no overflow problems');

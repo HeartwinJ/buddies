@@ -152,6 +152,28 @@
   .fm-final-stats { display: none; }
   .fm-final-row { grid-template-columns: 26px auto minmax(0, 1fr) auto; }
 }
+/* Landscape phones: height is the scarce axis, so the round + scores and the status line move into a
+   side column and the two cards get the full stage height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .fm:not(.fm-center) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 22%); grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px 12px; width: 100%;
+  }
+  .fm-table { grid-column: 1; grid-row: 1 / span 2; min-height: 0; padding-top: 10px; }
+  .fm-cards { --gap: 12px; }
+  .fm-card-label { font-size: 0.66rem; padding: 1px 8px; }
+  .fm-head { grid-column: 2; grid-row: 1; flex-direction: column; align-items: stretch; gap: 6px; }
+  .fm-progress { font-size: 0.9rem; }
+  .fm-scores { flex-direction: column; justify-content: flex-start; flex: none; gap: 4px; }
+  .fm-score { font-size: 0.82rem; padding-right: 8px; justify-content: flex-start; }
+  .fm-score-name { max-width: none; flex: 1; }
+  .fm-dot { width: 20px; height: 20px; font-size: 0.68rem; }
+  .fm-status {
+    grid-column: 2; grid-row: 2; align-self: end; flex-direction: column; gap: 6px;
+    font-size: 0.88rem; min-height: 0; text-align: left; align-items: flex-start;
+  }
+  .fm-status.reveal { font-size: 0.95rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .fm-card, .fm-sym.win, .fm-sym.mine, .fm-sym.wrong { animation: none; }
 }

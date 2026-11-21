@@ -132,9 +132,11 @@ export class Room {
       p.name = name;
     }
     const wasAway = !p.connected;
-    // Join-mid-game games seat newcomers, and members who weren't seated (e.g. offline when the game started).
+    // Join-mid-game games seat newcomers, and members who weren't seated (e.g. offline when the game started),
+    // unless the game has late joiners watch (they then stay unseated, i.e. spectators, until the next game).
     let seatedNow = false;
-    if (this.game && this.status === 'playing' && this.game.module.meta.joinMidGame && !this.game.seats.includes(id)) {
+    const seatsLate = this.game?.module.meta.joinMidGame && this.game.module.meta.lateJoiners !== 'watch';
+    if (this.game && this.status === 'playing' && seatsLate && !this.game.seats.includes(id)) {
       this.game.seats.push(id);
       seatedNow = true;
       if (this.game.module.playerJoined) this.applyOutcome(id, this.game.module.playerJoined(this.game.state, id));
@@ -385,8 +387,8 @@ export class Room {
   }
 
   /**
-   * Load a snapshot into this fresh, empty room. For joinMidGame games the seats are emptied
-   * (playerLeft is called for each) and players re-join through playerJoined; the first one becomes host.
+   * Load a snapshot into this fresh, empty room. For joinMidGame games that seat late joiners the seats are
+   * emptied (playerLeft is called for each) and players re-join through playerJoined; the first one becomes host.
    */
   restore(snap: RoomSnapshot): boolean {
     const mod = GAME_BY_ID[snap?.game?.id];
@@ -396,7 +398,7 @@ export class Room {
     this.options = snap.options ?? {};
     this.scores = snap.scores ?? {};
     this.game = { module: mod, state: snap.game.state, seats: [], result: snap.game.result };
-    if (mod.meta.joinMidGame) {
+    if (mod.meta.joinMidGame && mod.meta.lateJoiners !== 'watch') {
       for (const id of snap.game.seats ?? []) {
         const out = mod.playerLeft?.(this.game.state, id);
         if (out && !isError(out)) this.game.state = out.state;

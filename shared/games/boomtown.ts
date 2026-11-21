@@ -685,6 +685,7 @@ export const boomtown: GameModule<BState, BAction, BView> = {
     maxPlayers: 6,
     // A player who leaves goes bankrupt to the bank and the game carries on; newcomers watch.
     joinMidGame: true,
+    lateJoiners: 'watch',
     options: [
       {
         key: 'cash',

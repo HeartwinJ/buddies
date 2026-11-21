@@ -11,6 +11,11 @@ interface GameOptionBase {
   label: string;
   /** Not rendered by the generic lobby controls (a game's own LobbyExtras component handles it). */
   hidden?: boolean;
+  /**
+   * Only show this option in the lobby while every listed option currently has one of the listed values,
+   * e.g. `{ board: ['random'] }`. Hidden options keep their value and are still sent to setup.
+   */
+  showIf?: Record<string, (string | number)[]>;
 }
 
 export interface SelectOption extends GameOptionBase {
@@ -26,6 +31,8 @@ export interface TextOption extends GameOptionBase {
   maxLength: number;
   /** Regex source the whole value must match, e.g. '^[a-z]+$'. */
   pattern?: string;
+  /** Hint shown in the empty lobby field. */
+  placeholder?: string;
 }
 
 export type GameOption = SelectOption | TextOption;
@@ -36,6 +43,12 @@ export function validOptionValue(o: GameOption, v: unknown): string | number | u
   if (typeof v !== 'string' || v.length > o.maxLength) return undefined;
   if (o.pattern && !new RegExp(o.pattern).test(v)) return undefined;
   return v;
+}
+
+/** Whether the lobby shows option `o`, given the room's current option values (see `showIf`). */
+export function optionShown(o: GameOption, values: Record<string, string | number>): boolean {
+  if (o.hidden) return false;
+  return Object.entries(o.showIf ?? {}).every(([key, allowed]) => allowed.includes(values[key]));
 }
 
 export interface GameMeta {
@@ -49,6 +62,12 @@ export interface GameMeta {
   options?: GameOption[];
   /** Players who join mid-game get added via playerJoined (e.g. co-op jigsaw). Otherwise they spectate. */
   joinMidGame?: boolean;
+  /**
+   * With joinMidGame: what happens to people who arrive mid-game. 'play' (default) seats them via playerJoined;
+   * 'watch' leaves them as spectators until the next game (for games that only use joinMidGame so a leaver is
+   * dropped via playerLeft instead of stopping the game, e.g. Boomtown).
+   */
+  lateJoiners?: 'play' | 'watch';
   /** Ended games of this type keep their room alive longer and may be snapshotted to disk. */
   persistent?: boolean;
 }

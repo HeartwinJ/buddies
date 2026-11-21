@@ -27,7 +27,7 @@ const view = () => bots[0].state?.game?.view;
 
 const c = await ack(bots[0].sock, 'room:create', { name: NAMES[0], token: bots[0].token });
 for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, name: b.name, token: b.token });
-await ack(bots[0].sock, 'room:select', { gameId: 'snakes', options: { finish: 'bounce', board: boardOpt, seed: '', six: 'again' } });
+await ack(bots[0].sock, 'room:select', { gameId: 'snakes', options: { finish: 'bounce', board: boardOpt, seed: '', six: 'again', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
 
 const browser = await chromium.launch();
 // [player index, viewport name, width, height, mobile, theme]
@@ -35,8 +35,11 @@ const PAGES = [
   [0, 'desk', 1280, 800, false, 'light'],
   [0, 'desk', 1280, 800, false, 'dark'],
   [1, 'p390', 390, 844, true, 'light'],
+  [1, 'p390', 390, 844, true, 'dark'],
+  [1, 'p360', 360, 740, true, 'light'],
   [1, 'p360', 360, 740, true, 'dark'],
   [2, 'land', 844, 390, true, 'light'],
+  [2, 'land', 844, 390, true, 'dark'],
 ];
 const pages = [];
 for (const [pi, vp, width, height, mobile, theme] of PAGES) {
