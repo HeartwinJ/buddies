@@ -1,23 +1,24 @@
 import type { GameMeta, GameModule } from './types.ts';
+import { backgammon } from './backgammon.ts';
 import { bingo } from './bingo.ts';
 import { blackjack } from './blackjack.ts';
-import { backgammon } from './backgammon.ts';
+import { blastzone } from './blastzone.ts';
 import { boomtown } from './boomtown.ts';
 import { checkers } from './checkers.ts';
 import { chess } from './chess.ts';
 import { crazyeights } from './crazyeights.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
-import { fakeout } from './fakeout.ts';
 import { emojiriddle } from './emojiriddle.ts';
+import { fakeout } from './fakeout.ts';
 import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gofish } from './gofish.ts';
 import { gomoku } from './gomoku.ts';
 import { hearts } from './hearts.ts';
 import { jigsaw } from './jigsaw.ts';
-import { liarsdice } from './liarsdice.ts';
 import { letterdash } from './letterdash.ts';
+import { liarsdice } from './liarsdice.ts';
 import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
@@ -35,6 +36,7 @@ import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
 import { tierclash } from './tierclash.ts';
+import { trails } from './trails.ts';
 import { withTurnTimer } from './turntimer.ts';
 import { yacht } from './yacht.ts';
 
@@ -43,43 +45,50 @@ import { yacht } from './yacht.ts';
  * Games with a `turnTimer` spec get the optional turn timer (see turntimer.ts).
  */
 export const GAMES: GameModule[] = ([
+  // Party games for the whole group
   jigsaw,
   draw,
   oddoneout,
   quiz,
   findmatch,
+  mindmeld,
+  onascale,
+  letterdash,
+  emojiriddle,
+  fakeout,
+  tierclash,
+  nightfall,
+  bingo,
+  // Real-time arcade
+  trails,
+  blastzone,
+  // Board & dice
   ludo,
   boomtown,
+  snakes,
+  yacht,
+  liarsdice,
+  // Cards
   gofish,
   rummy,
   president,
   poker,
+  crazyeights,
+  hearts,
+  blackjack,
+  memory,
+  // Two-player classics
+  chess,
+  checkers,
+  backgammon,
   fourinarow,
   tictactoe,
   dots,
   reversi,
   gomoku,
   mancala,
-  seabattle,
-  checkers,
-  memory,
-  snakes,
-  mindmeld,
-  onascale,
-  chess,
   morris,
-  liarsdice,
-  crazyeights,
-  nightfall,
-  bingo,
-  fakeout,
-  tierclash,
-  hearts,
-  blackjack,
-  backgammon,
-  yacht,
-  letterdash,
-  emojiriddle,
+  seabattle,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

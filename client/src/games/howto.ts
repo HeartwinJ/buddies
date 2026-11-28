@@ -624,4 +624,39 @@ export const HOW_TO: Record<string, HowTo> = {
       'Joining mid-game? You play from the next turn.',
     ],
   },
+
+  trails: {
+    goal: 'Be the last rider still moving — win enough rounds to take the match.',
+    steps: [
+      'Everyone rides a light cycle that never stops and leaves a solid wall of light in their colour behind it.',
+      'Turn left, right, up or down — but never straight back the way you came.',
+      'Hit the arena edge or any trail (yours included) and you’re out for the round. Two riders driving into the same spot both go out.',
+      'The last rider moving wins the round. A short countdown starts the next one, on a clean arena.',
+    ],
+    tips: [
+      'Keyboard: arrow keys or WASD. Phone: swipe on the arena (keep your finger down and swipe again to turn again), or use the on-screen pad.',
+      'Turns are queued, so a quick double tap makes a tight U-turn around a wall.',
+      'During the countdown an arrow shows which way everyone is heading; your own rider is circled.',
+      'Out of the round? You watch the rest of it. Joining a match that’s already going? You ride from the next round.',
+      'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Speed”: how fast the cycles move.',
+    ],
+  },
+
+  blastzone: {
+    goal: 'Be the last one standing in the arena — win enough rounds to take the match.',
+    steps: [
+      'Walk the grid between solid pillars and wooden crates. Drop a bomb where you stand; it goes off after about two seconds.',
+      'The blast shoots out in a cross. It stops at pillars, breaks the first crate in each direction, and sets off any bomb it reaches — chain reactions!',
+      'Anyone caught in the flames is out for the round, you included. You can step off your own bomb, but nobody can walk through a bomb.',
+      'Broken crates sometimes leave a power-up: 💣 one more bomb at a time, 🔥 a longer blast, 👟 faster feet. Walk over it to collect it.',
+      'The last player standing wins the round. If the time limit runs out, the arena walls close in from the edges until someone is left.',
+    ],
+    tips: [
+      'Keyboard: arrow keys or WASD to move (hold to keep walking), Space, Enter or X to drop a bomb. Phone: the pad and the bomb button.',
+      'Drop a bomb, then step around a corner — a pillar shields you from the blast.',
+      'Flames burn up power-ups lying on the floor, so grab them quickly.',
+      'Out of the round? You watch the rest of it. Joining a match that’s already going? You play from the next round.',
+      'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Arena closes in after”: how long a round runs before the walls start closing.',
+    ],
+  },
 };
