@@ -1,4 +1,4 @@
-// Screenshots the lobby footer with a game selected (desktop, phones, landscape; light and dark) and prints which
+// Screenshots the lobby footer with a game selected (desktop, phones, landscape) and prints which
 // option controls the lobby shows, e.g. to check conditional (showIf) options.
 // Usage: URL=http://localhost:3321 node scripts/screens-lobby-options.mjs [outDir] [gameId] [options-json]
 import { mkdirSync } from 'node:fs';
@@ -29,33 +29,30 @@ const VIEWPORTS = [
 ];
 const tag = Object.values(options).join('-') || 'default';
 await Promise.all(
-  VIEWPORTS.flatMap(([name, width, height, mobile]) =>
-    ['light', 'dark'].map(async (theme) => {
-      const ctx = await browser.newContext({
-        viewport: { width, height },
-        isMobile: mobile,
-        hasTouch: mobile,
-        deviceScaleFactor: mobile ? 2 : 1,
-        colorScheme: theme,
-      });
-      await ctx.addInitScript(
-        ([t]) => {
-          localStorage.setItem('buddies.token', t);
-          localStorage.setItem('buddies.name', 'Host');
-        },
-        [host.token],
-      );
-      const page = await ctx.newPage();
-      page.on('pageerror', (e) => console.error('page error', name, e.message));
-      await page.goto(`${URL}/r/${c.code}`);
-      await page.waitForSelector('.lobby-footer');
-      await page.waitForTimeout(500);
-      const labels = await page.$$eval('.lobby-options label > span:first-child', (els) => els.map((e) => e.textContent));
-      await page.locator('.lobby-footer').screenshot({ path: `${out}/lobby-${gameId}-${tag}-${name}-${theme}.png` });
-      if (name === 'desk' && theme === 'light') console.log('options shown:', labels.join(' | '));
-      await ctx.close();
-    }),
-  ),
+  VIEWPORTS.map(async ([name, width, height, mobile]) => {
+    const ctx = await browser.newContext({
+      viewport: { width, height },
+      isMobile: mobile,
+      hasTouch: mobile,
+      deviceScaleFactor: mobile ? 2 : 1,
+    });
+    await ctx.addInitScript(
+      ([t]) => {
+        localStorage.setItem('buddies.token', t);
+        localStorage.setItem('buddies.name', 'Host');
+      },
+      [host.token],
+    );
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => console.error('page error', name, e.message));
+    await page.goto(`${URL}/r/${c.code}`);
+    await page.waitForSelector('.lobby-footer');
+    await page.waitForTimeout(500);
+    const labels = await page.$$eval('.lobby-options label > span:first-child', (els) => els.map((e) => e.textContent));
+    await page.locator('.lobby-footer').screenshot({ path: `${out}/lobby-${gameId}-${tag}-${name}.png` });
+    if (name === 'desk') console.log('options shown:', labels.join(' | '));
+    await ctx.close();
+  }),
 );
 host.sock.close();
 guest.sock.close();

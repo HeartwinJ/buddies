@@ -1,20 +1,18 @@
 /* mancala */
 .mc {
-  --mc-wood: #c8915a;
-  --mc-wood-2: #b07a45;
-  --mc-edge: #8a5a2e;
-  --mc-hole: #8d5d31;
-  --mc-hole-2: #6f4521;
-  --mc-label: #fff6e8;
+  --mc-wood: #7d5634;
+  --mc-wood-2: #6a4728;
+  --mc-edge: #4b301a;
+  --mc-hole: #4f331c;
+  --mc-hole-2: #3a2412;
+  --mc-label: #f3e6d2;
 }
-/* Dark: an explicit dark choice, or system dark unless light was chosen. */
-.mc { --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a; --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2; }
 
 .mc-note {
   min-height: 1.6em; margin: -6px 0 12px; font-weight: 600; color: var(--muted); text-align: center;
 }
 .mc-note-hi {
-  color: var(--text); background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  color: var(--accent-text); background: var(--accent-soft);
   padding: 2px 12px; border-radius: 999px;
 }
 .mc-hint { margin-top: 12px; text-align: center; }

@@ -1,7 +1,7 @@
 // Screenshots Ludo mid-game (4 and 2 players) at phone portrait/landscape and desktop sizes.
 // Bots play random moves over sockets until it's the first bot's turn to pick a token; the browser
 // joins as that bot (same token). Also reports horizontal overflow and a game stage that needs scrolling.
-// Usage: URL=http://localhost:3112 node scripts/screens-ludo.mjs [outDir]
+// Usage: URL=http://localhost:3112 [VP=p390,desk] node scripts/screens-ludo.mjs [outDir]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
@@ -19,7 +19,7 @@ const VIEWPORTS = [
   { name: 'p360', mobile: true, width: 360, height: 740 },
   { name: 'land', mobile: true, width: 844, height: 390 },
   { name: 'desk', mobile: false, width: 1280, height: 800 },
-];
+].filter((vp) => !process.env.VP || process.env.VP.split(',').includes(vp.name));
 const NAMES = ['Alice', 'Bob', 'Carol', 'Dave'];
 
 const browser = await chromium.launch();

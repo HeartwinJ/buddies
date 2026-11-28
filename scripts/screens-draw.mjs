@@ -1,17 +1,16 @@
 // Draw & Guess end-to-end screenshots: 3 browser players (desktop drawer, phone portrait, phone landscape)
 // play a 1-round game: drawing, wrong / close / right guesses, the reveal, and the final podium.
 // Also reports horizontal overflow and checks the canvas reached the other players.
-// Usage: URL=http://localhost:3141 THEME=dark node scripts/screens-draw.mjs [outDir]
+// Usage: URL=http://localhost:3141 node scripts/screens-draw.mjs [outDir]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const URL = process.env.URL ?? 'http://localhost:3000';
-const theme = process.env.THEME === 'dark' ? 'dark' : 'light';
 const out = process.argv[2] ?? 'screens';
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
-const mk = async (opts) => (await browser.newContext({ colorScheme: theme, ...opts })).newPage();
+const mk = async (opts) => (await browser.newContext(opts)).newPage();
 const desk = await mk({ viewport: { width: 1280, height: 800 } });
 const phone = await mk({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const land = await mk({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -20,7 +19,7 @@ const names = { desk: 'Alice', phone: 'Bob', land: 'Carol' };
 let problems = 0;
 const shot = async (label) => {
   for (const [k, p] of Object.entries(pages)) {
-    await p.screenshot({ path: `${out}/draw-${theme}-${label}-${k}.png` });
+    await p.screenshot({ path: `${out}/draw-${label}-${k}.png` });
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     if (overflow) {
       problems++;
@@ -43,7 +42,7 @@ for (const k of ['phone', 'land']) {
 await desk.click('.game-card:has-text("Draw & Guess")');
 await desk.selectOption('label:has-text("Rounds") select', '1');
 await desk.waitForTimeout(300);
-await desk.screenshot({ path: `${out}/draw-${theme}-lobby-desk.png` });
+await desk.screenshot({ path: `${out}/draw-lobby-desk.png` });
 await desk.click('.lobby-footer button.btn-primary');
 for (const p of Object.values(pages)) await p.waitForSelector('.dg');
 await desk.waitForTimeout(400);

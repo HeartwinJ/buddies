@@ -17,7 +17,7 @@
   font-weight: 600; font-size: 0.88rem; line-height: 1;
 }
 .jg-btn:hover { background: var(--surface-2); }
-.jg-btn.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+.jg-btn.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--accent-text); }
 .jg-label { font-size: 0.85rem; }
 .jg-extras { display: contents; }
 .jg-more, .jg-menu, .jg-menu-only { display: none; }

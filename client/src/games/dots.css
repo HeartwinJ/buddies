@@ -2,15 +2,15 @@
 .dab-board {
   width: min(600px, 100cqw, calc(100cqh - 100px));
   aspect-ratio: 1; display: block; flex-shrink: 0;
-  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .dab-dot { fill: var(--text); }
 .dab-slot {
-  stroke: var(--border); stroke-width: 0.05; stroke-linecap: round;
+  stroke: var(--border-strong); stroke-width: 0.05; stroke-linecap: round;
   stroke-dasharray: 0.02 0.12;
 }
-.dab-board.can-play .dab-slot { stroke: color-mix(in srgb, var(--mine, var(--primary)) 30%, var(--border)); }
+.dab-board.can-play .dab-slot { stroke: color-mix(in srgb, var(--mine, var(--primary)) 35%, var(--border-strong)); }
 .dab-slot.hover {
   stroke: var(--mine, var(--primary)) !important; stroke-width: 0.1; stroke-dasharray: none; opacity: 0.55;
 }
@@ -27,7 +27,7 @@
 @keyframes dab-last { to { stroke-width: 0.11; } }
 .dab-hit { fill: transparent; cursor: pointer; }
 
-.dab-box rect { fill: color-mix(in srgb, var(--pc) 32%, var(--surface)); }
+.dab-box rect { fill: color-mix(in srgb, var(--pc) 32%, var(--surface-2)); }
 .dab-box text {
   fill: color-mix(in srgb, var(--pc) 75%, var(--text));
   font-size: 0.38px; font-weight: 800; pointer-events: none;

@@ -153,7 +153,7 @@ export class JigsawEngine {
   private ro: ResizeObserver;
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private hitCtx = document.createElement('canvas').getContext('2d')!;
-  private colors = { bg: '#1b1828', table: '#2a2540', frame: '#221e36', frameLine: 'rgba(255,255,255,0.35)' };
+  private colors = { bg: '#0b0c0f', table: '#191c22', frame: '#121419', frameLine: 'rgba(255,255,255,0.22)' };
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -1197,7 +1197,7 @@ export class JigsawEngine {
       const bmp = shadow ? a.shadow : a.img;
       if (bmp) drawBitmap(ctx, bmp);
       else if (!shadow) {
-        ctx.fillStyle = 'rgba(128,120,160,0.55)';
+        ctx.fillStyle = 'rgba(130,134,145,0.55)';
         ctx.fill(a.path);
       }
     }

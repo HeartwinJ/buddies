@@ -1,11 +1,9 @@
 /* Gomoku */
 .gk {
-  --gk-wood: #e7c991;
-  --gk-wood-edge: #d2ae6c;
-  --gk-line: #5d4724;
+  --gk-wood: #4a3c26;
+  --gk-wood-edge: #5c4b30;
+  --gk-line: #d8c49a;
 }
-/* Dark: an explicit dark choice, or system dark unless light was chosen. */
-.gk { --gk-wood: #4a3c26; --gk-wood-edge: #5c4b30; --gk-line: #d8c49a; }
 .gk-board {
   width: min(680px, 100cqw, calc(100cqh - 100px));
   aspect-ratio: 1; display: block; flex-shrink: 0;

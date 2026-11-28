@@ -33,6 +33,7 @@
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-primary:disabled { background: var(--surface-3); border-color: var(--border-strong); color: var(--text-3); opacity: 1; }
   .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
   .btn-ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
   .btn-lg { min-height: 48px; padding: 10px 20px; font-size: var(--fs-lg); }
