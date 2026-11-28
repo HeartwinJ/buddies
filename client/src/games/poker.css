@@ -1,9 +1,6 @@
 /* Poker (Texas Hold'em) */
 .pk { --pk-chip: #e0a800; }
-:root[data-theme='dark'] .pk { --pk-chip: #f2c94c; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .pk { --pk-chip: #f2c94c; }
-}
+.pk { --pk-chip: #f2c94c; }
 
 .pk-head { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: center; color: var(--muted); font-weight: 600; }
 .pk-head strong { color: var(--text); font-variant-numeric: tabular-nums; }

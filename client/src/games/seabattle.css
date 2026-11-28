@@ -12,10 +12,7 @@
   display: flex; flex-direction: column; align-items: center; width: 100%;
 }
 /* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .sb { --sb-water: #15294a; --sb-water-2: #1a3158; --sb-line: rgb(150 190 255 / 14%); --sb-hit: #ff6369; --sb-miss: #8fb0dd; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .sb { --sb-water: #15294a; --sb-water-2: #1a3158; --sb-line: rgb(150 190 255 / 14%); --sb-hit: #ff6369; --sb-miss: #8fb0dd; }
-}
+.sb { --sb-water: #15294a; --sb-water-2: #1a3158; --sb-line: rgb(150 190 255 / 14%); --sb-hit: #ff6369; --sb-miss: #8fb0dd; }
 
 .sb-status {
   display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;

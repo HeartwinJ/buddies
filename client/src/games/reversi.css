@@ -6,10 +6,7 @@
   --rv-white: #f7f6f2;
 }
 /* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
-}
+.rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
 
 .rv-note {
   min-height: 1.6em; margin: -6px 0 10px; font-weight: 600; color: var(--muted); text-align: center;

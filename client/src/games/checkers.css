@@ -7,10 +7,7 @@
   --ck-size: min(560px, calc(100cqw - 12px), calc(100cqh - 122px));
 }
 /* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
-}
+.ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
 
 .ck-status {
   display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;

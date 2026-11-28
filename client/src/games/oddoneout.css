@@ -11,10 +11,7 @@
   align-self: flex-start;
 }
 .oo > * { flex: none; }
-:root[data-theme='dark'] .oo { --oo-odd: #ff8a4c; --oo-ok: #5fd07a; --oo-card-a: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .oo { --oo-odd: #ff8a4c; --oo-ok: #5fd07a; --oo-card-a: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
-}
+.oo { --oo-odd: #ff8a4c; --oo-ok: #5fd07a; --oo-card-a: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
 
 .oo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .oo-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }

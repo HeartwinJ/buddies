@@ -10,15 +10,9 @@
   --pc-felt-2: #186641;
 }
 /* Dark: an explicit dark choice, or system dark unless light was chosen. Faces dim a little so they don't glare. */
-:root[data-theme='dark'] {
+:root {
   --pc-paper: #ebe8f3; --pc-edge: #4a4461; --pc-red: #c42a3b; --pc-black: #17142a;
   --pc-back-a: #6a52e8; --pc-back-b: #3b2aa8; --pc-felt: #17583a; --pc-felt-2: #124a30;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --pc-paper: #ebe8f3; --pc-edge: #4a4461; --pc-red: #c42a3b; --pc-black: #17142a;
-    --pc-back-a: #6a52e8; --pc-back-b: #3b2aa8; --pc-felt: #17583a; --pc-felt-2: #124a30;
-  }
 }
 
 .pc {

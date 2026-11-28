@@ -8,7 +8,7 @@ const svg = readFileSync(`${dir}/favicon.svg`, 'utf8');
 // solid background with the face scaled into the ~60% safe zone.
 const face = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<rect[^>]*\/>/, '');
 const square = (scale) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#7c5cff"/>` +
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#c66b3d"/>` +
   `<g transform="translate(32 33) scale(${scale}) translate(-32 -33)">${face}</g></svg>`;
 
 const jobs = [

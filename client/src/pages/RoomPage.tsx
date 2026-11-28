@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import { ActionIcon, Avatar, Button, Indicator, Loader, Paper, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconCheck, IconLink, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLogout, IconMessageCircle } from '@tabler/icons-react';
 import { getName, joinRoom, leaveRoom, setName, useNet } from '../net.ts';
 import { navigate, toast } from '../ui.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { Lobby } from '../components/Lobby.tsx';
 import { Sidebar } from '../components/Sidebar.tsx';
 import { GameView } from '../components/GameView.tsx';
-import { ThemeToggle } from '../components/ThemeToggle.tsx';
+import { Brand, BrandMark } from '../components/Brand.tsx';
+import { PlayerAvatar } from '../components/PlayerAvatar.tsx';
 
 export function RoomPage({ code }: { code: string }) {
   const [name, setNameState] = useState(getName());
   const [hasName, setHasName] = useState(!!getName());
   const [error, setError] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  // Wide screens: the side panel can be collapsed to give the game the whole width.
+  const [collapsed, setCollapsed] = useState(false);
+  const narrow = useMediaQuery('(max-width: 860px)', false) ?? false;
   const [focusPref, setFocusPref] = useState(false);
   const { room, kicked, chat } = useNet();
   const me = room?.you;
@@ -29,15 +36,17 @@ export function RoomPage({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, hasName]);
 
-  // Unread chat badge on the drawer toggle: messages from others since the drawer was last open
-  // (history received on joining counts as seen).
+  // Unread chat badge on the panel toggle: messages from others since the panel was last visible
+  // (history received on joining counts as seen). Focus mode always hides the panel behind the drawer.
+  const focusOn = focusPref && !!room && room.status !== 'lobby';
+  const panelVisible = drawer || (!narrow && !collapsed && !focusOn);
   const lastId = chat.length ? chat[chat.length - 1].id : 0;
   const [seenId, setSeenId] = useState(lastId);
   useEffect(() => {
-    if (drawer || seenId === 0 || lastId < seenId) setSeenId(lastId);
-  }, [drawer, lastId, seenId]);
+    if (panelVisible || seenId === 0 || lastId < seenId) setSeenId(lastId);
+  }, [panelVisible, lastId, seenId]);
   const fromOthers = (m: (typeof chat)[number]) => !!m.from && m.from !== me;
-  const unread = drawer ? 0 : chat.filter((m) => m.id > seenId && fromOthers(m)).length;
+  const unread = panelVisible ? 0 : chat.filter((m) => m.id > seenId && fromOthers(m)).length;
 
   // Unread count in the tab title while the tab is hidden.
   const [hiddenUnread, setHiddenUnread] = useState(0);
@@ -88,9 +97,10 @@ export function RoomPage({ code }: { code: string }) {
     return (
       <Centered>
         <h2>You were removed from the room</h2>
-        <button className="btn btn-primary btn-lg" onClick={() => navigate('/')}>
+        <p className="muted">The host took you out of room {code}. You can start your own any time.</p>
+        <Button size="md" fullWidth onClick={() => navigate('/')}>
           Home
-        </button>
+        </Button>
       </Centered>
     );
   }
@@ -98,10 +108,11 @@ export function RoomPage({ code }: { code: string }) {
   if (!hasName) {
     return (
       <Centered>
-        <img className="centered-logo" src="/favicon.svg" alt="" width={48} height={48} />
+        <BrandMark size={44} />
         <h2>
           Joining room <span className="code">{code}</span>
         </h2>
+        <p className="muted">Pick a nickname so your friends know who you are.</p>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -111,20 +122,19 @@ export function RoomPage({ code }: { code: string }) {
             setHasName(true);
           }}
         >
-          <label className="field">
-            <span>Your nickname</span>
-            <input
-              autoFocus
-              value={name}
-              maxLength={LIMITS.nameLength}
-              placeholder="e.g. Sam"
-              autoComplete="nickname"
-              onChange={(e) => setNameState(e.target.value)}
-            />
-          </label>
-          <button className="btn btn-primary btn-lg" type="submit">
+          <TextInput
+            label="Your nickname"
+            size="md"
+            autoFocus
+            value={name}
+            maxLength={LIMITS.nameLength}
+            placeholder="e.g. Sam"
+            autoComplete="nickname"
+            onChange={(e) => setNameState(e.currentTarget.value)}
+          />
+          <Button size="md" type="submit" fullWidth>
             Join
-          </button>
+          </Button>
         </form>
       </Centered>
     );
@@ -135,9 +145,9 @@ export function RoomPage({ code }: { code: string }) {
       <Centered>
         <h2>{error}</h2>
         <p className="muted">The room may have expired. Rooms close after a while once everyone has left.</p>
-        <button className="btn btn-primary btn-lg" onClick={() => navigate('/')}>
+        <Button size="md" fullWidth onClick={() => navigate('/')}>
           Home
-        </button>
+        </Button>
       </Centered>
     );
   }
@@ -145,6 +155,7 @@ export function RoomPage({ code }: { code: string }) {
   if (!room || room.code !== code)
     return (
       <Centered>
+        <Loader size="sm" />
         <p className="muted">Joining room {code}…</p>
       </Centered>
     );
@@ -154,31 +165,59 @@ export function RoomPage({ code }: { code: string }) {
     navigate('/');
   };
 
-  const focus = focusPref && room.status !== 'lobby';
+  const focus = focusOn;
   const toggleFocus = () => setFocusPref((f) => !f);
+  const togglePanel = () => (narrow ? setDrawer((d) => !d) : setCollapsed((c) => !c));
+  const panelLabel = `${narrow ? (drawer ? 'Hide' : 'Show') : collapsed ? 'Show' : 'Hide'} players and chat${unread ? ` (${unread} unread)` : ''}`;
+  const online = room.players.filter((p) => p.connected);
 
   return (
-    <div className={`room ${drawer ? 'drawer-open' : ''} ${focus ? 'focus' : ''}`}>
+    <div className={`room ${drawer ? 'drawer-open' : ''} ${focus ? 'focus' : ''} ${collapsed ? 'side-collapsed' : ''}`}>
       <BrowserFullscreen active={focus} onExit={() => setFocusPref(false)} />
       <header className="topbar">
-        <button className="brand" onClick={leave} title="Leave room and go home" aria-label="Buddies home (leaves the room)">
-          <img src="/favicon.svg" alt="" width={28} height={28} /> <span>Buddies</span>
-        </button>
-        <InviteButton code={code} />
+        <UnstyledButton className="brand" onClick={leave} title="Leave room and go home" aria-label="Buddies home (leaves the room)">
+          <Brand word={false} />
+        </UnstyledButton>
+        <div className="room-title">
+          <span className="room-title-label">Room</span>
+          <span className="code">{code}</span>
+        </div>
         <div className="spacer" />
-        <ThemeToggle />
-        <button
-          className="btn btn-ghost btn-icon drawer-toggle"
-          onClick={() => setDrawer((d) => !d)}
-          aria-label={unread ? `Players and chat (${unread} unread)` : 'Players and chat'}
-          aria-expanded={drawer}
-        >
-          <span aria-hidden>💬</span>
-          {unread > 0 && <span className="badge">{unread}</span>}
-        </button>
-        <button className="btn btn-ghost leave-btn" onClick={leave}>
-          Leave
-        </button>
+        <Avatar.Group className="topbar-avatars" spacing={6}>
+          {online.slice(0, 4).map((p) => (
+            <Tooltip key={p.id} label={p.id === room.you ? `${p.name} (you)` : p.name} withArrow>
+              <span>
+                <PlayerAvatar name={p.name} color={p.color} size={26} className="stacked" />
+              </span>
+            </Tooltip>
+          ))}
+          {online.length > 4 && (
+            <Avatar size={26} radius="xl" className="avatar-more">
+              +{online.length - 4}
+            </Avatar>
+          )}
+        </Avatar.Group>
+        <InviteButton code={code} />
+        <Tooltip label={panelLabel} withArrow>
+          <Indicator disabled={!unread} label={unread} size={16} offset={4} color="var(--accent)" className="panel-toggle-wrap">
+            <ActionIcon
+              variant={panelVisible ? 'light' : 'subtle'}
+              color={panelVisible ? undefined : 'gray'}
+              size={36}
+              className="panel-toggle"
+              onClick={togglePanel}
+              aria-label={panelLabel}
+              aria-expanded={panelVisible}
+            >
+              {narrow ? <IconMessageCircle size={20} /> : panelVisible ? <IconLayoutSidebarRightFilled size={20} /> : <IconLayoutSidebarRight size={20} />}
+            </ActionIcon>
+          </Indicator>
+        </Tooltip>
+        <Tooltip label="Leave room" withArrow>
+          <ActionIcon variant="subtle" color="gray" size={36} className="leave-btn" onClick={leave} aria-label="Leave room">
+            <IconLogout size={20} />
+          </ActionIcon>
+        </Tooltip>
       </header>
       <main className="room-main">{room.status === 'lobby' ? <Lobby room={room} /> : <GameView room={room} focus={{ on: focus, toggle: toggleFocus, openChat: () => setDrawer(true), unread }} />}</main>
       <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden />
@@ -242,20 +281,31 @@ function InviteButton({ code }: { code: string }) {
     }
   };
   return (
-    <button className={`room-code ${copied ? 'copied' : ''}`} onClick={copy} title="Copy invite link" aria-live="polite">
+    <Button
+      variant="default"
+      className={`invite ${copied ? 'copied' : ''}`}
+      onClick={copy}
+      title="Copy invite link"
+      aria-live="polite"
+      leftSection={copied ? <IconCheck size={16} /> : <IconLink size={16} />}
+    >
       {/* Both labels share one grid cell so the button keeps its width when the label swaps. */}
-      <span className="rc-label" aria-hidden={copied}>
-        <span className="muted">Room</span> <strong>{code}</strong> <span aria-hidden>🔗</span>
+      <span className="invite-label">
+        <span aria-hidden={copied} style={{ visibility: copied ? 'hidden' : undefined }}>
+          Invite
+        </span>
+        {copied && <span className="invite-copied">Copied</span>}
       </span>
-      {copied && <strong className="copied-text">✓ Copied!</strong>}
-    </button>
+    </Button>
   );
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
     <main className="centered">
-      <div className="card centered-card">{children}</div>
+      <Paper className="centered-card" radius="xl" withBorder>
+        {children}
+      </Paper>
     </main>
   );
 }

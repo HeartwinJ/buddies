@@ -8,10 +8,7 @@
   --mc-label: #fff6e8;
 }
 /* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .mc { --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a; --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .mc { --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a; --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2; }
-}
+.mc { --mc-wood: #7d5634; --mc-wood-2: #6a4728; --mc-edge: #4b301a; --mc-hole: #4f331c; --mc-hole-2: #3a2412; --mc-label: #f3e6d2; }
 
 .mc-note {
   min-height: 1.6em; margin: -6px 0 12px; font-weight: 600; color: var(--muted); text-align: center;

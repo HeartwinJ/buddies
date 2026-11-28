@@ -3,10 +3,7 @@
   --bt-board: #ebe7f7; --bt-cell: #ffffff; --bt-line: #d6cfea; --bt-bad: #d93848; --bt-center: #f3f0fb;
   width: min(1240px, 100%); display: flex; gap: 16px; align-items: flex-start;
 }
-:root[data-theme='dark'] .bt { --bt-board: #0f0d1a; --bt-cell: #221e35; --bt-line: #0f0d1a; --bt-center: #1a1729; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .bt { --bt-board: #0f0d1a; --bt-cell: #221e35; --bt-line: #0f0d1a; --bt-center: #1a1729; }
-}
+.bt { --bt-board: #0f0d1a; --bt-cell: #221e35; --bt-line: #0f0d1a; --bt-center: #1a1729; }
 
 .bt .muted { color: var(--muted); }
 .bt-small { font-size: 0.85rem; margin: 6px 0 0; }

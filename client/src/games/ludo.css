@@ -19,10 +19,7 @@
   --lu-size: min(640px, calc(100cqw - 12px), calc(100cqh - 150px));
 }
 /* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
-}
+.lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
 
 /* players */
 .lu-players {

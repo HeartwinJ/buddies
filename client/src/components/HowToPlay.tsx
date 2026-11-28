@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ActionIcon, Button, Modal, Tooltip } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconHelpCircle } from '@tabler/icons-react';
 import { GAME_BY_ID } from '../../../shared/games/registry.ts';
 import { HOW_TO } from '../games/howto.ts';
 import './howto.css';
@@ -9,89 +12,77 @@ export function HowToButton({ gameId, compact = false }: { gameId: string; compa
   if (!HOW_TO[gameId]) return null;
   return (
     <>
-      <button
-        type="button"
-        className={`btn btn-ghost ${compact ? 'btn-icon' : 'howto-btn'}`}
-        onClick={() => setOpen(true)}
-        aria-label="How to play"
-        title="How to play"
-      >
-        <span className="howto-q" aria-hidden>
-          ?
-        </span>
-        {!compact && <span>How to play</span>}
-      </button>
-      {open && <HowToDialog gameId={gameId} onClose={() => setOpen(false)} />}
+      {compact ? (
+        <Tooltip label="How to play" withArrow>
+          <ActionIcon variant="subtle" color="gray" size={36} onClick={() => setOpen(true)} aria-label="How to play">
+            <IconHelpCircle size={20} />
+          </ActionIcon>
+        </Tooltip>
+      ) : (
+        <Button variant="subtle" color="gray" className="howto-btn" aria-label="How to play" onClick={() => setOpen(true)} leftSection={<IconHelpCircle size={18} />}>
+          How to play
+        </Button>
+      )}
+      <HowToDialog gameId={gameId} opened={open} onClose={() => setOpen(false)} />
     </>
   );
 }
 
-function HowToDialog({ gameId, onClose }: { gameId: string; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+function HowToDialog({ gameId, opened, onClose }: { gameId: string; opened: boolean; onClose: () => void }) {
   const meta = GAME_BY_ID[gameId]?.meta;
   const h = HOW_TO[gameId];
-
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (!d.open) d.showModal();
-    const onCancel = (e: Event) => {
-      e.preventDefault();
-      onClose();
-    };
-    d.addEventListener('cancel', onCancel);
-    return () => d.removeEventListener('cancel', onCancel);
-  }, [onClose]);
+  // Phones: a bottom sheet instead of a centred dialog.
+  const phone = useMediaQuery('(max-width: 520px)') ?? false;
 
   return (
-    <dialog
-      ref={ref}
-      className="howto"
-      aria-labelledby="howto-title"
-      onClick={(e) => {
-        // Click on the backdrop (the dialog element itself, outside the panel) closes it.
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="howto-panel">
-        <header className="howto-head">
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      centered={!phone}
+      radius="xl"
+      size={560}
+      zIndex={400}
+      classNames={{ content: 'howto', inner: phone ? 'howto-inner-sheet' : undefined, body: 'howto-body-wrap', header: 'howto-head' }}
+      transitionProps={phone ? { transition: 'slide-up' } : undefined}
+      title={
+        <span className="howto-title">
           <span className="howto-icon" aria-hidden>
             {meta?.icon}
           </span>
-          <div>
-            <div className="howto-kicker">How to play</div>
-            <h2 id="howto-title">{meta?.name}</h2>
-          </div>
-          <button type="button" className="btn btn-ghost btn-icon howto-close" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
-        </header>
-        <div className="howto-body">
-          <p className="howto-goal">
-            <strong>Goal:</strong> {h.goal}
-          </p>
-          <ol className="howto-steps">
-            {h.steps.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ol>
-          {h.tips && h.tips.length > 0 && (
-            <>
-              <h3>Good to know</h3>
-              <ul className="howto-tips">
-                {h.tips.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-        <footer className="howto-foot">
-          <button type="button" className="btn btn-primary" onClick={onClose} autoFocus>
-            Got it
-          </button>
-        </footer>
+          <span>
+            <span className="howto-kicker">How to play</span>
+            <span id="howto-title" className="howto-name">
+              {meta?.name}
+            </span>
+          </span>
+        </span>
+      }
+    >
+      <div className="howto-body">
+        <p className="howto-goal">
+          <strong>Goal:</strong> {h.goal}
+        </p>
+        <ol className="howto-steps">
+          {h.steps.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ol>
+        {h.tips && h.tips.length > 0 && (
+          <>
+            <h3>Good to know</h3>
+            <ul className="howto-tips">
+              {h.tips.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
-    </dialog>
+      <footer className="howto-foot">
+        <Button onClick={onClose} data-autofocus>
+          Got it
+        </Button>
+      </footer>
+    </Modal>
   );
 }

@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { ActionIcon, Badge, Button, Indicator, Paper, Tooltip } from '@mantine/core';
+import { IconArrowBackUp, IconFlag, IconMaximize, IconMessageCircle, IconMinimize, IconVolume, IconVolumeOff } from '@tabler/icons-react';
+import { confirmAction } from './Confirm.tsx';
 import type { Ack, RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID } from '../../../shared/games/registry.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
@@ -15,18 +18,6 @@ function resign(): Promise<Ack> {
     socket.timeout(8000).emit('room:resign', (err: unknown, r: Ack) =>
       resolve(err ? { ok: false, error: 'Server did not respond' } : r),
     ),
-  );
-}
-
-function FullscreenIcon({ exit }: { exit: boolean }) {
-  // Four corner brackets: pointing outward to enter, inward to exit.
-  const d = exit
-    ? 'M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5'
-    : 'M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5';
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
   );
 }
 
@@ -94,63 +85,70 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
     <div className="game-view">
       <div className="game-bar">
         <h2>
-          <span aria-hidden>{meta?.icon}</span> <span className="game-bar-name">{meta?.name}</span>
+          <span className="game-bar-icon" aria-hidden>
+            {meta?.icon}
+          </span>
+          <span className="game-bar-name">{meta?.name}</span>
         </h2>
-        {!seated && <span className="chip">Spectating</span>}
+        {!seated && (
+          <Badge className="chip" variant="light" color="gray" radius="sm">
+            Spectating
+          </Badge>
+        )}
         <div className="spacer" />
         <TurnTimer clock={(game.view as { turnClock?: TurnClockView } | null)?.turnClock} room={room} />
         <HowToButton gameId={game.id} compact />
         {focus?.on && (
-          <button
-            className="btn btn-ghost btn-icon focus-chat"
-            onClick={focus.openChat}
-            aria-label={focus.unread ? `Players and chat (${focus.unread} unread)` : 'Players and chat'}
-            title="Players and chat"
-          >
-            <span aria-hidden>💬</span>
-            {focus.unread > 0 && <span className="badge">{focus.unread}</span>}
-          </button>
+          <Tooltip label="Players and chat" withArrow>
+            <Indicator disabled={!focus.unread} label={focus.unread} size={16} offset={4} color="var(--accent)">
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                className="focus-chat"
+                onClick={focus.openChat}
+                aria-label={focus.unread ? `Players and chat (${focus.unread} unread)` : 'Players and chat'}
+              >
+                <IconMessageCircle size={20} />
+              </ActionIcon>
+            </Indicator>
+          </Tooltip>
         )}
         {focus && (
-          <button
-            className="btn btn-ghost btn-icon"
-            onClick={focus.toggle}
-            aria-pressed={focus.on}
-            aria-label={focus.on ? 'Exit full screen' : 'Full screen'}
-            title={focus.on ? 'Exit full screen' : 'Full screen — hide everything but the game'}
-          >
-            <FullscreenIcon exit={focus.on} />
-          </button>
+          <Tooltip label={focus.on ? 'Exit full screen' : 'Full screen'} withArrow>
+            <ActionIcon variant="subtle" color="gray" size={36} onClick={focus.toggle} aria-pressed={focus.on} aria-label={focus.on ? 'Exit full screen' : 'Full screen'}>
+              {focus.on ? <IconMinimize size={20} /> : <IconMaximize size={20} />}
+            </ActionIcon>
+          </Tooltip>
         )}
-        <button
-          className="btn btn-ghost btn-icon"
-          onClick={() => setMuted(!muted)}
-          title={muted ? 'Sound off — click to unmute' : 'Sound on — click to mute'}
-          aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-          aria-pressed={muted}
-        >
-          {muted ? '🔇' : '🔊'}
-        </button>
+        <Tooltip label={muted ? 'Sound off' : 'Sound on'} withArrow>
+          <ActionIcon variant="subtle" color="gray" size={36} onClick={() => setMuted(!muted)} aria-label={muted ? 'Unmute sounds' : 'Mute sounds'} aria-pressed={muted}>
+            {muted ? <IconVolumeOff size={20} /> : <IconVolume size={20} />}
+          </ActionIcon>
+        </Tooltip>
         {canResign && (
-          <button
-            className="btn btn-ghost game-bar-resign"
+          <Button
+            variant="subtle"
+            color="gray"
+            className="game-bar-resign"
+            leftSection={<IconFlag size={16} />}
             title="Resign this game"
             onClick={async () => {
-              if (!confirm('Resign this game? Your opponent will get the win.')) return;
+              if (!(await confirmAction({ title: 'Resign this game?', message: 'Your opponent will get the win.', confirmLabel: 'Resign', danger: true }))) return;
               const r = await resign();
               if (!r.ok) toast(r.error);
             }}
           >
-            <span aria-hidden>🏳️</span>
             <span className="game-bar-label">Resign</span>
-          </button>
+          </Button>
         )}
         {isHost && (
-          <button
-            className="btn btn-ghost"
+          <Button
+            variant="default"
             title="Back to lobby"
+            leftSection={<IconArrowBackUp size={16} />}
             onClick={async () => {
-              if (room.status === 'playing' && !confirm('End this game and go back to the lobby?')) return;
+              if (room.status === 'playing' && !(await confirmAction({ title: 'End this game?', message: 'Everyone goes back to the lobby.', confirmLabel: 'End game' }))) return;
               const r = await backToLobby();
               if (!r.ok) toast(r.error);
             }}
@@ -159,7 +157,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
             <span className="game-bar-short" aria-hidden>
               Lobby
             </span>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -180,7 +178,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
       </div>
 
       {result && (
-        <div className={`result-bar card ${iWon ? 'won' : ''}`} role="status">
+        <Paper className={`result-bar ${iWon ? 'won' : ''}`} role="status" radius="lg" withBorder>
           {iWon && (
             <div className="confetti" aria-hidden>
               {CONFETTI.map((i) => (
@@ -195,23 +193,22 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
           <div className="spacer" />
           <div className="result-actions">
             {(seated || isHost) && (
-              <button
-                className="btn btn-primary"
+              <Button
                 onClick={async () => {
                   const r = await rematch();
                   if (!r.ok) toast(r.error);
                 }}
               >
                 Play again
-              </button>
+              </Button>
             )}
             {isHost && (
-              <button className="btn" onClick={() => backToLobby()}>
+              <Button variant="default" onClick={() => backToLobby()}>
                 Lobby
-              </button>
+              </Button>
             )}
           </div>
-        </div>
+        </Paper>
       )}
     </div>
   );
