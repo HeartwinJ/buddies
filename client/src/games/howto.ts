@@ -339,4 +339,23 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  backgammon: {
+    goal: 'Be the first to move all fifteen of your checkers into your home board and bear them off.',
+    steps: [
+      'To start, each player rolls one die — the higher die goes first and plays both numbers (ties roll again).',
+      'On your turn press Roll. Each die moves one checker that many points, always towards your home board (bottom right). Doubles are played four times.',
+      'Tap a checker to see where it can go, then tap a highlighted point. A point holding two or more of your opponent’s checkers is blocked.',
+      'Land on a single opposing checker (a blot) to hit it: it goes to the bar and must re-enter in your home board before that player can move anything else.',
+      'You must use both dice if you can. If only one can be played, you must play the larger one when possible.',
+      'Once all your checkers are home, bear them off: a die takes off a checker from that point, and a higher die may take one from your highest point.',
+      'Undo takes back moves until you press Done to end your turn.',
+    ],
+    tips: [
+      'Winning while your opponent has borne off nothing is a gammon (2 points); if they still have a checker on the bar or in your home board it’s a backgammon (3 points).',
+      'Keep your checkers in pairs to avoid being hit, and build a wall of blocked points in front of your opponent’s back checkers.',
+      'The pip counts above the board show how far each side still has to go.',
+      'Turn timer (optional): when time runs out, the dice are rolled and a random legal move is played for you.',
+    ],
+  },
 };

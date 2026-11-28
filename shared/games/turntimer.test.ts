@@ -105,9 +105,9 @@ describe('option', () => {
     const p = plain as GameModule<S>;
     expect(withTurnTimer(p)).toBe(p);
   });
-  it('registry: the eight turn-based games have the option', () => {
+  it('registry: the turn-based games have the option', () => {
     const timed = GAMES.filter((g) => g.meta.options?.some((o) => o.key === TURN_TIMER_KEY)).map((g) => g.meta.id).sort();
-    expect(timed).toEqual(['boomtown', 'gofish', 'ludo', 'memory', 'poker', 'president', 'rummy', 'snakes']);
+    expect(timed).toEqual(['backgammon', 'boomtown', 'gofish', 'ludo', 'memory', 'poker', 'president', 'rummy', 'snakes']);
   });
 });
 

@@ -1,4 +1,5 @@
 import type { GameMeta, GameModule } from './types.ts';
+import { backgammon } from './backgammon.ts';
 import { boomtown } from './boomtown.ts';
 import { checkers } from './checkers.ts';
 import { dots } from './dots.ts';
@@ -48,6 +49,7 @@ export const GAMES: GameModule[] = ([
   checkers,
   memory,
   snakes,
+  backgammon,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

@@ -1,4 +1,5 @@
 import type { GameComponent } from './types.ts';
+import { Backgammon } from './Backgammon.tsx';
 import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
 import { Dots } from './Dots.tsx';
@@ -23,6 +24,7 @@ import { TicTacToe } from './TicTacToe.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
+  backgammon: Backgammon,
   boomtown: Boomtown,
   checkers: Checkers,
   dots: Dots,
