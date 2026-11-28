@@ -1,0 +1,150 @@
+/* Bingo */
+.bg {
+  --bg-B: var(--danger);
+  --bg-I: var(--warning);
+  --bg-N: var(--text-2);
+  --bg-G: var(--success);
+  --bg-O: var(--accent);
+  container-type: inline-size;
+  width: 100%; max-width: 1100px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px;
+  align-self: flex-start;
+}
+.bg > * { flex: none; }
+.bg .col-B { --lc: var(--bg-B); }
+.bg .col-I { --lc: var(--bg-I); }
+.bg .col-N { --lc: var(--bg-N); }
+.bg .col-G { --lc: var(--bg-G); }
+.bg .col-O { --lc: var(--bg-O); }
+.bg-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
+
+/* ---------- ball stage ---------- */
+.bg-stage { display: flex; align-items: center; gap: 16px; padding: 14px 16px; flex-wrap: wrap; }
+.bg-tube { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bg-prev { display: flex; gap: 6px; align-items: center; }
+.bg-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 200px; }
+.bg-status { font-size: 1.1rem; }
+.bg-call { align-self: flex-start; margin-top: 4px; }
+
+.bg-ball {
+  --sz: 88px;
+  width: var(--sz); height: var(--sz); border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--lc, var(--text-3)) 55%, #fff) 0%, var(--lc, var(--text-3)) 45%, color-mix(in srgb, var(--lc, var(--text-3)) 55%, #000) 100%);
+  box-shadow: inset -4px -6px 12px rgba(0, 0, 0, 0.35), var(--sh-2);
+}
+.bg-ball.bg-sm { --sz: 42px; box-shadow: inset -2px -3px 6px rgba(0, 0, 0, 0.35); }
+.bg-ball.empty { --lc: var(--surface-3); color: var(--text-3); font-size: 1.6rem; font-weight: 800; }
+.bg-ball-face {
+  width: 62%; height: 62%; border-radius: 50%; background: #f5f2ee; color: #16130f;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+}
+.bg-ball.empty .bg-ball-face { background: var(--surface-2); color: var(--text-3); }
+.bg-ball-l { font-size: calc(var(--sz) * 0.14); font-weight: 800; }
+.bg-ball-n { font-size: calc(var(--sz) * 0.26); font-weight: 900; font-variant-numeric: tabular-nums; }
+.bg-ball.bg-sm .bg-ball-l { display: none; }
+.bg-ball.bg-sm .bg-ball-n { font-size: 0.85rem; }
+.bg-ball.fresh { animation: bg-drop 0.75s cubic-bezier(0.25, 1.4, 0.45, 1) both; }
+.bg-ball.fresh .bg-ball-face { animation: bg-spin 0.75s ease-out both; }
+@keyframes bg-drop {
+  0% { transform: translate(-60px, -40px) scale(0.4); opacity: 0; }
+  60% { transform: translate(0, 0) scale(1.08); opacity: 1; }
+}
+@keyframes bg-spin { from { transform: rotate(-200deg); } }
+.bg-prev .bg-ball { animation: bg-slide 0.45s var(--ease) both; }
+@keyframes bg-slide { from { transform: translateX(-24px); opacity: 0.2; } }
+
+/* ---------- layout ---------- */
+.bg-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.bg-mine, .bg-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@container (min-width: 760px) {
+  .bg-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+}
+
+/* ---------- cards ---------- */
+.bg-cards { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+@container (min-width: 760px) {
+  .bg-cards.n2, .bg-cards.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.bg-card { padding: 10px; width: 100%; max-width: 420px; }
+.bg-cards.n1 .bg-card { max-width: 460px; }
+.bg-card-head, .bg-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.bg-card-head { margin-bottom: 6px; }
+.bg-card-head span {
+  text-align: center; font-weight: 900; font-size: 1.2rem; color: var(--on-accent); border-radius: var(--r-sm);
+  background: var(--lc); padding: 2px 0;
+}
+.bg-cell {
+  position: relative; aspect-ratio: 1; min-height: 40px; border-radius: var(--r-sm); padding: 0;
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+  font: inherit; font-weight: 800; font-size: clamp(1rem, 4.5cqw, 1.45rem); font-variant-numeric: tabular-nums;
+  display: grid; place-items: center; cursor: pointer; touch-action: manipulation; overflow: hidden;
+  transition: background var(--dur-fast), transform 0.08s;
+}
+.bg-cell:hover:not(:disabled) { background: var(--surface-3); }
+.bg-cell:active:not(:disabled) { transform: scale(0.94); }
+.bg-cell:disabled { cursor: default; }
+.bg-cell .bg-num { position: relative; z-index: 1; }
+.bg-cell.free { background: var(--accent-soft); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.bg-dab {
+  position: absolute; inset: 12%; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent) 60%);
+  opacity: 0.85; animation: bg-dab 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.bg-cell.on .bg-num { color: var(--on-accent); }
+.bg-cell.free .bg-num { color: var(--accent-text); }
+@keyframes bg-dab { from { transform: scale(0.2); opacity: 0; } }
+.bg-cell.win { box-shadow: 0 0 0 2px var(--success); }
+.bg-cell.win .bg-dab { background: var(--success); }
+
+.bg-shout {
+  align-self: center; width: min(100%, 420px); min-height: 60px; border-radius: var(--r-lg); cursor: pointer;
+  border: 0; font: inherit; font-size: 1.6rem; font-weight: 900; letter-spacing: 0.08em;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 0 color-mix(in srgb, var(--accent) 55%, #000);
+  transition: transform 0.08s, box-shadow 0.08s, background var(--dur-fast);
+  touch-action: manipulation;
+}
+.bg-shout:hover:not(:disabled) { background: var(--accent-hover); }
+.bg-shout:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+.bg-shout:disabled { cursor: not-allowed; }
+.bg-shout.locked { background: var(--danger-soft); color: var(--danger); box-shadow: none; font-size: 1.1rem; }
+.bg-shout.won { background: var(--success-soft); color: var(--success); box-shadow: none; font-size: 1.2rem; }
+.bg-penalty { margin: 0; text-align: center; color: var(--danger); font-size: 0.9rem; }
+.bg-watch { padding: 16px; }
+
+/* ---------- called board ---------- */
+.bg-board { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.bg-board-row { display: grid; grid-template-columns: 26px repeat(15, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.bg-board-l { font-weight: 900; color: var(--lc); text-align: center; }
+.bg-board-n {
+  font-size: 0.68rem; font-weight: 700; text-align: center; padding: 3px 0; border-radius: 4px;
+  color: var(--text-3); background: var(--surface-2); font-variant-numeric: tabular-nums;
+}
+.bg-board-n.on { background: color-mix(in srgb, var(--lc) 75%, var(--surface-2)); color: var(--bg, #000); }
+.bg-board-n.last { outline: 2px solid var(--text); animation: bg-flash 1s ease-out; }
+@keyframes bg-flash { 0% { transform: scale(1.6); } }
+
+.bg-feed { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
+.bg-feed-item.false { color: var(--text-2); }
+.bg-feed-item.bingo { font-weight: 700; }
+
+/* ---------- winners ---------- */
+.bg-winners { padding: 14px 16px; background: linear-gradient(120deg, var(--accent-soft), var(--surface-1) 70%); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); animation: bg-pop 0.5s var(--ease) both; }
+@keyframes bg-pop { from { transform: scale(0.96); opacity: 0; } }
+.bg-winners h3 { margin: 0 0 10px; font-size: 1.4rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+.bg-winners p { margin: 0; }
+.bg-win-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.bg-win { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--pc) 50%, var(--border)); }
+.bg-win strong { color: var(--pc); }
+.bg-mini { display: grid; grid-template-columns: repeat(5, 26px); gap: 2px; }
+.bg-mini span { font-size: 0.7rem; text-align: center; padding: 3px 0; border-radius: 4px; background: var(--surface-3); color: var(--text-2); }
+.bg-mini span.on { background: var(--success); color: var(--bg); font-weight: 800; }
+
+@media (max-width: 480px) {
+  .bg-ball { --sz: 72px; }
+  .bg-ball.bg-sm { --sz: 34px; }
+  .bg-stage { gap: 10px; padding: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-ball.fresh, .bg-ball.fresh .bg-ball-face, .bg-prev .bg-ball, .bg-dab, .bg-board-n.last, .bg-winners { animation: none; }
+}

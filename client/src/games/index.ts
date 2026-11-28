@@ -1,4 +1,5 @@
 import type { GameComponent } from './types.ts';
+import { Bingo } from './Bingo.tsx';
 import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
 import { Chess } from './Chess.tsx';
@@ -16,6 +17,7 @@ import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
 import { MindMeld } from './MindMeld.tsx';
 import { Morris } from './Morris.tsx';
+import { Nightfall } from './Nightfall.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
 import { OnAScale } from './OnAScale.tsx';
 import { Poker } from './Poker.tsx';
@@ -29,6 +31,7 @@ import { TicTacToe } from './TicTacToe.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
+  bingo: Bingo,
   boomtown: Boomtown,
   checkers: Checkers,
   chess: Chess,
@@ -46,6 +49,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   memory: Memory,
   mindmeld: MindMeld,
   morris: Morris,
+  nightfall: Nightfall,
   oddoneout: OddOneOut,
   onascale: OnAScale,
   poker: Poker,

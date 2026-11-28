@@ -447,4 +447,41 @@ export const HOW_TO: Record<string, HowTo> = {
       'With the turn timer on, a player who runs out of time plays a matching card (saving 8s for last) or draws.',
     ],
   },
+
+  nightfall: {
+    goal: 'Village: find and banish every Shade. Shades: thin the village until you match their numbers. Trickster: get yourself banished.',
+    steps: [
+      'Everyone gets a secret role card — tap it to peek. Shades learn who their fellow Shades are.',
+      'Night: the Shades secretly agree on one player to take (a majority of the living Shades must pick the same person; they can whisper privately). The Stargazer reads one player to learn if they are a Shade. The Warden shields one player from the Shades.',
+      'Day: the village learns who (if anyone) was taken. Discuss in the room chat until the timer runs out, or until every living player is ready.',
+      'Vote: each living player votes to banish someone, or to spare everyone. The single most-voted player is banished; a tie (or "spare" winning) banishes nobody.',
+      'The village wins when no Shades remain. The Shades win once they are as many as everyone else still alive.',
+    ],
+    tips: [
+      'Role counts scale with the number of players: 1 Shade for 5–6 players, 2 for 7–9, 3 for 10–12. The lobby shows the exact line-up.',
+      'Options: Stargazer, Warden and Trickster (6+ players) can each be turned on or off. The Warden can’t shield the same player two nights in a row; the Stargazer sees the Trickster as harmless.',
+      '“Reveal roles of the fallen”: when on, a player’s role is shown when they are taken or banished.',
+      'Night, discussion and vote timers are lobby options; the host can skip the role reveal, the discussion and the verdict.',
+      'The fallen see nothing new — no peeking at night choices. Please don’t give hints in the chat!',
+      'People who join mid-game watch until the next game.',
+    ],
+  },
+  bingo: {
+    goal: 'Be the first to complete the winning pattern on your card and call Bingo!',
+    steps: [
+      'Everyone gets their own unique 5×5 card: B 1–15, I 16–30, N 31–45, G 46–60, O 61–75, with a free star in the middle.',
+      'Balls are drawn one at a time. The newest ball drops in at the top; the board shows every number called so far.',
+      'Tap a number on your card to daub it once it has been called (tap again to un-daub).',
+      'When your daubs complete the pattern, press BINGO! The server checks your card — a good claim wins.',
+      'Anyone else who completes the pattern on the same ball has a few seconds to claim too, and shares the win.',
+    ],
+    tips: [
+      'A false Bingo locks you out of calling for a few seconds — check your daubs first.',
+      'Option “To win”: any full row, column or diagonal; the four corners; or the full house (every square).',
+      'Option “Cards each”: play 1, 2 or 3 cards at once.',
+      'Option “Caller”: balls are called automatically every 4, 6 or 8 seconds, or the host calls each ball with a button.',
+      'Option “Auto-daub”: called numbers are daubed for you — you only need to shout Bingo.',
+      'Late arrivals get a fresh card and can join straight in.',
+    ],
+  },
 };
