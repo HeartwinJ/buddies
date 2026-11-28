@@ -62,7 +62,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
   let resultText = '';
   if (result) {
     if (result.draw) resultText = 'It’s a draw!';
-    else if (coopWin) resultText = 'You did it together! 🎉';
+    else if (coopWin) resultText = seated ? 'You did it together! 🎉' : `${result.winners.map(nameOf).join(' & ')} did it together! 🎉`;
     else if (result.winners.includes(room.you)) resultText = 'You win! 🎉';
     else resultText = `${result.winners.map(nameOf).join(' & ')} wins`;
   }

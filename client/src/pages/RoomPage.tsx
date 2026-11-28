@@ -20,7 +20,7 @@ export function RoomPage({ code }: { code: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const narrow = useMediaQuery('(max-width: 860px)', false) ?? false;
   const [focusPref, setFocusPref] = useState(false);
-  const { room, kicked, chat } = useNet();
+  const { room, kicked, chat, historyRev } = useNet();
   const me = room?.you;
 
   useEffect(() => {
@@ -42,8 +42,13 @@ export function RoomPage({ code }: { code: string }) {
   const panelVisible = drawer || (!narrow && !collapsed && !focusOn);
   const lastId = chat.length ? chat[chat.length - 1].id : 0;
   const [seenId, setSeenId] = useState(lastId);
+  // History received on (re)joining counts as read.
   useEffect(() => {
-    if (panelVisible || seenId === 0 || lastId < seenId) setSeenId(lastId);
+    setSeenId(lastId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyRev]);
+  useEffect(() => {
+    if (panelVisible || lastId < seenId) setSeenId(lastId);
   }, [panelVisible, lastId, seenId]);
   const fromOthers = (m: (typeof chat)[number]) => !!m.from && m.from !== me;
   const unread = panelVisible ? 0 : chat.filter((m) => m.id > seenId && fromOthers(m)).length;
