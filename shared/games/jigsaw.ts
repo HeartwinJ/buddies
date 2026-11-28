@@ -44,9 +44,10 @@ export function rotVec(x: number, y: number, rot: number): [number, number] {
 }
 
 /**
- * Clamp a group origin so the group stays on the table: every piece centre of the group must lie
- * inside the table rectangle (pieces may overhang its edge by half a piece; see `tableArea`).
- * `b` = cell bounds [minC, minR, maxC, maxR].
+ * Clamp a group origin so the group can't leave the table: at least the piece centres nearest the
+ * table (the group's inner-most column / row) stay inside the table rectangle. A single piece keeps its
+ * centre on the table; a bigger group may hang mostly off an edge, which lets players shove a finished
+ * chunk aside to make room. `b` = cell bounds [minC, minR, maxC, maxR].
  */
 export function clampGroupOrigin(
   T: { x: number; y: number; w: number; h: number },
