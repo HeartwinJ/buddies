@@ -1,0 +1,84 @@
+/* Hearts */
+.hr-head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: center; }
+.hr-info { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.hr-info strong { color: var(--text); }
+.hr-scores { display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: center; font-size: 0.88rem; }
+.hr-score { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.hr-score b { font-variant-numeric: tabular-nums; }
+.hr-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); flex: none; }
+.hr-pts { color: #ec7c89; font-variant-numeric: tabular-nums; }
+
+.hr-felt { flex-direction: column; gap: 10px; }
+
+/* Trick: a compass with you at the bottom. */
+.hr-trick {
+  display: grid; width: min(440px, 100%);
+  grid-template-columns: 1fr auto 1fr; grid-template-rows: auto auto auto;
+  grid-template-areas: '. top .' 'left center right' '. bottom .';
+  align-items: center; justify-items: center; gap: 4px 10px;
+}
+.hr-trick.hr-n3 { grid-template-areas: 'left center right' 'left bottom right'; grid-template-rows: auto auto; }
+.hr-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.hr-top { grid-area: top; }
+.hr-left { grid-area: left; }
+.hr-right { grid-area: right; }
+.hr-bottom { grid-area: bottom; }
+.hr-center { grid-area: center; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 72px; }
+.hr-empty {
+  display: block; width: 60px; height: 84px; border-radius: 6px;
+  border: 2px dashed rgb(255 255 255 / 22%);
+}
+.hr-slot.turn .hr-empty { border-color: var(--pc); border-style: solid; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 30%, transparent); }
+.hr-slot.win .pc { box-shadow: 0 0 0 3px var(--accent), 0 4px 14px rgb(0 0 0 / 35%); }
+.hr-by {
+  font-size: 0.78rem; font-weight: 700; color: rgb(255 255 255 / 88%); max-width: 12ch;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hr-by::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--pc); margin-right: 4px; vertical-align: 0.05em; }
+.hr-lead { opacity: 0.7; font-weight: 600; }
+.hr-broken { font-size: 1.8rem; line-height: 1; color: rgb(255 255 255 / 25%); transition: color 0.3s; }
+.hr-broken.on { color: #e0485a; text-shadow: 0 0 10px rgb(224 72 90 / 45%); }
+.hr-center-txt { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: rgb(255 255 255 / 65%); }
+
+/* Pass */
+.hr-pass { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.hr-pass-title { font-weight: 800; font-size: 1.1rem; }
+.hr-pass-who { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.hr-pass-chip { padding: 3px 10px; border-radius: 999px; background: rgb(0 0 0 / 22%); font-size: 0.85rem; font-weight: 700; opacity: 0.75; }
+.hr-pass-chip.done { opacity: 1; background: rgb(255 255 255 / 16%); }
+.hr-pass-mine { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; font-weight: 700; }
+.hr-pass-mine .pc-row { gap: 3px; }
+
+/* Score table */
+.hr-felt.scores { align-items: stretch; }
+.hr-table-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; overflow-x: auto; }
+.hr-table { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: min(420px, 100%); }
+.hr-table th, .hr-table td { padding: 5px 10px; text-align: center; }
+.hr-table thead th { font-size: 0.85rem; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+.hr-table thead th.me { text-decoration: underline; text-underline-offset: 3px; }
+.hr-table tbody th, .hr-table tfoot th { font-size: 0.78rem; font-weight: 700; color: rgb(255 255 255 / 65%); text-align: left; }
+.hr-table tbody tr { border-top: 1px solid rgb(255 255 255 / 10%); }
+.hr-table tbody tr.last { background: rgb(0 0 0 / 16%); }
+.hr-table td.moon { font-weight: 800; }
+.hr-table tfoot tr { border-top: 2px solid rgb(255 255 255 / 30%); }
+.hr-table tfoot td { font-weight: 900; font-size: 1.05rem; }
+.hr-table tfoot td.best { color: #ffe08a; }
+.hr-moon { font-weight: 800; }
+
+.hr-secs { font-variant-numeric: tabular-nums; font-weight: 800; }
+.hr-next { color: var(--text-2); align-self: center; }
+.hr-mine.turn { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.hr-got { color: var(--accent-text); }
+
+@media (max-width: 600px) {
+  .hr-head { font-size: 0.85rem; }
+  .hr-empty { width: 44px; height: 62px; }
+  .hr-trick .pc-md { --pc-w: 50px; }
+  .hr-table th, .hr-table td { padding: 4px 6px; }
+  .hr-center { min-width: 56px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .hr-trick .pc-md { --pc-w: 42px; }
+  .hr-empty { width: 42px; height: 59px; }
+  .hr-head { font-size: 0.85rem; }
+}

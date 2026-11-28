@@ -339,4 +339,21 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  hearts: {
+    goal: 'Take as few points as possible — the lowest score when someone reaches the target wins.',
+    steps: [
+      'Each hand starts with a pass: pick 3 cards to give away. The direction rotates left, right, across, then a hold hand with no pass (3 players: left, right, hold). Nobody sees the cards move until everyone has chosen.',
+      'Whoever holds the 2♣ leads it. Going round, everyone plays one card — you must follow the suit led if you can.',
+      'The highest card of the suit led takes the trick and leads the next one. Tap a card to pick it, then tap it again (or press Play).',
+      'You can’t lead a heart until one has been played on an earlier trick (hearts are “broken”), unless you only have hearts left. No hearts or Q♠ on the very first trick unless you have nothing else.',
+      'When the cards run out, each heart you took scores 1 point and the Q♠ scores 13.',
+    ],
+    tips: [
+      'Shoot the moon: take every heart and the Q♠ (all 26 points) and you score 0 while everyone else gets 26.',
+      'With 3 players the 2♦ is taken out so everyone gets 17 cards.',
+      'Option “Play to”: the game ends when someone reaches 50 or 100 points.',
+      'Turn timer (optional): when it runs out you pass your 3 highest cards, or play your lowest legal card.',
+    ],
+  },
 };
