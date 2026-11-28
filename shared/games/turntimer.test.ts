@@ -107,7 +107,7 @@ describe('option', () => {
   });
   it('registry: the turn-based games have the option', () => {
     const timed = GAMES.filter((g) => g.meta.options?.some((o) => o.key === TURN_TIMER_KEY)).map((g) => g.meta.id).sort();
-    expect(timed).toEqual(['boomtown', 'gofish', 'hearts', 'ludo', 'memory', 'poker', 'president', 'rummy', 'snakes']);
+    expect(timed).toEqual(['blackjack', 'boomtown', 'gofish', 'hearts', 'ludo', 'memory', 'poker', 'president', 'rummy', 'snakes']);
   });
 });
 

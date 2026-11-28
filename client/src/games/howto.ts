@@ -356,4 +356,23 @@ export const HOW_TO: Record<string, HowTo> = {
       'Turn timer (optional): when it runs out you pass your 3 highest cards, or play your lowest legal card.',
     ],
   },
+
+  blackjack: {
+    goal: 'Finish with the most chips — beat the dealer by getting closer to 21 without going over.',
+    steps: [
+      'Everyone starts with 1,000 chips (play chips only). Each hand starts with a betting round: tap the chips to build your bet and press Bet. Everyone bets at the same time; anyone who hasn’t bet when the timer runs out bets the minimum (10).',
+      'You and the dealer get two cards; one of the dealer’s cards stays face down. Number cards count their value, J/Q/K count 10, an ace counts 1 or 11.',
+      'In seat order, play your hand: Hit for another card, Stand to stop, Double to double your bet and take exactly one more card, or Split a pair into two hands (once per hand; split aces get one card each).',
+      'Go over 21 and you bust — you lose your bet straight away. Then the dealer turns over the hidden card and draws until reaching 17 or more.',
+      'Beat the dealer (or the dealer busts) and you win your bet back plus the same again. A tie is a push — you get your bet back. A blackjack (an ace and a ten-card as your first two cards) pays 3 to 2.',
+    ],
+    tips: [
+      'If the dealer shows an ace or a ten-card, they check for blackjack first — if they have it, the hand ends at once.',
+      'A broke player sits out the remaining hands. The game also ends early when everyone is broke.',
+      'Option “Hands”: how many hands the game lasts (5, 10 or 20).',
+      'Option “Decks in the shoe”: 1, 4 or 6 decks; the shoe is reshuffled when it runs low.',
+      'Option “Dealer on soft 17”: whether the dealer stands or hits on a soft 17 (17 counting an ace as 11).',
+      'Turn timer (optional): when it runs out on your turn, you stand.',
+    ],
+  },
 };
