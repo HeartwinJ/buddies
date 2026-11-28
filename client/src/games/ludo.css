@@ -4,11 +4,11 @@
   --lu-c1: #2fa36b;
   --lu-c2: #f2b705;
   --lu-c3: #3b82f6;
-  --lu-board: #f3eee4;
-  --lu-cell: #ffffff;
-  --lu-line: #cbc3b4;
-  --lu-yard-in: #ffffff;
-  --lu-ink: #3a3352;
+  --lu-board: var(--surface-1);
+  --lu-cell: var(--surface-3);
+  --lu-line: var(--border-strong);
+  --lu-yard-in: var(--surface-2);
+  --lu-ink: var(--text);
   /* Size container: the board shrinks to the stage (e.g. when the result bar appears). */
   container-type: size;
   width: 100%; height: 100%; min-height: 0;
@@ -18,11 +18,6 @@
   display: flex; flex-direction: column; align-items: center;
   --lu-size: min(640px, calc(100cqw - 12px), calc(100cqh - 150px));
 }
-/* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .lu { --lu-board: #2a2540; --lu-cell: #1f1b30; --lu-line: #4a4366; --lu-yard-in: #1f1b30; --lu-ink: #ece9f7; }
-}
 
 /* players */
 .lu-players {
@@ -31,11 +26,11 @@
 .lu-player {
   display: flex; align-items: center; gap: 6px; min-width: 0;
   padding: 4px 10px; border-radius: 999px; border: 2px solid transparent;
-  background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 0.92rem;
+  background: var(--surface-2); box-shadow: var(--shadow); font-weight: 600; font-size: 0.92rem;
   transition: border-color 0.2s, transform 0.2s;
 }
 .lu-player.active { border-color: var(--pc); transform: translateY(-1px); }
-.lu-player.won { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 18%, var(--surface)); }
+.lu-player.won { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); }
 .lu-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--pc); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 20%); }
 .lu-name { min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lu-you { color: var(--muted); font-weight: 500; font-size: 0.85em; }
@@ -106,19 +101,19 @@
   margin-top: 10px; max-width: var(--lu-size); min-height: 64px;
 }
 .lu-note { font-weight: 600; color: var(--muted); text-align: center; }
-.lu-note.hi { color: var(--text); background: color-mix(in srgb, var(--primary) 14%, var(--surface)); padding: 2px 12px; border-radius: 999px; }
+.lu-note.hi { color: var(--accent-text); background: var(--accent-soft); padding: 2px 12px; border-radius: 999px; }
 .lu-hint { flex-basis: 100%; text-align: center; margin-top: -6px; }
 
 .lu-die {
   flex: none; width: 58px; height: 58px; padding: 8px; margin: 0;
   display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center;
   border-radius: 14px; border: 0; cursor: default;
-  background: #fffdf8; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 12%), 0 0 0 3px var(--dc), var(--shadow);
+  background: #f2f1ec; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 12%), 0 0 0 3px var(--dc), var(--shadow);
   transition: transform 0.15s, box-shadow 0.2s;
 }
 .lu-die:disabled { opacity: 1; }
 .lu-pip { width: 10px; height: 10px; border-radius: 50%; }
-.lu-pip.on { background: #2b2540; }
+.lu-pip.on { background: #16171c; }
 .lu-die.live { cursor: pointer; animation: lu-die-wiggle 1.4s ease-in-out infinite; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 12%), 0 0 0 3px var(--dc), 0 0 16px 4px color-mix(in srgb, var(--dc) 60%, transparent); }
 .lu-die.live:active { transform: scale(0.92); }
 .lu-die.live:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }

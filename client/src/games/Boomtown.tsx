@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { confirmAction } from '../components/Confirm.tsx';
 import {
   BID_MS,
   CARD_BY_ID,
@@ -716,8 +717,14 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
             <div className="bt-btns">
               <button
                 className="btn btn-xs bt-danger"
-                onClick={() => {
-                  if (confirm(`Declare bankruptcy? Everything you own goes to ${myDebt.to ? who(myDebt.to).name : 'the bank'} and you’re out.`)) send({ type: 'bankrupt' });
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: 'Declare bankruptcy?',
+                    message: `Everything you own goes to ${myDebt.to ? who(myDebt.to).name : 'the bank'} and you’re out.`,
+                    confirmLabel: 'Declare bankruptcy',
+                    danger: true,
+                  });
+                  if (ok) send({ type: 'bankrupt' });
                 }}
               >
                 Declare bankruptcy
@@ -779,8 +786,9 @@ export function Boomtown({ view: v, room, me, send }: GameProps<BView>) {
         {playing && !over && !myDebt && (
           <button
             className="btn btn-ghost btn-xs bt-giveup"
-            onClick={() => {
-              if (confirm('Give up? Your property goes back to the bank and you’re out of the game.')) send({ type: 'bankrupt' });
+            onClick={async () => {
+              const ok = await confirmAction({ title: 'Give up?', message: 'Your property goes back to the bank and you’re out of the game.', confirmLabel: 'Give up', danger: true });
+              if (ok) send({ type: 'bankrupt' });
             }}
           >
             Give up

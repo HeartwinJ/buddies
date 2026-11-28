@@ -197,7 +197,14 @@ export const checkers: GameModule<CheckersState, CheckersAction, CheckersView> =
     if (state.chain !== null && from !== state.chain) return { error: 'Keep jumping with the same piece' };
     const move = legalMoves(state).find((m) => m.from === from && m.to === to);
     if (!move) {
-      const any = state.chain === null && state.forcedCapture && pieceMoves(state.board, from).steps.some((m) => m.to === to);
+      // Hint only when it's a plain step of your own piece and a capture was available instead.
+      const own = state.board[from]?.s === seat;
+      const any =
+        own &&
+        state.chain === null &&
+        state.forcedCapture &&
+        legalMoves(state).some((m) => m.cap !== undefined) &&
+        pieceMoves(state.board, from).steps.some((m) => m.to === to);
       return { error: any ? 'You must capture when you can' : 'Illegal move' };
     }
 

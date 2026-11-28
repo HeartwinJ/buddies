@@ -1,9 +1,5 @@
 /* Poker (Texas Hold'em) */
-.pk { --pk-chip: #e0a800; }
-:root[data-theme='dark'] .pk { --pk-chip: #f2c94c; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .pk { --pk-chip: #f2c94c; }
-}
+.pk { --pk-chip: #f2c94c; }
 
 .pk-head { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: center; color: var(--muted); font-weight: 600; }
 .pk-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -13,7 +9,7 @@
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px;
   font-size: 0.68rem; font-weight: 900; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
 }
-.pk-badge.dealer { background: #fff; color: #1d1a2b; border-color: #c9c3da; }
+.pk-badge.dealer { background: var(--text); color: var(--bg); border-color: var(--text); }
 .pk-chips { color: var(--text); font-variant-numeric: tabular-nums; }
 .pk-chips::before, .pk-mychips::before {
   content: ''; display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 4px; vertical-align: -0.05em;
@@ -22,7 +18,7 @@
 }
 .pk-bet {
   font-variant-numeric: tabular-nums; font-weight: 800; font-size: 0.8rem; padding: 1px 7px; border-radius: 999px;
-  background: color-mix(in srgb, var(--pk-chip) 22%, var(--surface)); color: var(--text);
+  background: color-mix(in srgb, var(--pk-chip) 18%, var(--surface-2)); color: var(--text);
   border: 1px solid color-mix(in srgb, var(--pk-chip) 55%, var(--border));
 }
 .pk-backs { display: inline-flex; }
@@ -65,7 +61,7 @@
 .pk-allin { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
 .pk-raise input[type='range'] { flex: 1 1 140px; min-width: 120px; accent-color: var(--primary); }
 .pk-presets { display: flex; gap: 4px; }
-.pk-presets .btn.on { border-color: var(--primary); color: var(--primary); }
+.pk-presets .btn.on { border-color: var(--primary); color: var(--accent-text); }
 
 @media (max-width: 600px) {
   .pk-board { gap: 4px; }

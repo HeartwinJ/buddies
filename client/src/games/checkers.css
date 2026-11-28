@@ -1,22 +1,18 @@
 /* Checkers */
 .ck {
-  --ck-light: #f1e4cc;
-  --ck-dark: #a9774e;
-  --ck-last: rgb(255 214 64 / 45%);
+  /* Muted walnut: reads as a wooden board on the near-black canvas without glaring. */
+  --ck-light: #a88664;
+  --ck-dark: #5a3f2b;
+  --ck-last: rgb(255 214 64 / 34%);
   /* Size container: the board shrinks to the stage height (e.g. when the result bar appears). */
   --ck-size: min(560px, calc(100cqw - 12px), calc(100cqh - 122px));
-}
-/* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ck { --ck-light: #4a4160; --ck-dark: #2a2340; --ck-last: rgb(255 214 64 / 26%); }
 }
 
 .ck-status {
   display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
   min-height: 38px; margin: -6px 0 10px; color: var(--muted); font-weight: 600; text-align: center;
 }
-.ck-status .mine { color: var(--primary); font-weight: 700; }
+.ck-status .mine { color: var(--accent-text); font-weight: 700; }
 
 .ck-board {
   display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);

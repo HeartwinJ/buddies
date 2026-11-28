@@ -7,7 +7,7 @@
 .rm-nomelds { color: var(--muted); font-style: italic; align-self: center; font-size: 0.9rem; }
 .rm-meld {
   padding: 6px 8px; border-radius: 12px; font: inherit; color: inherit;
-  border: 2px solid color-mix(in srgb, var(--pc, var(--border)) 45%, var(--border)); background: var(--surface);
+  border: 2px solid color-mix(in srgb, var(--pc, var(--border)) 45%, var(--border-strong)); background: var(--surface-2);
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
 }
 .rm-meld:disabled { cursor: default; opacity: 1; }
@@ -16,7 +16,7 @@
 
 .rm-reveal {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius);
 }
 .rm-reveal-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rm-reveal-row .pc-row { gap: 3px; flex-wrap: wrap; }

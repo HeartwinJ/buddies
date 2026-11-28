@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Loader } from '@mantine/core';
 import { Home } from './pages/Home.tsx';
 import { RoomPage } from './pages/RoomPage.tsx';
-import { usePath, useToasts } from './ui.ts';
+import { usePath } from './ui.ts';
 import { useNet } from './net.ts';
+import { ConfirmHost } from './components/Confirm.tsx';
 
 export function App() {
   const path = usePath();
@@ -11,7 +13,7 @@ export function App() {
     <>
       {match ? <RoomPage code={match[1].toUpperCase()} /> : <Home />}
       <ConnectionBanner />
-      <Toasts />
+      <ConfirmHost />
     </>
   );
 }
@@ -33,21 +35,8 @@ function ConnectionBanner() {
   if (connected || !show) return null;
   return (
     <div className="banner" role="status">
-      <span className="banner-dot" aria-hidden />
+      <Loader size={12} color="var(--danger)" />
       {wasConnected.current ? 'Reconnecting…' : 'Connecting…'}
-    </div>
-  );
-}
-
-function Toasts() {
-  const toasts = useToasts();
-  return (
-    <div className="toasts" role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast toast-${t.kind}`}>
-          {t.text}
-        </div>
-      ))}
     </div>
   );
 }

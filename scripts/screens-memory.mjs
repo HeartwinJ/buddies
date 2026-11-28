@@ -1,7 +1,7 @@
 // Screenshots Memory mid-game (one card up), during a mismatch reveal, and at the end, at phone and desktop sizes.
 // Four socket bots play (they remember every card they've seen); the browser joins as the first bot (same token).
 // Also reports horizontal overflow and a game stage that needs scrolling.
-// Usage: URL=http://localhost:3304 node scripts/screens-memory.mjs [outDir] [size ...]   (sizes: 4x4 4x6 6x6 6x8)
+// Usage: URL=http://localhost:3304 [VP=p390,desk] node scripts/screens-memory.mjs [outDir] [size ...]   (sizes: 4x4 4x6 6x6 6x8)
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
@@ -20,7 +20,7 @@ const VIEWPORTS = [
   { name: 'p360', mobile: true, width: 360, height: 740 },
   { name: 'land', mobile: true, width: 844, height: 390 },
   { name: 'desk', mobile: false, width: 1280, height: 800 },
-];
+].filter((vp) => !process.env.VP || process.env.VP.split(',').includes(vp.name));
 const NAMES = ['Alice', 'Bob', 'Cara', 'Dmitri'];
 
 const browser = await chromium.launch();

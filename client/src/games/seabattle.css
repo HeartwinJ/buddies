@@ -1,20 +1,15 @@
 /* Sea Battle */
 .sb {
-  --sb-water: #d9ecfb;
-  --sb-water-2: #c6e1f7;
-  --sb-line: rgb(40 90 150 / 16%);
-  --sb-hit: #e5484d;
-  --sb-miss: #5b7aa3;
+  --sb-water: #142540;
+  --sb-water-2: #182c4c;
+  --sb-line: rgb(150 190 255 / 14%);
+  --sb-hit: #ff6369;
+  --sb-miss: #8fb0dd;
   /* Size container: grids shrink to the stage height (e.g. when the result bar appears). */
   --sb-lg: min(500px, 100cqw, calc(100cqh - 145px));
   --sb-sm: min(300px, 100cqw);
   container-type: size;
   display: flex; flex-direction: column; align-items: center; width: 100%;
-}
-/* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .sb { --sb-water: #15294a; --sb-water-2: #1a3158; --sb-line: rgb(150 190 255 / 14%); --sb-hit: #ff6369; --sb-miss: #8fb0dd; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .sb { --sb-water: #15294a; --sb-water-2: #1a3158; --sb-line: rgb(150 190 255 / 14%); --sb-hit: #ff6369; --sb-miss: #8fb0dd; }
 }
 
 .sb-status {
@@ -22,7 +17,7 @@
   min-height: 2.9em; margin: -6px 0 12px;
 }
 .sb-prompt { font-weight: 700; color: var(--muted); }
-.sb-prompt.mine { color: var(--primary); }
+.sb-prompt.mine { color: var(--accent-text); }
 .sb-hit-text { color: var(--sb-hit); }
 
 .sb-seas { display: flex; gap: 28px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
@@ -116,10 +111,10 @@
 .sb-dock { display: flex; flex-direction: column; gap: 6px; }
 .sb-dock-ship {
   display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 44px;
-  border: 2px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; text-align: left;
+  border: 2px solid var(--border); border-radius: 10px; background: var(--surface-2); cursor: pointer; text-align: left;
 }
 .sb-dock-ship:disabled { cursor: default; opacity: 0.7; }
-.sb-dock-ship.sel { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+.sb-dock-ship.sel { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--surface-2)); }
 .sb-dock-blocks { display: flex; gap: 2px; width: 92px; flex: none; }
 .sb-dock-blocks i { width: 16px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--sc, #7a7f8c) 60%, #5b6070); }
 .sb-dock-ship:not(.placed) .sb-dock-blocks i { background: transparent; border: 2px dashed var(--muted); }

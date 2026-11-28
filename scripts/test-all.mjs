@@ -1,7 +1,7 @@
-// Runs every test: game rules tests, then the room smoke test and the jigsaw end-to-end test against a
-// freshly started built server. Requires `npm run build` first. Exits non-zero on the first failure.
+// Integration tests: the socket smoke test against a freshly started built server, then the jigsaw socket test.
+// Requires `npm run build` first. Exits non-zero on the first failure. (Unit tests: `npm run test:unit`;
+// browser tests: `npm run e2e`.)
 import { spawn, spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const run = (cmd, args, env = {}) => {
@@ -12,10 +12,6 @@ const run = (cmd, args, env = {}) => {
     process.exit(r.status ?? 1);
   }
 };
-
-for (const f of readdirSync('scripts').filter((f) => /^test-.*\.ts$/.test(f)).sort()) {
-  run('npx', ['tsx', `scripts/${f}`]);
-}
 
 const PORT = process.env.SMOKE_PORT ?? '3190';
 // Something already answering on the port (e.g. a server orphaned by an interrupted run) would be tested instead
@@ -40,4 +36,4 @@ try {
   server.kill();
 }
 run('node', ['scripts/test-jigsaw.mjs'], { PORT: process.env.JIGSAW_PORT ?? '3191' });
-console.log('\n✔ all tests passed');
+console.log('\n✔ all integration tests passed');

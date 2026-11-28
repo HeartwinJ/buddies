@@ -1,7 +1,7 @@
 /* Quick Quiz */
 .qz {
-  --qz-a: #d93848; --qz-b: #2f6ad9; --qz-c: #c98200; --qz-d: #1c8f53;
-  --qz-good: #1c8f53; --qz-bad: #d93848;
+  --qz-a: #c8364a; --qz-b: #3466c9; --qz-c: #b87a06; --qz-d: #1d8a52;
+  --qz-good: #3fbf7f; --qz-bad: #f0606d;
   --lb-step: 50px;
   width: min(1000px, 100%); display: flex; flex-direction: column; gap: 14px; min-height: 100%;
 }
@@ -46,7 +46,7 @@
 .qz-ready-label { color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.85rem; }
 .qz-ready-title { font-size: 1.8rem; font-weight: 800; }
 .qz-ready-count {
-  font-size: 4.5rem; font-weight: 900; line-height: 1; color: var(--primary); min-height: 1em;
+  font-size: 4.5rem; font-weight: 900; line-height: 1; color: var(--accent-text); min-height: 1em;
   font-variant-numeric: tabular-nums; animation: qz-count 0.9s ease-out both;
 }
 @keyframes qz-count { from { transform: scale(1.5); opacity: 0; } 30% { opacity: 1; } }
@@ -73,7 +73,7 @@
   position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 12px; row-gap: 8px;
   min-height: 116px; padding: 14px 16px; border: 0; border-radius: 14px; cursor: pointer; text-align: left;
   background: var(--tile); color: #fff; font: inherit; font-size: 1.15rem; font-weight: 750; line-height: 1.25;
-  box-shadow: inset 0 -5px 0 rgb(0 0 0 / 18%), 0 2px 6px rgb(0 0 0 / 12%);
+  box-shadow: inset 0 -5px 0 rgb(0 0 0 / 25%);
   text-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   transition: transform 0.12s, opacity 0.25s, filter 0.25s, box-shadow 0.2s;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
@@ -96,14 +96,14 @@
 .qz-tile-letter { font-size: 0.72rem; font-weight: 900; opacity: 0.9; }
 .qz-tile-text { min-width: 0; overflow-wrap: anywhere; }
 .qz-tile-result { font-size: 1.5rem; line-height: 1; }
-.qz-tile.chosen { box-shadow: inset 0 -5px 0 rgb(0 0 0 / 18%), 0 0 0 4px var(--bg), 0 0 0 7px var(--tile); }
+.qz-tile.chosen { box-shadow: inset 0 -5px 0 rgb(0 0 0 / 25%), 0 0 0 4px var(--bg), 0 0 0 7px var(--tile); }
 .qz-tile.dim { opacity: 0.4; filter: saturate(0.6); }
 
 /* reveal */
 .qz-tiles.revealed .qz-tile { animation: none; min-height: 0; padding: 10px 14px; font-size: 1rem; }
 .qz-tile.wrong { opacity: 0.45; filter: saturate(0.5); }
 .qz-tile.wrong.chosen { opacity: 0.7; }
-.qz-tile.correct { box-shadow: inset 0 -5px 0 rgb(0 0 0 / 18%), 0 0 0 4px var(--bg), 0 0 0 7px var(--qz-good); animation: qz-correct 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.qz-tile.correct { box-shadow: inset 0 -5px 0 rgb(0 0 0 / 25%), 0 0 0 4px var(--bg), 0 0 0 7px var(--qz-good); animation: qz-correct 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes qz-correct { from { transform: scale(0.96); } }
 .qz-tile-stats { grid-column: 1 / -1; justify-self: stretch; display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .qz-bar { flex: 1; height: 8px; border-radius: 99px; background: rgb(255 255 255 / 28%); overflow: hidden; min-width: 30px; }
@@ -193,7 +193,7 @@
 .qz-pod.p2 .qz-pod-block { height: 110px; animation-delay: 0.25s; }
 .qz-pod.p3 .qz-pod-block { height: 80px; }
 .qz-pod.p1 .qz-av { margin-bottom: 4px; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #e6b422; }
-.qz-pod.me .qz-pod-name { color: var(--primary); }
+.qz-pod.me .qz-pod-name { color: var(--accent-text); }
 .qz-pod-medal { font-size: 1.8rem; line-height: 1; }
 .qz-pod-rank { font-weight: 900; font-size: 1.1rem; color: var(--muted); }
 @keyframes qz-rise { from { transform: scaleY(0); } }
@@ -202,13 +202,6 @@
 .qz-rest .qz-lb-score { grid-column: 4; }
 .qz-final-stats { margin: 0; }
 
-/* ---------- dark theme tweaks ---------- */
-:root[data-theme='dark'] .qz { --qz-a: #c8364a; --qz-b: #3466c9; --qz-c: #b87a06; --qz-d: #1d8a52; --qz-good: #3fbf7f; --qz-bad: #f0606d; }
-:root[data-theme='dark'] .qz-tile { box-shadow: inset 0 -5px 0 rgb(0 0 0 / 25%); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .qz { --qz-a: #c8364a; --qz-b: #3466c9; --qz-c: #b87a06; --qz-d: #1d8a52; --qz-good: #3fbf7f; --qz-bad: #f0606d; }
-  :root:not([data-theme='light']) .qz-tile { box-shadow: inset 0 -5px 0 rgb(0 0 0 / 25%); }
-}
 
 /* ---------- small screens ---------- */
 @media (max-width: 760px) {

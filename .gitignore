@@ -6,3 +6,8 @@ data/
 *.log
 .claude/
 data-test/
+coverage/
+data-e2e/
+test-results/
+playwright-report/
+.vitest/

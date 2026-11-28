@@ -1,7 +1,7 @@
 // Screenshots every 2-player game mid-game and after a win, at phone portrait/landscape and desktop sizes.
 // Moves are played by two socket bots; the browser joins as the first bot's player (same token).
 // Also reports horizontal overflow and a game stage that needs scrolling.
-// Usage: URL=http://localhost:3112 node scripts/screens-games.mjs [outDir] [game ...]
+// Usage: URL=http://localhost:3112 [VP=p390,desk] node scripts/screens-games.mjs [outDir] [game ...]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
@@ -20,7 +20,7 @@ const VIEWPORTS = [
   { name: 'p360', mobile: true, width: 360, height: 740 },
   { name: 'land', mobile: true, width: 844, height: 390 },
   { name: 'desk', mobile: false, width: 1280, height: 800 },
-];
+].filter((vp) => !process.env.VP || process.env.VP.split(',').includes(vp.name));
 
 // One action for the player to move, given their view.
 const STEPS = {

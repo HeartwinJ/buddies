@@ -1,9 +1,9 @@
 /* Odd One Out */
 .oo {
-  --oo-odd: #d9480f;
-  --oo-ok: #2f9e44;
-  --oo-card-a: color-mix(in srgb, var(--primary) 14%, var(--surface));
-  --oo-card-b: var(--surface);
+  --oo-odd: var(--danger);
+  --oo-ok: var(--success);
+  --oo-card-a: color-mix(in srgb, var(--primary) 20%, var(--surface-2));
+  --oo-card-b: var(--surface-2);
   container-type: inline-size;
   width: 100%; max-width: 1040px; min-width: 0;
   display: flex; flex-direction: column; gap: 12px;
@@ -11,10 +11,6 @@
   align-self: flex-start;
 }
 .oo > * { flex: none; }
-:root[data-theme='dark'] .oo { --oo-odd: #ff8a4c; --oo-ok: #5fd07a; --oo-card-a: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .oo { --oo-odd: #ff8a4c; --oo-ok: #5fd07a; --oo-card-a: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
-}
 
 .oo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .oo-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -70,7 +66,7 @@
   animation: oo-flip 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 @keyframes oo-flip { from { transform: rotateX(80deg); opacity: 0; } }
-.oo-word { font-size: clamp(1.6rem, 6cqw, 2.2rem); font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; color: var(--primary); }
+.oo-word { font-size: clamp(1.6rem, 6cqw, 2.2rem); font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; color: var(--accent-text); }
 .oo-word.sm { font-size: 1.2rem; color: var(--text); }
 .oo-word.odd { font-size: 1.35rem; color: var(--oo-odd); }
 .oo-secret.revealed .oo-word { color: var(--text); }
@@ -97,14 +93,14 @@
 .oo-votes { display: flex; flex-wrap: wrap; gap: 8px; }
 .oo-chip {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px;
-  border-radius: 999px; border: 2px solid var(--border); background: var(--surface);
+  border-radius: 999px; border: 2px solid var(--border-strong); background: var(--surface-2);
   font-weight: 700; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.08s;
   max-width: 100%;
 }
 .oo-chip:hover { border-color: var(--pc); }
 .oo-chip:active { transform: scale(0.97); }
 .oo-chip.sel {
-  border-color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, var(--surface));
+  border-color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, var(--surface-2));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 22%, transparent);
 }
 .oo-voted { font-size: 0.75rem; color: var(--oo-ok); }
@@ -150,7 +146,7 @@
 .oo-clue { font-weight: 600; overflow-wrap: anywhere; animation: oo-in 0.3s ease-out; display: inline-block; }
 td.passed .oo-clue { color: var(--muted); font-style: italic; font-weight: 500; }
 td.now { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 8px; }
-.oo-typing { color: var(--primary); font-weight: 700; font-size: 0.85rem; }
+.oo-typing { color: var(--accent-text); font-weight: 700; font-size: 0.85rem; }
 .oo-typing::after { content: '…'; display: inline-block; animation: oo-blink 1.2s steps(2) infinite; }
 @keyframes oo-blink { 50% { opacity: 0.2; } }
 .oo-empty { color: var(--border); }
@@ -170,7 +166,7 @@ td.now { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 8px; }
 .oo-step { flex: 1 1 0; max-width: 200px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .oo-step-names { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .oo-step-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oo-step-name.mine { color: var(--primary); }
+.oo-step-name.mine { color: var(--accent-text); }
 .oo-block {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding-top: 10px;
   border-radius: 12px 12px 0 0; background: var(--surface-2); border: 1px solid var(--border); border-bottom: 0;

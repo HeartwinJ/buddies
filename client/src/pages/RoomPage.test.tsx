@@ -1,0 +1,316 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { notifications } from '@mantine/notifications';
+import type { FocusControls } from '../components/GameView.tsx';
+import type { RoomView } from '../../../shared/protocol.ts';
+
+vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetModule);
+// Lobby and GameView have their own tests; stub them so these tests focus on the room shell.
+vi.mock('../components/Lobby.tsx', () => ({ Lobby: ({ room }: { room: RoomView }) => <div>lobby:{room.code}</div> }));
+vi.mock('../components/GameView.tsx', () => ({
+  GameView: ({ focus }: { focus: FocusControls }) => (
+    <div>
+      <span>game view</span>
+      <span>focus:{String(focus.on)}</span>
+      <span>game-unread:{focus.unread}</span>
+      <button onClick={focus.toggle}>toggle focus</button>
+      <button onClick={focus.openChat}>open chat</button>
+    </div>
+  ),
+}));
+
+import { RoomPage } from './RoomPage.tsx';
+import { fakeNet, makeMsg, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
+import { renderWithTheme } from '../test/render.tsx';
+
+const setHidden = (hidden: boolean) => Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+
+function setNarrow(narrow: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: narrow && query.includes('max-width: 860px'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as unknown as MediaQueryList,
+  );
+}
+
+beforeEach(() => {
+  resetFakeNet();
+  fakeNet.getName.mockReturnValue('Alice');
+  history.replaceState(null, '', '/r/ABCD');
+  setHidden(false);
+});
+afterEach(() => {
+  act(() => notifications.clean());
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  setHidden(false);
+});
+
+function setup(code = 'ABCD') {
+  const user = userEvent.setup();
+  return { user, ...renderWithTheme(<RoomPage code={code} />) };
+}
+/** Render already inside the room (store holds the room before mount). */
+function inRoom(room: RoomView = makeRoom(), chat = [] as ReturnType<typeof makeMsg>[]) {
+  fakeNet.setState({ room, chat });
+  return setup(room.code);
+}
+const panelToggle = () => screen.getByRole('button', { name: /players and chat/ });
+
+describe('RoomPage gates', () => {
+  it('asks for a nickname first when none is saved', async () => {
+    fakeNet.getName.mockReturnValue('');
+    const { user } = setup();
+    expect(screen.getByRole('heading', { name: /Joining room ABCD/ })).toBeInTheDocument();
+    expect(fakeNet.joinRoom).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(await screen.findByText('Pick a nickname first')).toBeInTheDocument();
+    expect(fakeNet.joinRoom).not.toHaveBeenCalled();
+
+    await user.type(screen.getByRole('textbox', { name: 'Your nickname' }), 'Sam{Enter}');
+    expect(fakeNet.setName).toHaveBeenCalledWith('Sam');
+    expect(fakeNet.joinRoom).toHaveBeenCalledWith('ABCD');
+  });
+
+  it('joins with the saved name and shows a loader meanwhile', () => {
+    fakeNet.joinRoom.mockReturnValue(new Promise(() => {}));
+    setup();
+    expect(fakeNet.joinRoom).toHaveBeenCalledWith('ABCD');
+    expect(screen.getByText('Joining room ABCD…')).toBeInTheDocument();
+  });
+
+  it('does not re-join when the store already holds this room', () => {
+    inRoom();
+    expect(fakeNet.joinRoom).not.toHaveBeenCalled();
+    expect(screen.getByText('lobby:ABCD')).toBeInTheDocument();
+  });
+
+  it('shows the join error with a way home', async () => {
+    fakeNet.joinRoom.mockResolvedValue({ ok: false, error: 'Room not found' });
+    const { user } = setup();
+    expect(await screen.findByRole('heading', { name: 'Room not found' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    expect(location.pathname).toBe('/');
+  });
+
+  it('shows the kicked screen', async () => {
+    const { user } = inRoom();
+    fakeNet.setState({ room: null, chat: [], kicked: true });
+    expect(screen.getByRole('heading', { name: 'You were removed from the room' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    expect(location.pathname).toBe('/');
+  });
+
+  it('a room view for another code still shows the loader', () => {
+    fakeNet.setState({ room: makeRoom({ code: 'ZZZZ' }) });
+    setup('ABCD');
+    expect(screen.getByText('Joining room ABCD…')).toBeInTheDocument();
+  });
+});
+
+describe('RoomPage in a room', () => {
+  it('shows the code, sets the tab title, and resets it on unmount', () => {
+    const { unmount } = inRoom();
+    expect(screen.getByText('ABCD', { selector: '.room-title .code' })).toBeInTheDocument();
+    expect(document.title).toBe('Room ABCD · Buddies');
+    unmount();
+    expect(document.title).toBe('Buddies');
+  });
+
+  it('Leave leaves and goes home; so does the brand button', async () => {
+    const { user, unmount } = inRoom();
+    await user.click(screen.getByRole('button', { name: 'Leave room' }));
+    expect(fakeNet.leaveRoom).toHaveBeenCalledTimes(1);
+    expect(location.pathname).toBe('/');
+    unmount();
+    const second = inRoom();
+    await second.user.click(screen.getByRole('button', { name: 'Buddies home (leaves the room)' }));
+    expect(fakeNet.leaveRoom).toHaveBeenCalledTimes(2);
+  });
+
+  it('Invite copies the room link and briefly shows "Copied"', async () => {
+    const { user } = inRoom();
+    const invite = screen.getByRole('button', { name: /Invite/ });
+    expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+    await user.click(invite);
+    expect(await navigator.clipboard.readText()).toBe(`${location.origin}/r/ABCD`);
+    expect(screen.getByText('Copied')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Copied')).not.toBeInTheDocument(), { timeout: 3000 });
+  });
+
+  it('Invite falls back to a toast with the link when the clipboard is blocked', async () => {
+    const { user } = inRoom();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
+    await user.click(screen.getByRole('button', { name: /Invite/ }));
+    expect(await screen.findByText(`Invite link: ${location.origin}/r/ABCD`)).toBeInTheDocument();
+    expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  });
+
+  it('Invite uses the share sheet on touch devices', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    try {
+      const { user } = inRoom();
+      vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: q === '(pointer: coarse)', media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList);
+      await user.click(screen.getByRole('button', { name: /Invite/ }));
+      expect(share).toHaveBeenCalledWith({ title: 'Join my Buddies room', url: `${location.origin}/r/ABCD` });
+      expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+    } finally {
+      delete (navigator as { share?: unknown }).share;
+    }
+  });
+
+  it('shows the game view once the game starts', () => {
+    inRoom(makeRoom({ status: 'playing', game: { id: 'tictactoe', seats: ['p1', 'p2'], view: null, result: null } }));
+    expect(screen.getByText('game view')).toBeInTheDocument();
+  });
+});
+
+describe('side panel + unread', () => {
+  it('wide: the panel toggle collapses and expands the side panel', async () => {
+    const { user, container } = inRoom();
+    expect(panelToggle()).toHaveAccessibleName('Hide players and chat');
+    expect(panelToggle()).toHaveAttribute('aria-expanded', 'true');
+    await user.click(panelToggle());
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat');
+    expect(panelToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.room')).toHaveClass('side-collapsed');
+  });
+
+  it('messages from others while the panel is hidden count as unread; reopening clears', async () => {
+    const { user } = inRoom(makeRoom(), [makeMsg({ text: 'history' })]);
+    await user.click(panelToggle());
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat');
+
+    fakeNet.setState({ chat: [...fakeNet.state.chat, makeMsg({ text: 'a' }), makeMsg({ from: 'p1', name: 'Alice', text: 'mine' }), makeMsg({ from: null, name: '', text: 'sys' })] });
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat (1 unread)');
+    fakeNet.setState({ chat: [...fakeNet.state.chat, makeMsg({ text: 'b' })] });
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat (2 unread)');
+
+    await user.click(panelToggle());
+    expect(panelToggle()).toHaveAccessibleName('Hide players and chat');
+    await user.click(panelToggle());
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat');
+  });
+
+  // Regression: the first message in an empty chat used to be marked as read while the panel was hidden.
+  it('the first message in an empty chat counts as unread while the panel is hidden', async () => {
+    const { user } = inRoom(makeRoom(), []);
+    await user.click(panelToggle());
+    fakeNet.setState({ chat: [makeMsg({ text: 'first!' })] });
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat (1 unread)');
+  });
+
+  it('chat history received on joining counts as seen', () => {
+    setNarrow(true);
+    fakeNet.joinRoom.mockReturnValue(new Promise(() => {}));
+    setup();
+    fakeNet.setState({ room: makeRoom(), chat: [makeMsg(), makeMsg()], historyRev: 1 });
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat');
+  });
+
+  it('narrow: the toggle opens a drawer; Escape and the backdrop close it', async () => {
+    setNarrow(true);
+    const { user, container } = inRoom();
+    expect(panelToggle()).toHaveAccessibleName('Show players and chat');
+    await user.click(panelToggle());
+    expect(container.querySelector('.room')).toHaveClass('drawer-open');
+    expect(document.body.style.overflow).toBe('hidden');
+    // The toggle's tooltip is open while hovered and (via floating-ui) swallows the first Escape to close
+    // itself, so move the pointer away first; the window handler then closes the drawer.
+    await user.unhover(panelToggle());
+    await user.keyboard('{Escape}');
+    expect(container.querySelector('.room')).not.toHaveClass('drawer-open');
+    expect(document.body.style.overflow).toBe('');
+
+    await user.click(panelToggle());
+    await user.click(container.querySelector('.drawer-backdrop')!);
+    expect(container.querySelector('.room')).not.toHaveClass('drawer-open');
+    await user.click(panelToggle());
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(container.querySelector('.room')).not.toHaveClass('drawer-open');
+  });
+
+  it('counts unread in the tab title while the tab is hidden', () => {
+    inRoom(makeRoom(), [makeMsg()]);
+    setHidden(true);
+    fakeNet.setState({ chat: [...fakeNet.state.chat, makeMsg(), makeMsg({ from: 'p1', name: 'Alice' })] });
+    expect(document.title).toBe('(1) Room ABCD · Buddies');
+    fakeNet.setState({ chat: [...fakeNet.state.chat, makeMsg()] });
+    expect(document.title).toBe('(2) Room ABCD · Buddies');
+    setHidden(false);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(document.title).toBe('Room ABCD · Buddies');
+  });
+});
+
+describe('focus mode', () => {
+  const playing = () => makeRoom({ status: 'playing', game: { id: 'tictactoe', seats: ['p1', 'p2'], view: null, result: null } });
+
+  it('hides the panel, enters browser fullscreen, and the game can open chat in a drawer', async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: requestFullscreen });
+    try {
+      const { user, container } = inRoom(playing(), [makeMsg({ from: null, name: '', text: 'Alice joined' })]);
+      expect(screen.getByText('focus:false')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'toggle focus' }));
+      expect(screen.getByText('focus:true')).toBeInTheDocument();
+      expect(container.querySelector('.room')).toHaveClass('focus');
+      expect(requestFullscreen).toHaveBeenCalled();
+      expect(panelToggle()).toHaveAttribute('aria-expanded', 'false');
+
+      fakeNet.setState({ chat: [...fakeNet.state.chat, makeMsg()] });
+      expect(screen.getByText('game-unread:1')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'open chat' }));
+      expect(container.querySelector('.room')).toHaveClass('drawer-open');
+      expect(screen.getByText('game-unread:0')).toBeInTheDocument();
+    } finally {
+      delete (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen;
+    }
+  });
+
+  it('leaving browser fullscreen also leaves focus mode', async () => {
+    let fsEl: Element | null = null;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      value: vi.fn(() => {
+        fsEl = document.documentElement;
+        return Promise.resolve();
+      }),
+    });
+    try {
+      const { user } = inRoom(playing());
+      await user.click(screen.getByRole('button', { name: 'toggle focus' }));
+      expect(screen.getByText('focus:true')).toBeInTheDocument();
+      fsEl = null;
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      expect(screen.getByText('focus:false')).toBeInTheDocument();
+    } finally {
+      delete (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen;
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+    }
+  });
+
+  it('focus preference has no effect in the lobby', async () => {
+    const { container } = inRoom(playing());
+    await userEvent.click(screen.getByRole('button', { name: 'toggle focus' }));
+    expect(container.querySelector('.room')).toHaveClass('focus');
+    fakeNet.setState({ room: { ...playing(), status: 'lobby', game: null } });
+    expect(container.querySelector('.room')).not.toHaveClass('focus');
+  });
+});

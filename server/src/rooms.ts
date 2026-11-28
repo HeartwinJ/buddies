@@ -597,6 +597,11 @@ export class RoomManager {
     return room;
   }
 
+  /** Drop a room nobody ever entered (its creator's join was refused), so it can't linger without an expiry timer. */
+  discardIfEmpty(room: Room) {
+    if (room.players.size === 0 && this.rooms.get(room.code) === room) this.delete(room);
+  }
+
   get(code: string): Room | undefined {
     return this.rooms.get(String(code ?? '').toUpperCase().trim());
   }

@@ -1,7 +1,7 @@
 /**
  * "How to play" text for every game, shown from the lobby and the in-game ? button.
  * Keep it short and accurate to the rules in shared/games/<id>.ts. Every registered game must have an
- * entry (scripts/test-howto.ts checks this).
+ * entry (shared/games/howto.test.ts checks this).
  */
 export interface HowTo {
   /** One sentence: how you win. */

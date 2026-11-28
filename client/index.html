@@ -4,23 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Little multiplayer games for friends. No accounts: make a room, share the link, play." />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f6f4fb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14121f" media="(prefers-color-scheme: dark)" />
-    <script>
-      // Apply the saved theme before first paint (no flash). Kept in sync later by src/ui.ts.
-      (function () {
-        try {
-          var t = localStorage.getItem('buddies.theme');
-          if (t === 'light' || t === 'dark') {
-            document.documentElement.setAttribute('data-theme', t);
-            var c = t === 'dark' ? '#14121f' : '#f6f4fb';
-            var metas = document.querySelectorAll('meta[name="theme-color"]');
-            for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', c);
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#121419" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -28,7 +13,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Buddies" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Buddies</title>
   </head>
   <body>

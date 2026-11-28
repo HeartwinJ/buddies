@@ -1,0 +1,124 @@
+/*
+ * Design tokens (dark-only), shared with the WatchParty sibling project: layered near-black surfaces,
+ * one copper accent, rose-red danger, low-contrast 1px borders. Use these in CSS instead of hard-coded
+ * colours. The legacy names at the bottom (--surface, --primary, --muted, ...) are what the game
+ * stylesheets use; they alias the tokens so every game follows the theme.
+ *
+ * Cascade layers: `legacy` (base element styles + the shared .btn/.card/... classes) sits under
+ * `mantine`, so Mantine components are never restyled by the old element rules, while the
+ * unlayered game and shell CSS still wins over both.
+ */
+@layer legacy, mantine;
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: canvas → surface-1 (bars, sidebar, cards) → surface-2 (inputs, popovers) → surface-3 (hover, chips) */
+  --bg: #0b0c0f;
+  --surface-1: #121419;
+  --surface-2: #191c22;
+  --surface-3: #22252d;
+  --border: #262a33;
+  --border-strong: #363b47;
+
+  /* Text */
+  --text: #eceef2;
+  --text-2: #a9aeba;
+  --text-3: #8a909c;
+
+  /* Accent: copper (the only accent) */
+  --accent: #c66b3d;
+  --accent-hover: #d5804f;
+  --accent-text: #e39a70;
+  --accent-soft: rgba(198, 107, 61, 0.16);
+  --on-accent: #1b0f08;
+
+  /* Status (deliberately away from copper's hue) */
+  --success: #3dd68c;
+  --success-soft: rgba(61, 214, 140, 0.14);
+  --warning: #e8cf4a;
+  --warning-soft: rgba(232, 207, 74, 0.14);
+  --danger: #ff5c7a;
+  --danger-soft: rgba(255, 92, 122, 0.12);
+
+  /* Overlays */
+  --scrim: rgba(0, 0, 0, 0.62);
+  --glass: rgba(16, 17, 22, 0.78);
+
+  /* Typography */
+  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 28px;
+  --fs-3xl: 40px;
+
+  /* Spacing (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* Radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-full: 999px;
+
+  /* Shadows */
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --sh-3: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  /* Layout */
+  --topbar-h: 52px;
+  --sidebar-w: 340px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Z-layers */
+  --z-sidebar: 30;
+  --z-topbar: 40;
+  --z-drawer: 50;
+  --z-popover: 200;
+  --z-modal: 400;
+  --z-toast: 500;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 280ms;
+
+  /* ---- legacy names used by the game stylesheets (keep stable) ---- */
+  --surface: var(--surface-1);
+  --muted: var(--text-2);
+  --primary: var(--accent);
+  --primary-text: var(--on-accent);
+  --ok: var(--success);
+  --warn-bg: var(--warning-soft);
+  --warn-border: color-mix(in srgb, var(--warning) 45%, transparent);
+  --warn-text: var(--warning);
+  --backdrop: var(--scrim);
+  --shadow: var(--sh-1);
+  --shadow-up: 0 -8px 24px rgba(0, 0, 0, 0.45);
+  --radius: var(--r-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}

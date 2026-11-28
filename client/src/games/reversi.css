@@ -1,14 +1,9 @@
 /* reversi */
 .rv {
-  --rv-felt: #2f8a57;
-  --rv-line: #1e6a40;
-  --rv-black: #1b1b1f;
-  --rv-white: #f7f6f2;
-}
-/* Dark: an explicit dark choice, or system dark unless light was chosen. */
-:root[data-theme='dark'] .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .rv { --rv-felt: #23704a; --rv-line: #154d31; --rv-black: #0e0e12; --rv-white: #ecebe6; }
+  --rv-felt: #23704a;
+  --rv-line: #154d31;
+  --rv-black: #0e0e12;
+  --rv-white: #ecebe6;
 }
 
 .rv-note {
@@ -16,7 +11,7 @@
   animation: pop 0.25s ease-out;
 }
 .rv-note-pass {
-  color: var(--text); background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  color: var(--accent-text); background: var(--accent-soft);
   padding: 2px 12px; border-radius: 999px;
 }
 

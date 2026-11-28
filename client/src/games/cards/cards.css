@@ -1,24 +1,14 @@
 /* Playing cards (shared by Go Fish, Rummy, President, Poker…) */
 :root {
-  --pc-paper: #fffefb;
-  --pc-edge: #d9d4e6;
-  --pc-red: #d12b3c;
-  --pc-black: #1d1a2b;
-  --pc-back-a: #6d4dff;
-  --pc-back-b: #4a2fd6;
-  --pc-felt: #1f7a4f;
-  --pc-felt-2: #186641;
-}
-/* Dark: an explicit dark choice, or system dark unless light was chosen. Faces dim a little so they don't glare. */
-:root[data-theme='dark'] {
-  --pc-paper: #ebe8f3; --pc-edge: #4a4461; --pc-red: #c42a3b; --pc-black: #17142a;
-  --pc-back-a: #6a52e8; --pc-back-b: #3b2aa8; --pc-felt: #17583a; --pc-felt-2: #124a30;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --pc-paper: #ebe8f3; --pc-edge: #4a4461; --pc-red: #c42a3b; --pc-black: #17142a;
-    --pc-back-a: #6a52e8; --pc-back-b: #3b2aa8; --pc-felt: #17583a; --pc-felt-2: #124a30;
-  }
+  /* Faces are a slightly dimmed warm white so they don't glare on the near-black canvas; backs are copper. */
+  --pc-paper: #ecebe6;
+  --pc-edge: #3d4049;
+  --pc-red: #c42a3b;
+  --pc-black: #16171c;
+  --pc-back-a: #c66b3d;
+  --pc-back-b: #7e3d1d;
+  --pc-felt: #17583a;
+  --pc-felt-2: #124a30;
 }
 
 .pc {

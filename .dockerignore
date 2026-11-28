@@ -4,3 +4,8 @@ server/dist
 data
 .git
 .env
+data-test
+data-e2e
+coverage
+test-results
+playwright-report

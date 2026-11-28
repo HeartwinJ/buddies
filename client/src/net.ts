@@ -74,9 +74,11 @@ export interface NetState {
   room: RoomView | null;
   chat: ChatMessage[];
   kicked: boolean;
+  /** Bumped each time the chat history arrives (on every join / rejoin), so the UI can mark it as read. */
+  historyRev: number;
 }
 
-let state: NetState = { connected: false, room: null, chat: [], kicked: false };
+let state: NetState = { connected: false, room: null, chat: [], kicked: false, historyRev: 0 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<NetState>) {
   state = { ...state, ...patch };
@@ -116,7 +118,7 @@ socket.on('room:state', (room) => {
 export function serverNow(): number {
   return Date.now() + clockOffset;
 }
-socket.on('chat:history', (chat) => set({ chat }));
+socket.on('chat:history', (chat) => set({ chat, historyRev: state.historyRev + 1 }));
 socket.on('chat:message', (msg) => {
   set({ chat: [...state.chat, msg].slice(-100) });
   if (msg.from && msg.from !== state.room?.you) play('chat');

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
+import { IconPlayerPlayFilled } from '@tabler/icons-react';
 import type { RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
 import { optionShown, validOptionValue, type TextOption } from '../../../shared/games/types.ts';
@@ -59,7 +61,7 @@ export function Lobby({ room }: { room: RoomView }) {
           const fits = online >= g.minPlayers;
           const active = room.selectedGame === g.id;
           return (
-            <button
+            <UnstyledButton
               key={g.id}
               className={`game-card ${active ? 'active' : ''} ${fits ? '' : 'dim'}`}
               onClick={() => pick(g.id)}
@@ -72,13 +74,13 @@ export function Lobby({ room }: { room: RoomView }) {
               <span className="game-name">{g.name}</span>
               <span className="game-desc">{g.description}</span>
               <span className="game-players">{playerCountLabel(g)}</span>
-            </button>
+            </UnstyledButton>
           );
         })}
       </div>
 
       {selected && (
-        <div className="lobby-footer card" ref={footer}>
+        <Paper className="lobby-footer" ref={footer} radius="lg" withBorder shadow="md">
           <div className="lobby-selected">
             <span className="game-icon" aria-hidden>
               {selected.icon}
@@ -102,20 +104,16 @@ export function Lobby({ room }: { room: RoomView }) {
                 ) : (
                   <label key={o.key} className="field inline">
                     <span>{o.label}</span>
-                    <select
+                    <NativeSelect
+                      size="sm"
                       value={String(room.options[o.key] ?? o.default)}
                       disabled={!isHost}
                       onChange={(e) => {
-                        const choice = o.choices.find((c) => String(c.value) === e.target.value);
+                        const choice = o.choices.find((c) => String(c.value) === e.currentTarget.value);
                         if (choice) setOption(o.key, choice.value);
                       }}
-                    >
-                      {o.choices.map((c) => (
-                        <option key={String(c.value)} value={String(c.value)}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
+                      data={o.choices.map((c) => ({ value: String(c.value), label: c.label }))}
+                    />
                   </label>
                 ),
               )}
@@ -123,14 +121,21 @@ export function Lobby({ room }: { room: RoomView }) {
           )}
           <div className="lobby-action">
             {isHost ? (
-              <button className="btn btn-primary btn-lg" onClick={start} disabled={starting || online < selected.minPlayers}>
-                {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : starting ? 'Starting…' : 'Start'}
-              </button>
+              <Button
+                className="btn-primary"
+                size="md"
+                onClick={start}
+                loading={starting}
+                disabled={online < selected.minPlayers}
+                leftSection={online < selected.minPlayers ? undefined : <IconPlayerPlayFilled size={16} />}
+              >
+                {online < selected.minPlayers ? `Need ${selected.minPlayers} players` : 'Start'}
+              </Button>
             ) : (
               <span className="muted">Waiting for host to start…</span>
             )}
           </div>
-        </div>
+        </Paper>
       )}
     </div>
   );
@@ -167,12 +172,13 @@ function TextOptionField({
   return (
     <label className="field inline">
       <span>{option.label}</span>
-      <input
+      <TextInput
+        size="sm"
         value={draft}
         disabled={disabled}
         maxLength={option.maxLength}
         placeholder={option.placeholder}
-        size={Math.min(option.maxLength, 12)}
+        w={`${Math.min(option.maxLength, 12) + 4}ch`}
         autoComplete="off"
         spellCheck={false}
         onFocus={() => setEditing(true)}

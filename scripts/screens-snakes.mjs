@@ -1,5 +1,5 @@
 // Screenshots a 4-player Snakes and Ladders game mid-game (incl. mid-animation) and after a win, at desktop,
-// phone portrait and phone landscape, light and dark. Players are socket bots; browser pages join as those
+// phone portrait and phone landscape. Players are socket bots; browser pages join as those
 // players (same token). Reports horizontal overflow / stage scrolling.
 // Usage: URL=http://localhost:3308 node scripts/screens-snakes.mjs [outDir] [board=classic|random]
 import { mkdirSync } from 'node:fs';
@@ -30,39 +30,33 @@ for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, na
 await ack(bots[0].sock, 'room:select', { gameId: 'snakes', options: { finish: 'bounce', board: boardOpt, seed: '', six: 'again', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
 
 const browser = await chromium.launch();
-// [player index, viewport name, width, height, mobile, theme]
+// [player index, viewport name, width, height, mobile]
 const PAGES = [
-  [0, 'desk', 1280, 800, false, 'light'],
-  [0, 'desk', 1280, 800, false, 'dark'],
-  [1, 'p390', 390, 844, true, 'light'],
-  [1, 'p390', 390, 844, true, 'dark'],
-  [1, 'p360', 360, 740, true, 'light'],
-  [1, 'p360', 360, 740, true, 'dark'],
-  [2, 'land', 844, 390, true, 'light'],
-  [2, 'land', 844, 390, true, 'dark'],
+  [0, 'desk', 1280, 800, false],
+  [1, 'p390', 390, 844, true],
+  [1, 'p360', 360, 740, true],
+  [2, 'land', 844, 390, true],
 ];
 const pages = [];
-for (const [pi, vp, width, height, mobile, theme] of PAGES) {
+for (const [pi, vp, width, height, mobile] of PAGES) {
   const ctx = await browser.newContext({
     viewport: { width, height },
     isMobile: mobile,
     hasTouch: mobile,
     deviceScaleFactor: mobile ? 2 : 1,
-    colorScheme: theme,
   });
   await ctx.addInitScript(
-    ([t, n, th]) => {
+    ([t, n]) => {
       localStorage.setItem('buddies.token', t);
       localStorage.setItem('buddies.name', n);
-      localStorage.setItem('buddies.theme', th);
     },
-    [bots[pi].token, NAMES[pi], theme],
+    [bots[pi].token, NAMES[pi]],
   );
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('page error', vp, e.message));
   await page.goto(`${URL}/r/${c.code}`);
   await page.waitForSelector('.lobby');
-  pages.push({ page, name: `${vp}-${theme}` });
+  pages.push({ page, name: vp });
 }
 
 const problems = [];

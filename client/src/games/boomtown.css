@@ -1,11 +1,7 @@
 /* Boomtown */
 .bt {
-  --bt-board: #ebe7f7; --bt-cell: #ffffff; --bt-line: #d6cfea; --bt-bad: #d93848; --bt-center: #f3f0fb;
+  --bt-cell: var(--surface-2); --bt-line: var(--border); --bt-bad: var(--danger); --bt-center: var(--surface-1);
   width: min(1240px, 100%); display: flex; gap: 16px; align-items: flex-start;
-}
-:root[data-theme='dark'] .bt { --bt-board: #0f0d1a; --bt-cell: #221e35; --bt-line: #0f0d1a; --bt-center: #1a1729; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .bt { --bt-board: #0f0d1a; --bt-cell: #221e35; --bt-line: #0f0d1a; --bt-center: #1a1729; }
 }
 
 .bt .muted { color: var(--muted); }
@@ -104,7 +100,7 @@
 .bt-center:has(.bt-log-center) { justify-content: flex-start; }
 .bt-center-top { display: flex; flex-direction: column; align-items: center; gap: 0.6cqi; }
 .bt-title { font-size: 5.4cqi; font-weight: 900; letter-spacing: 0.1em; line-height: 1; color: color-mix(in srgb, var(--text) 80%, transparent); }
-.bt-title span { color: var(--primary); }
+.bt-title span { color: var(--accent-text); }
 .bt-meta { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .bt-prompt { display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 100%; }
 .bt-status { font-size: 1.05rem; }
@@ -126,13 +122,13 @@
 .bt-dice { display: flex; gap: 10px; }
 .bt-dice.idle { opacity: 0.35; }
 .bt-die {
-  width: 44px; height: 44px; padding: 6px; border-radius: 10px; background: #fff; border: 1px solid #d5d2df;
+  width: 44px; height: 44px; padding: 6px; border-radius: 10px; background: #f2f1ec; border: 1px solid var(--border-strong);
   display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); box-shadow: 0 3px 8px rgb(0 0 0 / 22%);
   animation: bt-roll 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) calc(var(--k) * 60ms) both;
 }
 .bt-dice.idle .bt-die { animation: none; }
 .bt-die i { width: 70%; height: 70%; margin: auto; border-radius: 50%; }
-.bt-die i.on { background: #2a2540; }
+.bt-die i.on { background: #16171c; }
 @keyframes bt-roll { from { transform: rotate(-200deg) scale(0.4); opacity: 0; } }
 
 /* ---------- auction ---------- */

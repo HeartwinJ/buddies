@@ -1,5 +1,5 @@
 // Screenshots a 3-player Boomtown game after some bot turns: board + side panel at desktop and phone sizes,
-// light and dark, an open deed, the trade dialog and an auction. Reports horizontal overflow.
+// an open deed, the trade dialog and an auction. Reports horizontal overflow.
 // Usage: URL=http://localhost:3302 node scripts/screens-boomtown.mjs [outDir]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -59,31 +59,26 @@ await play(12);
 
 const browser = await chromium.launch();
 const PAGES = [
-  [0, 'desk', 1280, 800, false, 'light'],
-  [0, 'desk', 1280, 800, false, 'dark'],
-  [1, 'p390', 390, 844, true, 'light'],
-  [1, 'p390', 390, 844, true, 'dark'],
-  [1, 'p360', 360, 740, true, 'light'],
-  [1, 'p360', 360, 740, true, 'dark'],
-  [2, 'land', 844, 390, true, 'light'],
-  [2, 'land', 844, 390, true, 'dark'],
+  [0, 'desk', 1280, 800, false],
+  [1, 'p390', 390, 844, true],
+  [1, 'p360', 360, 740, true],
+  [2, 'land', 844, 390, true],
 ];
 const pages = [];
-for (const [pi, vp, width, height, mobile, theme] of PAGES) {
-  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1, colorScheme: theme });
+for (const [pi, vp, width, height, mobile] of PAGES) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
   await ctx.addInitScript(
-    ([t, n, th]) => {
+    ([t, n]) => {
       localStorage.setItem('buddies.token', t);
       localStorage.setItem('buddies.name', n);
-      localStorage.setItem('buddies.theme', th);
     },
-    [bots[pi].token, NAMES[pi], theme],
+    [bots[pi].token, NAMES[pi]],
   );
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('page error', vp, e.message));
   await page.goto(`${URL}/r/${c.code}`);
   await page.waitForSelector('.bt-board');
-  pages.push({ page, name: `${vp}-${theme}` });
+  pages.push({ page, name: vp });
 }
 
 const problems = [];
@@ -136,25 +131,24 @@ if (view().phase === 'auction') {
 }
 
 // Someone who joins mid-game watches: the game bar shows the standard Spectating chip.
-for (const [vp, width, height, mobile, theme] of [
-  ['desk', 1280, 800, false, 'light'],
-  ['p360', 360, 740, true, 'dark'],
-  ['land', 844, 390, true, 'dark'],
+for (const [vp, width, height, mobile] of [
+  ['desk', 1280, 800, false],
+  ['p360', 360, 740, true],
+  ['land', 844, 390, true],
 ]) {
-  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1, colorScheme: theme });
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
   await ctx.addInitScript(
-    ([t, th]) => {
+    ([t]) => {
       localStorage.setItem('buddies.token', t);
       localStorage.setItem('buddies.name', 'Dev');
-      localStorage.setItem('buddies.theme', th);
     },
-    [rnd('d'), theme],
+    [rnd('d')],
   );
   const page = await ctx.newPage();
   await page.goto(`${URL}/r/${c.code}`);
   await page.waitForSelector('.bt-board');
   await wait(500);
-  await page.screenshot({ path: `${out}/boomtown-spectator-${vp}-${theme}.png` });
+  await page.screenshot({ path: `${out}/boomtown-spectator-${vp}.png` });
   if (!(await page.locator('.game-bar .chip', { hasText: 'Spectating' }).count())) problems.push(`spectator ${vp}: no Spectating chip`);
   await ctx.close();
 }

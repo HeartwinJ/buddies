@@ -58,6 +58,7 @@ export function registerSockets(io: IO, rooms: RoomManager) {
     socket.on('room:create', (p, ack = noop) => {
       const room = rooms.create();
       const r = enter(room, p?.name, p?.token);
+      if (!r.ok) rooms.discardIfEmpty(room);
       ack(r.ok ? { ok: true, code: room.code } : r);
     });
 

@@ -1,6 +1,6 @@
 // Screenshots a 3-player Find Match: get ready, play, a wrong tap (lockout), reveal, final scores.
-// Players are socket bots; browser pages join as those players (same token) at desktop and phone sizes,
-// light and dark. Reports horizontal overflow / stage scrolling.
+// Players are socket bots; browser pages join as those players (same token) at desktop and phone sizes.
+// Reports horizontal overflow / stage scrolling.
 // Usage: URL=http://localhost:3303 node scripts/screens-findmatch.mjs [outDir]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -37,39 +37,33 @@ for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, na
 await ack(bots[0].sock, 'room:select', { gameId: 'findmatch', options: { rounds: 5 } });
 
 const browser = await chromium.launch();
-// [player index, viewport name, width, height, mobile, theme ('light' | 'dark' = explicit | 'system-dark')]
+// [player index, viewport name, width, height, mobile]
 const PAGES = [
-  [0, 'desk', 1280, 800, false, 'light'],
-  [0, 'desk', 1280, 800, false, 'dark'],
-  [1, 'p390', 390, 844, true, 'light'],
-  [1, 'p390', 390, 844, true, 'system-dark'],
-  [1, 'p360', 360, 740, true, 'light'],
-  [1, 'p360', 360, 740, true, 'dark'],
-  [2, 'land', 844, 390, true, 'light'],
-  [2, 'land', 844, 390, true, 'dark'],
+  [0, 'desk', 1280, 800, false],
+  [1, 'p390', 390, 844, true],
+  [1, 'p360', 360, 740, true],
+  [2, 'land', 844, 390, true],
 ];
 const pages = [];
-for (const [pi, vp, width, height, mobile, theme] of PAGES) {
+for (const [pi, vp, width, height, mobile] of PAGES) {
   const ctx = await browser.newContext({
     viewport: { width, height },
     isMobile: mobile,
     hasTouch: mobile,
     deviceScaleFactor: mobile ? 2 : 1,
-    colorScheme: theme === 'light' ? 'light' : 'dark',
   });
   await ctx.addInitScript(
-    ([t, n, th]) => {
+    ([t, n]) => {
       localStorage.setItem('buddies.token', t);
       localStorage.setItem('buddies.name', n);
-      localStorage.setItem('buddies.theme', th === 'system-dark' ? 'system' : th);
     },
-    [bots[pi].token, NAMES[pi], theme],
+    [bots[pi].token, NAMES[pi]],
   );
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('page error', vp, e.message));
   await page.goto(`${URL}/r/${c.code}`);
   await page.waitForSelector('.lobby');
-  pages.push({ page, name: `${vp}-${theme === 'light' ? 'light' : 'dark'}`, pi });
+  pages.push({ page, name: vp, pi });
 }
 
 const problems = [];

@@ -151,10 +151,9 @@ export class JigsawEngine {
   private fitted = false;
   private disposed = false;
   private ro: ResizeObserver;
-  private mq = matchMedia('(prefers-color-scheme: dark)');
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private hitCtx = document.createElement('canvas').getContext('2d')!;
-  private colors = { bg: '#1b1828', table: '#2a2540', frame: '#221e36', frameLine: 'rgba(255,255,255,0.35)' };
+  private colors = { bg: '#0b0c0f', table: '#191c22', frame: '#121419', frameLine: 'rgba(255,255,255,0.22)' };
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -165,9 +164,6 @@ export class JigsawEngine {
     this.ro.observe(canvas);
     this.resize();
     this.readColors();
-    // Follow the app theme (explicit light/dark choice, or the system preference).
-    this.mq.addEventListener('change', this.readColors);
-    window.addEventListener('buddies:themechange', this.readColors);
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
@@ -198,8 +194,6 @@ export class JigsawEngine {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
-    this.mq.removeEventListener('change', this.readColors);
-    window.removeEventListener('buddies:themechange', this.readColors);
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('blur', this.hidePointer);
     this.hidePointer();
@@ -212,10 +206,8 @@ export class JigsawEngine {
   };
 
   private readColors = () => {
-    const dark = isDarkTheme();
-    this.colors = dark
-      ? { bg: '#14121f', table: '#24203a', frame: '#1a1729', frameLine: 'rgba(255,255,255,0.28)' }
-      : { bg: '#e6e2f1', table: '#d4cee6', frame: '#c4bcdb', frameLine: 'rgba(40,20,90,0.35)' };
+    // Dark-only app theme (tokens.css): table and frame use the neutral surfaces.
+    this.colors = { bg: '#0b0c0f', table: '#191c22', frame: '#121419', frameLine: 'rgba(255,255,255,0.22)' };
     this.dirty = true;
   };
 
@@ -1205,7 +1197,7 @@ export class JigsawEngine {
       const bmp = shadow ? a.shadow : a.img;
       if (bmp) drawBitmap(ctx, bmp);
       else if (!shadow) {
-        ctx.fillStyle = 'rgba(128,120,160,0.55)';
+        ctx.fillStyle = 'rgba(130,134,145,0.55)';
         ctx.fill(a.path);
       }
     }
@@ -1265,12 +1257,6 @@ export class JigsawEngine {
     const n = v.rows * v.cols;
     return { pct: n > 1 ? (n - v.groups.length) / (n - 1) : 1, groups: v.groups.length, n };
   }
-}
-
-/** Dark mode per the app theme: `data-theme` on <html> when chosen explicitly, else the system setting. */
-function isDarkTheme(): boolean {
-  const t = document.documentElement.dataset.theme;
-  return t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
 /** A big group bitmap shown zoomed out: draw a smaller copy (much less work per frame). */

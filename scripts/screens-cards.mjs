@@ -1,7 +1,7 @@
-// Screenshots the card games mid-game at phone portrait/landscape and desktop sizes, in light and dark.
+// Screenshots the card games mid-game at phone portrait/landscape and desktop sizes (the app is dark-only).
 // Bots play via sockets; the browser joins as the first bot (same token). Reports horizontal overflow and a
 // game stage that needs scrolling.
-// Usage: URL=http://localhost:3112 node scripts/screens-cards.mjs [outDir] [game ...]
+// Usage: URL=http://localhost:3112 [VP=p390,desk] node scripts/screens-cards.mjs [outDir] [game ...]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
@@ -20,7 +20,7 @@ const VIEWPORTS = [
   { name: 'p360', mobile: true, width: 360, height: 740 },
   { name: 'land', mobile: true, width: 844, height: 390 },
   { name: 'desk', mobile: false, width: 1280, height: 800 },
-];
+].filter((vp) => !process.env.VP || process.env.VP.split(',').includes(vp.name));
 const ORDER = '3456789TJQKA2';
 
 /** One bot action for the player to move (null = nothing to do). */
@@ -53,15 +53,13 @@ const problems = [];
 
 async function shoot(game, token, code, phase, extra) {
   // All viewports at once, so timed phases (e.g. the poker showdown) are still on screen for every shot.
-  const jobs = VIEWPORTS.flatMap((vp) => ['light', 'dark'].map((theme) => [vp, theme]));
   await Promise.all(
-    jobs.map(async ([vp, theme]) => {
+    VIEWPORTS.map(async (vp) => {
       const ctx = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
         isMobile: vp.mobile,
         hasTouch: vp.mobile,
         deviceScaleFactor: vp.mobile ? 2 : 1,
-        colorScheme: theme,
       });
       await ctx.addInitScript(
         ([t]) => {
@@ -75,7 +73,7 @@ async function shoot(game, token, code, phase, extra) {
       await page.waitForSelector('.game-stage');
       await page.waitForTimeout(600);
       if (extra) await extra(page);
-      const file = `${out}/${game}-${phase}-${vp.name}${theme === 'dark' ? '-dark' : ''}.png`;
+      const file = `${out}/${game}-${phase}-${vp.name}.png`;
       await page.screenshot({ path: file });
       const m = await page.evaluate(() => {
         const st = document.querySelector('.game-stage');
@@ -132,7 +130,7 @@ for (const game of Object.keys(BOT)) {
   // Select a card in Alice's hand so the selection UI shows.
   await shoot(game, tokens[0], c.code, 'mid', async (page) => {
     const btn = page.locator('.pc-hand button.pc:not(:disabled)').first();
-    if (await btn.count()) await btn.click({ position: { x: 8, y: 30 } });
+    if (await btn.count()) await btn.click({ position: { x: 8, y: 30 }, timeout: 3000 }).catch(() => btn.click({ force: true, position: { x: 8, y: 30 } }));
     await page.waitForTimeout(250);
   });
   if (game === 'poker') {
