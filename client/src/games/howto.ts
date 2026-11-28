@@ -339,4 +339,23 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  liarsdice: {
+    goal: 'Be the last player with dice left in your cup.',
+    steps: [
+      'Everyone rolls five dice in secret — you only ever see your own until someone calls.',
+      'Starting with the opener, each player raises the bid: “there are at least N dice showing this face on the whole table”.',
+      'A raise means more dice, or the same number of a higher face. The picker only offers legal raises.',
+      'Instead of raising you can call “Liar!” on the last bid. All cups are lifted and the matching dice counted.',
+      'If the bid was true, the caller loses a die; if it was a bluff, the bidder does. The loser opens the next round with fresh dice.',
+      'Lose your last die and you’re out. The last player with dice wins.',
+    ],
+    tips: [
+      'Your own dice are a clue: count what you hold, and guess the rest — on average a sixth of the other dice show any face (a third when ones are wild).',
+      'Option “Ones wild” (on by default): 1s count towards every face. You can’t open on ones; you can switch to ones by halving the number (rounded up), and switch back by bidding more than double.',
+      'Option “Spot on”: instead of raising, claim the last bid is exactly right. Right, and you win back a lost die (up to five); wrong, and you lose one.',
+      'Press “Next round” after the reveal to move on sooner — the round also starts by itself after a few seconds.',
+      'With the turn timer on, a player who runs out of time makes the smallest raise, or calls “Liar!” if that raise looks unlikely.',
+    ],
+  },
 };
