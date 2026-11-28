@@ -13,6 +13,7 @@ import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
 import { MindMeld } from './MindMeld.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
+import { OnAScale } from './OnAScale.tsx';
 import { Poker } from './Poker.tsx';
 import { President } from './President.tsx';
 import { Quiz } from './Quiz.tsx';
@@ -38,6 +39,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   memory: Memory,
   mindmeld: MindMeld,
   oddoneout: OddOneOut,
+  onascale: OnAScale,
   poker: Poker,
   president: President,
   quiz: Quiz,

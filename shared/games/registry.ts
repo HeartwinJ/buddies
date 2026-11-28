@@ -13,6 +13,7 @@ import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
 import { mindmeld } from './mindmeld.ts';
 import { oddoneout } from './oddoneout.ts';
+import { onascale } from './onascale.ts';
 import { poker } from './poker.ts';
 import { president } from './president.ts';
 import { quiz } from './quiz.ts';
@@ -50,6 +51,7 @@ export const GAMES: GameModule[] = ([
   memory,
   snakes,
   mindmeld,
+  onascale,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

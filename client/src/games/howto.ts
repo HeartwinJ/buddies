@@ -359,4 +359,20 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  onascale: {
+    goal: 'Score the most points by guessing where things sit between two extremes — and by giving clues others can read.',
+    steps: [
+      'Each turn one player is the clue-giver. They see a scale with two opposite ends (say Freezing ↔ Scorching) and a secret target from 1 to 10.',
+      'The clue-giver types a short clue that should sit at that spot on the scale — e.g. a target of 8 on Freezing ↔ Scorching might be “a sauna”.',
+      'Everyone else slides their guess to a number from 1 to 10 and locks it in at the same time. Guesses stay hidden until the reveal.',
+      'The target is revealed. Exact guesses score 3, one off scores 2, two off scores 1.',
+      'The clue-giver scores the guessers’ average, rounded. Most points after everyone has given their clues wins.',
+    ],
+    tips: [
+      'No numbers in clues — describe, don’t count.',
+      'You can change your guess until everyone has locked in or time runs out. No guess in time scores 0.',
+      'Option “Clues each”: how many times everyone takes a turn as clue-giver. Clue and guess timers set how long each step lasts.',
+      'Players who join mid-game guess from the next turn and get one clue turn of their own at the end.',
+    ],
+  },
 };
