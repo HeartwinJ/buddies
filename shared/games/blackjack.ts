@@ -308,7 +308,7 @@ export const blackjack: GameModule<BjState, BjAction, BjView> = {
     id: 'blackjack',
     name: 'Blackjack',
     description: 'Beat the dealer to 21 without going bust — play chips only.',
-    icon: '🃏',
+    icon: '🎰',
     minPlayers: 1,
     maxPlayers: 7,
     // Late arrivals watch; someone who leaves is dropped instead of stopping everyone's game.

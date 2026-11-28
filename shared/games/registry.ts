@@ -9,6 +9,7 @@ import { crazyeights } from './crazyeights.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
 import { fakeout } from './fakeout.ts';
+import { emojiriddle } from './emojiriddle.ts';
 import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gofish } from './gofish.ts';
@@ -16,6 +17,7 @@ import { gomoku } from './gomoku.ts';
 import { hearts } from './hearts.ts';
 import { jigsaw } from './jigsaw.ts';
 import { liarsdice } from './liarsdice.ts';
+import { letterdash } from './letterdash.ts';
 import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
@@ -76,6 +78,8 @@ export const GAMES: GameModule[] = ([
   blackjack,
   backgammon,
   yacht,
+  letterdash,
+  emojiriddle,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

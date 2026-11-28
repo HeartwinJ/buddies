@@ -179,7 +179,7 @@ export const morris: GameModule<MorrisState, MorrisAction, MorrisView> = {
     id: 'morris',
     name: "Nine Men's Morris",
     description: 'Place, slide and fly. Line up three to take a piece.',
-    icon: '⚪',
+    icon: '⭕',
     minPlayers: 2,
     maxPlayers: 2,
     options: [

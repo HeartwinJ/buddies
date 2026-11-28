@@ -8,6 +8,7 @@ import { Chess } from './Chess.tsx';
 import { CrazyEights } from './CrazyEights.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
+import { EmojiRiddle } from './EmojiRiddle.tsx';
 import { FakeOut } from './FakeOut.tsx';
 import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
@@ -15,6 +16,7 @@ import { GoFish } from './GoFish.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Hearts } from './Hearts.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
+import { LetterDash } from './LetterDash.tsx';
 import { LiarsDice } from './LiarsDice.tsx';
 import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
@@ -46,6 +48,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   crazyeights: CrazyEights,
   dots: Dots,
   draw: Draw,
+  emojiriddle: EmojiRiddle,
   fakeout: FakeOut,
   findmatch: FindMatch,
   fourinarow: FourInARow,
@@ -53,6 +56,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   gomoku: Gomoku,
   hearts: Hearts,
   jigsaw: Jigsaw,
+  letterdash: LetterDash,
   liarsdice: LiarsDice,
   ludo: Ludo,
   mancala: Mancala,

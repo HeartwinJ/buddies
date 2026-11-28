@@ -590,4 +590,38 @@ export const HOW_TO: Record<string, HowTo> = {
       'Turn timer (optional): when time runs out, the dice are rolled if you haven’t, and the best open box is scored for you.',
     ],
   },
+
+  letterdash: {
+    goal: 'Score the most points by writing answers nobody else thought of.',
+    steps: [
+      'Each round draws a letter and shows eight categories, like “Something in a kitchen”.',
+      'Write one answer per category that starts with the letter, before the clock runs out. Press Done when you’re finished — the round ends early once everyone is done.',
+      'Then every answer is revealed, category by category. Tap 👎 on answers you don’t accept: if a majority of the other players vote against one, it’s thrown out.',
+      'Every unique, valid answer scores 1 point. If two or more players wrote the same thing, those answers score nothing.',
+      'After the last round, the highest total wins.',
+    ],
+    tips: [
+      'A leading “the”, “a” or “an” is ignored for the letter check (“The Hague” counts for H and for T).',
+      'Matching ignores capitals, punctuation, spaces and a simple plural — “Pancake” and “pancakes” cancel out.',
+      'Options: time to write (60, 90 or 120 s), number of rounds, letters (skip Q, U, V, X, Y and Z, or use the whole alphabet) and an alliteration bonus — an answer whose words all start with the letter scores 2.',
+      'Joining mid-game? You play from the next round.',
+    ],
+  },
+  emojiriddle: {
+    goal: 'Guess secret phrases from emoji clues — and write clues good enough that your friends guess yours.',
+    steps: [
+      'Players take turns as the describer. The describer gets a secret phrase (a saying, an everyday thing, a place, a job…) and its category is shown to everyone.',
+      'The describer builds a clue by tapping emojis from the palette — no letters allowed. Everyone sees the clue change live.',
+      'Everyone else types guesses. Capitals, punctuation, “a/an/the” and small typos don’t matter.',
+      'The first correct guess scores 10, then 7, 5, 4 and 3 for everyone after. The describer scores 5 when the first player gets it and 2 more for each further correct guess.',
+      'The turn ends when everyone has guessed or the time runs out. After everyone has described, the highest score wins.',
+    ],
+    tips: [
+      'Hints: part-way through the turn the word lengths appear, and later the first letter of every word.',
+      'Describers: use the ␣ gap (Symbols tab) to separate words, and “New phrase” once per turn if yours is too hard.',
+      'If your guess is nearly right you’ll get a private “close!” note.',
+      'Options: time per turn (60, 90 or 120 s), how many times everyone describes, and which kind of phrases to use.',
+      'Joining mid-game? You play from the next turn.',
+    ],
+  },
 };

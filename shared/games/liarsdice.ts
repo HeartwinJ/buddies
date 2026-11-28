@@ -222,7 +222,7 @@ export const liarsdice: GameModule<LiarsState, LiarsAction, LiarsView> = {
     id: 'liarsdice',
     name: 'Liar’s Dice',
     description: 'Hidden dice, bold bids — call “Liar!” when someone’s bluffing.',
-    icon: '🎲',
+    icon: '🤫',
     minPlayers: 2,
     maxPlayers: 6,
     options: [
