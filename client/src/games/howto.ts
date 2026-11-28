@@ -554,4 +554,40 @@ export const HOW_TO: Record<string, HowTo> = {
       'Turn timer (optional): when it runs out on your turn, you stand.',
     ],
   },
+
+  backgammon: {
+    goal: 'Be the first to move all fifteen of your checkers into your home board and bear them off.',
+    steps: [
+      'To start, each player rolls one die — the higher die goes first and plays both numbers (ties roll again).',
+      'On your turn press Roll. Each die moves one checker that many points, always towards your home board (bottom right). Doubles are played four times.',
+      'Tap a checker to see where it can go, then tap a highlighted point. A point holding two or more of your opponent’s checkers is blocked.',
+      'Land on a single opposing checker (a blot) to hit it: it goes to the bar and must re-enter in your home board before that player can move anything else.',
+      'You must use both dice if you can. If only one can be played, you must play the larger one when possible.',
+      'Once all your checkers are home, bear them off: a die takes off a checker from that point, and a higher die may take one from your highest point.',
+      'Undo takes back moves until you press Done to end your turn.',
+    ],
+    tips: [
+      'Winning while your opponent has borne off nothing is a gammon (2 points); if they still have a checker on the bar or in your home board it’s a backgammon (3 points).',
+      'Keep your checkers in pairs to avoid being hit, and build a wall of blocked points in front of your opponent’s back checkers.',
+      'The pip counts above the board show how far each side still has to go.',
+      'Turn timer (optional): when time runs out, the dice are rolled and a random legal move is played for you.',
+    ],
+  },
+
+  yacht: {
+    goal: 'Score the most points by filling all thirteen boxes of your scorecard with the best dice you can.',
+    steps: [
+      'On your turn press Roll (or Space) to throw five dice. You get up to three rolls.',
+      'Between rolls, tap dice to hold them — held dice stay put and the rest are thrown again.',
+      'After any roll, tap a highlighted box in your column of the scorecard to score the dice there. Each box can only be used once, so sometimes you have to take a zero.',
+      'Ones to Sixes score the total of that number. Three / Four of a kind score the total of all dice. Full house (three of one number and two of another) is 25, a small straight (four in a row) 30, a large straight (five in a row) 40, and five of a kind — a Yacht — is 50. Chance scores the total of any dice.',
+      'After thirteen rounds every box is filled and the highest total wins.',
+    ],
+    tips: [
+      'Score 63 or more in Ones to Sixes (three of each number) for a 35-point bonus — the row under Sixes tracks your progress.',
+      'Keep Chance for a bad turn, and give up Ones or Yacht when you need to take a zero.',
+      'Play solo to chase a high score, or with up to six players.',
+      'Turn timer (optional): when time runs out, the dice are rolled if you haven’t, and the best open box is scored for you.',
+    ],
+  },
 };

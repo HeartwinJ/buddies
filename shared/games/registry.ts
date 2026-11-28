@@ -1,6 +1,7 @@
 import type { GameMeta, GameModule } from './types.ts';
 import { bingo } from './bingo.ts';
 import { blackjack } from './blackjack.ts';
+import { backgammon } from './backgammon.ts';
 import { boomtown } from './boomtown.ts';
 import { checkers } from './checkers.ts';
 import { chess } from './chess.ts';
@@ -33,6 +34,7 @@ import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
 import { tierclash } from './tierclash.ts';
 import { withTurnTimer } from './turntimer.ts';
+import { yacht } from './yacht.ts';
 
 /**
  * All playable games, in lobby display order (imports above stay alphabetical).
@@ -72,6 +74,8 @@ export const GAMES: GameModule[] = ([
   tierclash,
   hearts,
   blackjack,
+  backgammon,
+  yacht,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));
