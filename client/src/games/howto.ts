@@ -357,5 +357,22 @@ export const HOW_TO: Record<string, HowTo> = {
       'People who join mid-game watch until the next game.',
     ],
   },
-
+  bingo: {
+    goal: 'Be the first to complete the winning pattern on your card and call Bingo!',
+    steps: [
+      'Everyone gets their own unique 5×5 card: B 1–15, I 16–30, N 31–45, G 46–60, O 61–75, with a free star in the middle.',
+      'Balls are drawn one at a time. The newest ball drops in at the top; the board shows every number called so far.',
+      'Tap a number on your card to daub it once it has been called (tap again to un-daub).',
+      'When your daubs complete the pattern, press BINGO! The server checks your card — a good claim wins.',
+      'Anyone else who completes the pattern on the same ball has a few seconds to claim too, and shares the win.',
+    ],
+    tips: [
+      'A false Bingo locks you out of calling for a few seconds — check your daubs first.',
+      'Option “To win”: any full row, column or diagonal; the four corners; or the full house (every square).',
+      'Option “Cards each”: play 1, 2 or 3 cards at once.',
+      'Option “Caller”: balls are called automatically every 4, 6 or 8 seconds, or the host calls each ball with a button.',
+      'Option “Auto-daub”: called numbers are daubed for you — you only need to shout Bingo.',
+      'Late arrivals get a fresh card and can join straight in.',
+    ],
+  },
 };
