@@ -356,4 +356,22 @@ export const HOW_TO: Record<string, HowTo> = {
       'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Speed”: how fast the cycles move.',
     ],
   },
+
+  blastzone: {
+    goal: 'Be the last one standing in the arena — win enough rounds to take the match.',
+    steps: [
+      'Walk the grid between solid pillars and wooden crates. Drop a bomb where you stand; it goes off after about two seconds.',
+      'The blast shoots out in a cross. It stops at pillars, breaks the first crate in each direction, and sets off any bomb it reaches — chain reactions!',
+      'Anyone caught in the flames is out for the round, you included. You can step off your own bomb, but nobody can walk through a bomb.',
+      'Broken crates sometimes leave a power-up: 💣 one more bomb at a time, 🔥 a longer blast, 👟 faster feet. Walk over it to collect it.',
+      'The last player standing wins the round. If the time limit runs out, the arena walls close in from the edges until someone is left.',
+    ],
+    tips: [
+      'Keyboard: arrow keys or WASD to move (hold to keep walking), Space, Enter or X to drop a bomb. Phone: the pad and the bomb button.',
+      'Drop a bomb, then step around a corner — a pillar shields you from the blast.',
+      'Flames burn up power-ups lying on the floor, so grab them quickly.',
+      'Out of the round? You watch the rest of it. Joining a match that’s already going? You play from the next round.',
+      'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Arena closes in after”: how long a round runs before the walls start closing.',
+    ],
+  },
 };
