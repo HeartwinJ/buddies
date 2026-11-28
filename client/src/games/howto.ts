@@ -518,4 +518,40 @@ export const HOW_TO: Record<string, HowTo> = {
       'People who join mid-game play from the next round.',
     ],
   },
+
+  hearts: {
+    goal: 'Take as few points as possible — the lowest score when someone reaches the target wins.',
+    steps: [
+      'Each hand starts with a pass: pick 3 cards to give away. The direction rotates left, right, across, then a hold hand with no pass (3 players: left, right, hold). Nobody sees the cards move until everyone has chosen.',
+      'Whoever holds the 2♣ leads it. Going round, everyone plays one card — you must follow the suit led if you can.',
+      'The highest card of the suit led takes the trick and leads the next one. Tap a card to pick it, then tap it again (or press Play).',
+      'You can’t lead a heart until one has been played on an earlier trick (hearts are “broken”), unless you only have hearts left. No hearts or Q♠ on the very first trick unless you have nothing else.',
+      'When the cards run out, each heart you took scores 1 point and the Q♠ scores 13.',
+    ],
+    tips: [
+      'Shoot the moon: take every heart and the Q♠ (all 26 points) and you score 0 while everyone else gets 26.',
+      'With 3 players the 2♦ is taken out so everyone gets 17 cards.',
+      'Option “Play to”: the game ends when someone reaches 50 or 100 points.',
+      'Turn timer (optional): when it runs out you pass your 3 highest cards, or play your lowest legal card.',
+    ],
+  },
+
+  blackjack: {
+    goal: 'Finish with the most chips — beat the dealer by getting closer to 21 without going over.',
+    steps: [
+      'Everyone starts with 1,000 chips (play chips only). Each hand starts with a betting round: tap the chips to build your bet and press Bet. Everyone bets at the same time; anyone who hasn’t bet when the timer runs out bets the minimum (10).',
+      'You and the dealer get two cards; one of the dealer’s cards stays face down. Number cards count their value, J/Q/K count 10, an ace counts 1 or 11.',
+      'In seat order, play your hand: Hit for another card, Stand to stop, Double to double your bet and take exactly one more card, or Split a pair into two hands (once per hand; split aces get one card each).',
+      'Go over 21 and you bust — you lose your bet straight away. Then the dealer turns over the hidden card and draws until reaching 17 or more.',
+      'Beat the dealer (or the dealer busts) and you win your bet back plus the same again. A tie is a push — you get your bet back. A blackjack (an ace and a ten-card as your first two cards) pays 3 to 2.',
+    ],
+    tips: [
+      'If the dealer shows an ace or a ten-card, they check for blackjack first — if they have it, the hand ends at once.',
+      'A broke player sits out the remaining hands. The game also ends early when everyone is broke.',
+      'Option “Hands”: how many hands the game lasts (5, 10 or 20).',
+      'Option “Decks in the shoe”: 1, 4 or 6 decks; the shoe is reshuffled when it runs low.',
+      'Option “Dealer on soft 17”: whether the dealer stands or hits on a soft 17 (17 counting an ace as 11).',
+      'Turn timer (optional): when it runs out on your turn, you stand.',
+    ],
+  },
 };
