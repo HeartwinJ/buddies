@@ -2,6 +2,7 @@ import type { GameComponent } from './types.ts';
 import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
 import { Chess } from './Chess.tsx';
+import { CrazyEights } from './CrazyEights.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
 import { FindMatch } from './FindMatch.tsx';
@@ -9,6 +10,7 @@ import { FourInARow } from './FourInARow.tsx';
 import { GoFish } from './GoFish.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
+import { LiarsDice } from './LiarsDice.tsx';
 import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
@@ -30,6 +32,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   boomtown: Boomtown,
   checkers: Checkers,
   chess: Chess,
+  crazyeights: CrazyEights,
   dots: Dots,
   draw: Draw,
   findmatch: FindMatch,
@@ -37,6 +40,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   gofish: GoFish,
   gomoku: Gomoku,
   jigsaw: Jigsaw,
+  liarsdice: LiarsDice,
   ludo: Ludo,
   mancala: Mancala,
   memory: Memory,

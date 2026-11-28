@@ -1,0 +1,47 @@
+/* Crazy Eights */
+.ce-head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: center; }
+.ce-round { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.ce-round strong { color: var(--text); }
+.ce-scores { display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: center; font-size: 0.88rem; }
+.ce-score { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ce-score b { font-variant-numeric: tabular-nums; }
+.ce-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); }
+
+.ce-felt { flex-direction: column; gap: 10px; }
+.ce-felt .ct-log { align-items: center; text-align: center; }
+.ce-piles { display: flex; align-items: flex-end; justify-content: center; gap: 28px; }
+.ce-discard { position: relative; }
+.ce-suit {
+  position: absolute; top: -10px; right: -16px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 1.3rem; line-height: 1;
+  background: var(--pc-paper); color: var(--pc-black); border: 2px solid var(--pc-edge);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+}
+.ce-suit.red { color: var(--pc-red); }
+.ce-suit.called { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent), 0 2px 6px rgb(0 0 0 / 35%); animation: ce-pop 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes ce-pop { from { transform: scale(0.2); } }
+
+.ce-suits { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ce-suitbtn { min-height: 44px; min-width: 64px; display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 4px 12px; line-height: 1.1; }
+.ce-suitbtn > span:first-child { font-size: 1.4rem; color: var(--text); }
+.ce-suitbtn.red > span:first-child { color: #ff6b7d; }
+.ce-suitname { font-size: 0.72rem; color: var(--text-2); text-transform: capitalize; }
+
+.ce-result { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(520px, 100%); }
+.ce-result-title { font-weight: 800; font-size: 1.05rem; text-align: center; }
+.ce-hands { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.ce-hands li { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; background: rgb(0 0 0 / 18%); min-width: 0; }
+.ce-hname { font-weight: 700; width: 8ch; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-hands .pc-row { flex: 1; min-width: 0; flex-wrap: wrap; gap: 3px; }
+.ce-hpts { font-weight: 800; font-variant-numeric: tabular-nums; margin-left: auto; }
+.ce-none { flex: 1; opacity: 0.6; }
+.ce-next { color: var(--text-2); align-self: center; }
+.ce-secs { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+@media (max-width: 600px) {
+  .ce-piles { gap: 22px; }
+  .ce-suit { width: 30px; height: 30px; font-size: 1.1rem; right: -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ce-suit.called { animation: none; }
+}

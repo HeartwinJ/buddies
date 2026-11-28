@@ -410,4 +410,41 @@ export const HOW_TO: Record<string, HowTo> = {
       'Option “Turn timer”: if time runs out, a random legal move (and removal) is made for you.',
     ],
   },
+
+  liarsdice: {
+    goal: 'Be the last player with dice left in your cup.',
+    steps: [
+      'Everyone rolls five dice in secret — you only ever see your own until someone calls.',
+      'Starting with the opener, each player raises the bid: “there are at least N dice showing this face on the whole table”.',
+      'A raise means more dice, or the same number of a higher face. The picker only offers legal raises.',
+      'Instead of raising you can call “Liar!” on the last bid. All cups are lifted and the matching dice counted.',
+      'If the bid was true, the caller loses a die; if it was a bluff, the bidder does. The loser opens the next round with fresh dice.',
+      'Lose your last die and you’re out. The last player with dice wins.',
+    ],
+    tips: [
+      'Your own dice are a clue: count what you hold, and guess the rest — on average a sixth of the other dice show any face (a third when ones are wild).',
+      'Option “Ones wild” (on by default): 1s count towards every face. You can’t open on ones; you can switch to ones by halving the number (rounded up), and switch back by bidding more than double.',
+      'Option “Spot on”: instead of raising, claim the last bid is exactly right. Right, and you win back a lost die (up to five); wrong, and you lose one.',
+      'Press “Next round” after the reveal to move on sooner — the round also starts by itself after a few seconds.',
+      'With the turn timer on, a player who runs out of time makes the smallest raise, or calls “Liar!” if that raise looks unlikely.',
+    ],
+  },
+
+  crazyeights: {
+    goal: 'Be the first to get rid of every card in your hand.',
+    steps: [
+      'Everyone gets 7 cards (5 each with three or more players). One card is turned up to start the discard pile.',
+      'On your turn, play a card that matches the top card’s suit or rank — tap a playable card to play it.',
+      '8s are wild: play one on anything and name the suit the next player must follow.',
+      'Can’t play (or don’t want to)? Draw from the stock. When the stock runs out, the discard pile is shuffled into a new one.',
+      'The first player to play their last card wins the round.',
+    ],
+    tips: [
+      'Option “Drawing”: “Draw until you can play” — keep drawing one card at a time until you can play; “Draw one” — draw a single card, then play or pass.',
+      'Option “Game length”: one round, or play rounds until someone reaches 100 points. The round winner scores the cards left in everyone else’s hand: 8 = 50, K/Q/J/10 = 10, ace = 1, others their number.',
+      'Hang on to your 8s — they get you out of trouble, but they cost 50 if you’re caught holding one.',
+      'If every card is in someone’s hand and nobody can play, the round is blocked and the lowest hand wins it.',
+      'With the turn timer on, a player who runs out of time plays a matching card (saving 8s for last) or draws.',
+    ],
+  },
 };
