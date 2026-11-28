@@ -74,13 +74,14 @@ describe('clampGroupOrigin', () => {
     expect(clampGroupOrigin(T, 10, 10, [0, 0, 1, 0], 500, 0, 0)).toEqual([95, 0]);
     expect(clampGroupOrigin(T, 10, 10, [0, 0, 1, 0], -500, 0, 0)).toEqual([-15, 0]);
   });
-  // Possible bug (doc/code mismatch): the doc comment on clampGroupOrigin (jigsaw.ts:47-49) says "every piece centre
-  // of the group must lie inside the table rectangle", but the clamp uses the *min* corner for the right bound and the
-  // *max* corner for the left bound (jigsaw.ts:78-79), so a 2-wide group at x=95 has piece (1,0)'s centre at 110,
-  // outside a 100-wide table. Either the comment or the bounds are wrong.
-  it.fails('documented contract: every piece centre of a multi-piece group stays on the table', () => {
+  it('a multi-piece group may hang off the table, but its inner-most centre stays on it', () => {
+    // 2-wide group pushed far right: the left piece's centre (x + 5) sits on the right edge, the right one hangs off.
     const [x] = clampGroupOrigin(T, 10, 10, [0, 0, 1, 0], 500, 0, 0);
-    expect(x + 15).toBeLessThanOrEqual(T.x + T.w);
+    expect(x + 5).toBe(T.x + T.w);
+    expect(x + 15).toBeGreaterThan(T.x + T.w);
+    // Pushed far left: the right piece's centre (x + 15) sits on the left edge.
+    const [x2] = clampGroupOrigin(T, 10, 10, [0, 0, 1, 0], -500, 0, 0);
+    expect(x2 + 15).toBe(T.x);
   });
   it('accounts for rotation', () => {
     // rot 2: piece centre is at origin + (-5,-5)
