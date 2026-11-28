@@ -3,6 +3,7 @@ import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
+import { FakeOut } from './FakeOut.tsx';
 import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
 import { GoFish } from './GoFish.tsx';
@@ -27,6 +28,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   checkers: Checkers,
   dots: Dots,
   draw: Draw,
+  fakeout: FakeOut,
   findmatch: FindMatch,
   fourinarow: FourInARow,
   gofish: GoFish,

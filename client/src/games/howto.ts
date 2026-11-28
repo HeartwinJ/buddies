@@ -339,4 +339,21 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  fakeout: {
+    goal: 'Score the most points by spotting the true answer — and fooling your friends with your fakes.',
+    steps: [
+      'Each round shows a surprising (but true!) fact with a word missing.',
+      'Everyone secretly writes a fake answer that sounds believable. If it’s too close to the real answer you’ll be asked to try another.',
+      'All the fakes and the real answer are shuffled together. Pick the one you think is true — you can’t pick your own.',
+      'The reveal shows who picked what and who wrote each fake, saving the truth for last.',
+    ],
+    tips: [
+      'Scoring: +2 for picking the truth, +1 for every player who picked your fake.',
+      'If two people write the same fake, it shows once and both writers score from it.',
+      'You can change your fake or your pick until everyone is done. Not writing in time means you just pick this round.',
+      'Options: number of rounds, writing time and picking time. The host can cut a timer short.',
+      'People who join mid-game play from the next round.',
+    ],
+  },
 };
