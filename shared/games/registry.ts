@@ -6,6 +6,7 @@ import { chess } from './chess.ts';
 import { crazyeights } from './crazyeights.ts';
 import { dots } from './dots.ts';
 import { draw } from './draw.ts';
+import { fakeout } from './fakeout.ts';
 import { findmatch } from './findmatch.ts';
 import { fourinarow } from './fourinarow.ts';
 import { gofish } from './gofish.ts';
@@ -28,6 +29,7 @@ import { rummy } from './rummy.ts';
 import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
+import { tierclash } from './tierclash.ts';
 import { withTurnTimer } from './turntimer.ts';
 
 /**
@@ -64,6 +66,8 @@ export const GAMES: GameModule[] = ([
   crazyeights,
   nightfall,
   bingo,
+  fakeout,
+  tierclash,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

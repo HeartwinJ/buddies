@@ -484,4 +484,38 @@ export const HOW_TO: Record<string, HowTo> = {
       'Late arrivals get a fresh card and can join straight in.',
     ],
   },
+
+  fakeout: {
+    goal: 'Score the most points by spotting the true answer — and fooling your friends with your fakes.',
+    steps: [
+      'Each round shows a surprising (but true!) fact with a word missing.',
+      'Everyone secretly writes a fake answer that sounds believable. If it’s too close to the real answer you’ll be asked to try another.',
+      'All the fakes and the real answer are shuffled together. Pick the one you think is true — you can’t pick your own.',
+      'The reveal shows who picked what and who wrote each fake, saving the truth for last.',
+    ],
+    tips: [
+      'Scoring: +2 for picking the truth, +1 for every player who picked your fake.',
+      'If two people write the same fake, it shows once and both writers score from it.',
+      'You can change your fake or your pick until everyone is done. Not writing in time means you just pick this round.',
+      'Options: number of rounds, writing time and picking time. The host can cut a timer short.',
+      'People who join mid-game play from the next round.',
+    ],
+  },
+
+  tierclash: {
+    goal: 'Score the most points by ranking things the way the rest of the group does.',
+    steps: [
+      'Each round shows a category with 8 items, like “Breakfast foods”.',
+      'In secret, sort every item into a tier from S (the best) down to D (the worst). Tap an item, then tap a tier — or drag it on a computer.',
+      'Press Lock in when you’re happy. The round ends when everyone has locked in or the timer runs out.',
+      'The reveal shows the group’s average tier list and everyone’s own list side by side.',
+    ],
+    tips: [
+      'Scoring, per item: 3 points if your tier matches the average of everyone else, 2 if you’re about one tier off, 1 if about two tiers off, 0 beyond that.',
+      'Hottest take: the single item furthest from what everyone else thought (at least two tiers off) earns its owner a 🔥 badge. Badges are just for bragging.',
+      'If time runs out, items you didn’t place count as B. If you placed nothing, you sit the round out.',
+      'Options: number of rounds and ranking time. The host can end the timer early.',
+      'People who join mid-game play from the next round.',
+    ],
+  },
 };

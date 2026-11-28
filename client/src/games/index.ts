@@ -6,6 +6,7 @@ import { Chess } from './Chess.tsx';
 import { CrazyEights } from './CrazyEights.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
+import { FakeOut } from './FakeOut.tsx';
 import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
 import { GoFish } from './GoFish.tsx';
@@ -28,6 +29,7 @@ import { Rummy } from './Rummy.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
 import { Snakes } from './Snakes.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
+import { TierClash } from './TierClash.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
@@ -38,6 +40,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   crazyeights: CrazyEights,
   dots: Dots,
   draw: Draw,
+  fakeout: FakeOut,
   findmatch: FindMatch,
   fourinarow: FourInARow,
   gofish: GoFish,
@@ -60,4 +63,5 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   seabattle: SeaBattle,
   snakes: Snakes,
   tictactoe: TicTacToe,
+  tierclash: TierClash,
 };
