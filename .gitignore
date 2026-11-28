@@ -6,3 +6,4 @@ data/
 *.log
 .claude/
 data-test/
+coverage/
