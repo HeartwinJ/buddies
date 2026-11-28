@@ -339,4 +339,24 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  mindmeld: {
+    goal: 'Work together until everyone types the same word in the same round.',
+    steps: [
+      'Round 1: everyone secretly types any word at the same time. Nobody sees the words until everyone is in (or time runs out).',
+      'All the words are revealed. If they are all the same word, you melded — you win together!',
+      'If not, the next round everyone types a word that connects the words just revealed — the idea that sits between them.',
+      'Keep going: the words should get closer each round until they meet.',
+      'Every round that doesn’t meld costs one shared life. Run out and the game is lost.',
+    ],
+    tips: [
+      'Case, spacing, punctuation and simple plurals don’t matter: “Ice Creams” matches “ice cream”.',
+      'You can’t reuse a word that is already in your chain — find a new one.',
+      'You can change your word until everyone has typed one; typing nothing in time counts as a miss.',
+      'Option “Play”: everyone in one chain, or in pairs (4+ players; an odd one out makes a trio). Each pair runs its own chain, a pair that melds sits back and watches, and you win when every pair has melded. A missed round costs one life however many pairs missed.',
+      'Options: lives (5, 8 or unlimited) and typing time. The host can end the game early with “Give up”.',
+      'Late joiners join the chain from the next round.',
+    ],
+  },
+
 };
