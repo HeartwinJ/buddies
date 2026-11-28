@@ -356,4 +356,22 @@ export const HOW_TO: Record<string, HowTo> = {
       'Option “Turn timer”: if time runs out, a random legal move is played for you.',
     ],
   },
+
+  morris: {
+    goal: 'Leave your opponent with only two pieces — or with no move to make.',
+    steps: [
+      'Placing: take turns putting one of your nine pieces on any empty point.',
+      'Three of your pieces in a straight line along the board’s lines is a mill. Forming one lets you take one of your opponent’s pieces off the board.',
+      'You can’t take a piece that’s part of a mill, unless every one of their pieces is in a mill.',
+      'Moving: once everyone has placed all nine, take turns sliding a piece along a line to the next empty point. Moving out of a mill and back in counts as a new mill.',
+      'Flying: when you’re down to three pieces, you may move a piece to any empty point.',
+      'You lose when you have only two pieces left, or can’t move on your turn.',
+    ],
+    tips: [
+      'Tap a point to place. To move, tap one of your pieces, then a highlighted point. After a mill, the pieces you can take glow red.',
+      'Option “Fly with three pieces”: turn flying off for the strict sliding-only variant.',
+      'Option “Draw after 50 turns without a mill”: ends long stalemates as a draw.',
+      'Option “Turn timer”: if time runs out, a random legal move (and removal) is made for you.',
+    ],
+  },
 };

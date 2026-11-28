@@ -12,6 +12,7 @@ import { Jigsaw } from './Jigsaw.tsx';
 import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
+import { Morris } from './Morris.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
 import { Poker } from './Poker.tsx';
 import { President } from './President.tsx';
@@ -37,6 +38,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   ludo: Ludo,
   mancala: Mancala,
   memory: Memory,
+  morris: Morris,
   oddoneout: OddOneOut,
   poker: Poker,
   president: President,
