@@ -339,4 +339,21 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  chess: {
+    goal: 'Checkmate the other king: put it in check with no way out.',
+    steps: [
+      'White moves first. Click one of your pieces to see its moves (dots), then click a dot — or just drag the piece there.',
+      'Pieces move in the usual ways; you can never leave your own king in check.',
+      'Castling: move your king two squares towards a rook (neither may have moved, the squares between must be empty, and the king may not be in, pass through, or land in check).',
+      'En passant: a pawn that just moved two squares past one of your pawns can be taken as if it had moved one — only on the very next move.',
+      'A pawn reaching the far side is promoted: pick a queen, rook, bishop or knight.',
+    ],
+    tips: [
+      'The game is drawn by stalemate (no legal move but not in check), the same position three times, 50 moves each without a capture or pawn move, or when neither side has enough pieces left to mate.',
+      'Offer draw sends an offer your opponent can accept or decline; making a move also turns it down. Resign from the bar above the game.',
+      'The board is turned around for whoever plays black. The move list (in algebraic notation) folds away under the board on phones.',
+      'Option “Turn timer”: if time runs out, a random legal move is played for you.',
+    ],
+  },
 };
