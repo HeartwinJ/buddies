@@ -8,6 +8,7 @@ import { fourinarow } from './fourinarow.ts';
 import { gofish } from './gofish.ts';
 import { gomoku } from './gomoku.ts';
 import { jigsaw } from './jigsaw.ts';
+import { letterdash } from './letterdash.ts';
 import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
@@ -48,6 +49,7 @@ export const GAMES: GameModule[] = ([
   checkers,
   memory,
   snakes,
+  letterdash,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

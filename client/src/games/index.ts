@@ -8,6 +8,7 @@ import { FourInARow } from './FourInARow.tsx';
 import { GoFish } from './GoFish.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
+import { LetterDash } from './LetterDash.tsx';
 import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
@@ -32,6 +33,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   gofish: GoFish,
   gomoku: Gomoku,
   jigsaw: Jigsaw,
+  letterdash: LetterDash,
   ludo: Ludo,
   mancala: Mancala,
   memory: Memory,

@@ -339,4 +339,20 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+  letterdash: {
+    goal: 'Score the most points by writing answers nobody else thought of.',
+    steps: [
+      'Each round draws a letter and shows eight categories, like “Something in a kitchen”.',
+      'Write one answer per category that starts with the letter, before the clock runs out. Press Done when you’re finished — the round ends early once everyone is done.',
+      'Then every answer is revealed, category by category. Tap 👎 on answers you don’t accept: if a majority of the other players vote against one, it’s thrown out.',
+      'Every unique, valid answer scores 1 point. If two or more players wrote the same thing, those answers score nothing.',
+      'After the last round, the highest total wins.',
+    ],
+    tips: [
+      'A leading “the”, “a” or “an” is ignored for the letter check (“The Hague” counts for H and for T).',
+      'Matching ignores capitals, punctuation, spaces and a simple plural — “Pancake” and “pancakes” cancel out.',
+      'Options: time to write (60, 90 or 120 s), number of rounds, letters (skip Q, U, V, X, Y and Z, or use the whole alphabet) and an alliteration bonus — an answer whose words all start with the letter scores 2.',
+      'Joining mid-game? You play from the next round.',
+    ],
+  },
 };
