@@ -339,4 +339,21 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  trails: {
+    goal: 'Be the last rider still moving — win enough rounds to take the match.',
+    steps: [
+      'Everyone rides a light cycle that never stops and leaves a solid wall of light in their colour behind it.',
+      'Turn left, right, up or down — but never straight back the way you came.',
+      'Hit the arena edge or any trail (yours included) and you’re out for the round. Two riders driving into the same spot both go out.',
+      'The last rider moving wins the round. A short countdown starts the next one, on a clean arena.',
+    ],
+    tips: [
+      'Keyboard: arrow keys or WASD. Phone: swipe on the arena (keep your finger down and swipe again to turn again), or use the on-screen pad.',
+      'Turns are queued, so a quick double tap makes a tight U-turn around a wall.',
+      'During the countdown an arrow shows which way everyone is heading; your own rider is circled.',
+      'Out of the round? You watch the rest of it. Joining a match that’s already going? You ride from the next round.',
+      'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Speed”: how fast the cycles move.',
+    ],
+  },
 };

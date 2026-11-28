@@ -20,6 +20,7 @@ import { Rummy } from './Rummy.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
 import { Snakes } from './Snakes.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
+import { Trails } from './Trails.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
@@ -44,4 +45,5 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   seabattle: SeaBattle,
   snakes: Snakes,
   tictactoe: TicTacToe,
+  trails: Trails,
 };

@@ -1,0 +1,67 @@
+/* Shared arcade UI (Light Trails, Blast Zone): scoreboard chips, overlay, d-pad. Prefix: .arc- */
+
+.arc-scores {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-width: 0;
+}
+.arc-score {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 7px; min-width: 0;
+  border-radius: var(--r-full); border: 1px solid var(--border); background: var(--surface-1);
+  font-size: var(--fs-sm); font-weight: 600; transition: opacity 0.25s, border-color 0.25s;
+}
+.arc-score.me { border-color: color-mix(in srgb, var(--pc) 60%, var(--border)); }
+.arc-score.out { opacity: 0.5; }
+.arc-score.out .arc-name { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text) 50%, transparent); }
+.arc-score.waiting { opacity: 0.6; border-style: dashed; }
+.arc-score.away .arc-name::after { content: ' 💤'; }
+.arc-dot {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--pc); flex: none;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--pc) 70%, transparent);
+}
+.arc-score.out .arc-dot { box-shadow: none; }
+.arc-name { min-width: 0; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arc-you { color: var(--text-3); font-weight: 500; }
+.arc-pips { display: inline-flex; gap: 3px; }
+.arc-pips i {
+  width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg);
+  border: 1px solid var(--border-strong); background: transparent;
+}
+.arc-pips i.on { background: var(--pc); border-color: var(--pc); }
+.arc-wins {
+  font-size: 0.75rem; font-weight: 800; padding: 1px 6px; border-radius: var(--r-full); background: var(--surface-3);
+}
+
+.arc-overlay {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 2;
+}
+.arc-overlay-card {
+  padding: 14px 22px; border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--border-strong);
+  box-shadow: var(--sh-2); text-align: center; backdrop-filter: blur(6px); animation: arc-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+  max-width: min(90%, 360px);
+}
+.arc-overlay.count .arc-overlay-card { min-width: 120px; }
+.arc-overlay-big { font-size: 3.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.arc-overlay-title { font-size: var(--fs-xl); font-weight: 800; }
+.arc-overlay-sub { font-size: var(--fs-sm); color: var(--text-2); margin-top: 4px; }
+@keyframes arc-pop { from { transform: scale(0.7); opacity: 0; } }
+
+.arc-dpad {
+  display: grid; grid-template-columns: repeat(3, var(--arc-k, 56px)); grid-template-rows: repeat(3, var(--arc-k, 56px));
+  gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.arc-dpad-btn {
+  display: grid; place-items: center; padding: 0; min-width: 0; min-height: 0; border-radius: var(--r-md);
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2);
+  font-size: 1.15rem; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+  transition: background 0.08s, transform 0.08s;
+}
+.arc-dpad-btn:active { background: var(--accent-soft); color: var(--accent-text); transform: scale(0.94); border-color: var(--accent); }
+.arc-dpad-btn:disabled { opacity: 0.45; }
+.arc-d0 { grid-area: 1 / 2; }
+.arc-d3 { grid-area: 2 / 1; }
+.arc-d1 { grid-area: 2 / 3; }
+.arc-d2 { grid-area: 3 / 2; }
+.arc-dpad-center { grid-area: 2 / 2; display: grid; place-items: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .arc-overlay-card { animation: none; }
+}
