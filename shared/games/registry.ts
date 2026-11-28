@@ -21,6 +21,7 @@ import { rummy } from './rummy.ts';
 import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
+import { tierclash } from './tierclash.ts';
 import { withTurnTimer } from './turntimer.ts';
 
 /**
@@ -50,6 +51,7 @@ export const GAMES: GameModule[] = ([
   memory,
   snakes,
   fakeout,
+  tierclash,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

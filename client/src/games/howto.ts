@@ -356,4 +356,21 @@ export const HOW_TO: Record<string, HowTo> = {
       'People who join mid-game play from the next round.',
     ],
   },
+
+  tierclash: {
+    goal: 'Score the most points by ranking things the way the rest of the group does.',
+    steps: [
+      'Each round shows a category with 8 items, like “Breakfast foods”.',
+      'In secret, sort every item into a tier from S (the best) down to D (the worst). Tap an item, then tap a tier — or drag it on a computer.',
+      'Press Lock in when you’re happy. The round ends when everyone has locked in or the timer runs out.',
+      'The reveal shows the group’s average tier list and everyone’s own list side by side.',
+    ],
+    tips: [
+      'Scoring, per item: 3 points if your tier matches the average of everyone else, 2 if you’re about one tier off, 1 if about two tiers off, 0 beyond that.',
+      'Hottest take: the single item furthest from what everyone else thought (at least two tiers off) earns its owner a 🔥 badge. Badges are just for bragging.',
+      'If time runs out, items you didn’t place count as B. If you placed nothing, you sit the round out.',
+      'Options: number of rounds and ranking time. The host can end the timer early.',
+      'People who join mid-game play from the next round.',
+    ],
+  },
 };
