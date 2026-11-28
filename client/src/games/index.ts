@@ -1,7 +1,7 @@
 import type { GameComponent } from './types.ts';
+import { Backgammon } from './Backgammon.tsx';
 import { Bingo } from './Bingo.tsx';
 import { Blackjack } from './Blackjack.tsx';
-import { Backgammon } from './Backgammon.tsx';
 import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
 import { Chess } from './Chess.tsx';
@@ -33,16 +33,13 @@ import { SeaBattle } from './SeaBattle.tsx';
 import { Snakes } from './Snakes.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
 import { TierClash } from './TierClash.tsx';
-
-/** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
-export const GAME_COMPONENTS: Record<string, GameComponent> = {
-  bingo: Bingo,
-  blackjack: Blackjack,
 import { Yacht } from './Yacht.tsx';
 
 /** Map of game id → React component. Add one line per game (keep alphabetical to ease merges). */
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
   backgammon: Backgammon,
+  bingo: Bingo,
+  blackjack: Blackjack,
   boomtown: Boomtown,
   checkers: Checkers,
   chess: Chess,
