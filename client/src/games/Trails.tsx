@@ -31,7 +31,7 @@ interface Anim {
   prev: Map<string, { x: number; y: number }>;
   /** performance.now() when the latest tick arrived. */
   recv: number;
-  layer: HTMLCanvasElement | null;
+  layer: Layer | null;
   layerFor: string;
   sparks: Spark[];
 }
@@ -53,8 +53,8 @@ export function Trails({ view, room, me, send }: GameProps<LtView>) {
   const live = view.phase === 'play' || view.phase === 'countdown';
   const canSteer = riding && mine.alive && live;
 
-  // Cell size: fit the arena into the stage (half-pixel steps keep lines crisp-ish at any DPR).
-  const cs = size.w && size.h ? Math.max(2, Math.floor(Math.min((size.w - 4) / view.w, (size.h - 4) / view.h) * 2) / 2) : 0;
+  // Cell size: fit the arena into the stage (whole pixels, so neighbouring cells meet without seams).
+  const cs = size.w && size.h ? Math.max(2, Math.floor(Math.min((size.w - 4) / view.w, (size.h - 4) / view.h))) : 0;
   const W = cs * view.w;
   const H = cs * view.h;
 
@@ -102,11 +102,11 @@ export function Trails({ view, room, me, send }: GameProps<LtView>) {
 
     const layerKey = `${v.round}:${v.t}:${v.phase}:${cs}:${colorKey}`;
     if (a.layerFor !== layerKey) {
-      a.layer = buildLayer(a.layer, v, a.prev, cs, slotColor);
+      a.layer = paintLayer(a.layer, `${v.round}:${cs}:${colorKey}:${slotColor.join()}`, v, a.prev, cs, slotColor);
       a.layerFor = layerKey;
     }
     ctx.clearRect(0, 0, W, H);
-    if (a.layer) ctx.drawImage(a.layer, 0, 0, W, H);
+    if (a.layer) ctx.drawImage(a.layer.canvas, 0, 0, W, H);
 
     const k = Math.min(1, Math.max(0, (now - a.recv) / v.ms));
     // Moving heads: the newest cell fills in smoothly from the previous one.
@@ -134,14 +134,17 @@ export function Trails({ view, room, me, send }: GameProps<LtView>) {
       // Head glow.
       const cx = (hx + 0.5) * cs;
       const cy = (hy + 0.5) * cs;
-      ctx.save();
-      ctx.shadowColor = color;
-      ctx.shadowBlur = cs * 1.4;
+      // Glow as a radial gradient (shadowBlur is slow on software canvases).
+      const gr = cs * 2;
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr);
+      glow.addColorStop(0, withAlpha(color, 0.55));
+      glow.addColorStop(1, withAlpha(color, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - gr, cy - gr, gr * 2, gr * 2);
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(cx, cy, Math.max(2, cs * 0.62), 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
       ctx.fillStyle = '#fff';
       ctx.beginPath();
       ctx.arc(cx, cy, Math.max(1, cs * 0.28), 0, Math.PI * 2);
@@ -309,28 +312,100 @@ export function Trails({ view, room, me, send }: GameProps<LtView>) {
 }
 Trails.fullBleed = true;
 
-/** Static arena layer: background grid plus every settled trail cell (heads that just moved are drawn live). */
-function buildLayer(
-  reuse: HTMLCanvasElement | null,
+interface Layer {
+  canvas: HTMLCanvasElement;
+  /** What is painted: base key (size/colours/round) and the settled grid as drawn. */
+  base: string;
+  drawn: Uint8Array;
+}
+
+/**
+ * Static arena layer: backdrop plus every settled trail cell (heads that just moved are drawn live).
+ * Repainted from scratch when the round, size or colours change; otherwise only cells that changed since
+ * the last tick (and the tube joints of their neighbours) are painted, so a tick costs next to nothing.
+ */
+function paintLayer(
+  layer: Layer | null,
+  base: string,
   v: LtView,
   prev: Map<string, { x: number; y: number }>,
   cs: number,
   slotColor: string[],
-): HTMLCanvasElement | null {
+): Layer | null {
   if (typeof document === 'undefined') return null;
-  const c = reuse ?? document.createElement('canvas');
   const W = cs * v.w;
   const H = cs * v.h;
+  const grid = decodeGrid(v.grid, v.w * v.h);
+  // Heads that moved this tick are animated live: leave them out of the static layer.
+  for (const r of v.riders) if (r.slot >= 0 && HEAD_MOVED(r, prev)) grid[r.y * v.w + r.x] = 0;
+
+  const full = !layer || layer.base !== base || layer.drawn.length !== grid.length || grid.some((g, i) => g === 0 && layer.drawn[i] !== 0);
+  const canvas = layer?.canvas ?? document.createElement('canvas');
+  const ctx = full ? prepCanvas(canvas, W, H) : canvas.getContext('2d');
+  if (!ctx) return layer;
+  if (full) {
+    const bg = backdrop(v.w, v.h, cs);
+    ctx.clearRect(0, 0, W, H);
+    if (bg) ctx.drawImage(bg, 0, 0, W, H);
+  }
+  const drawn = full ? new Uint8Array(grid.length) : layer!.drawn;
+  const soft = slotColor.map((c) => withAlpha(c, 0.28));
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= v.w || y >= v.h ? 0 : grid[y * v.w + x]);
+  const t = Math.max(1, cs * 0.36);
+  const o = (cs - t) / 2;
+  const tubeAt = (x: number, y: number) => {
+    const g = grid[y * v.w + x];
+    ctx.fillStyle = slotColor[g - 1] ?? '#8a909c';
+    const l = at(x - 1, y) === g ? 0 : o;
+    const r = at(x + 1, y) === g ? cs : o + t;
+    const u = at(x, y - 1) === g ? 0 : o;
+    const d = at(x, y + 1) === g ? cs : o + t;
+    ctx.fillRect(x * cs + l, y * cs + o, r - l, t);
+    ctx.fillRect(x * cs + o, y * cs + u, t, d - u);
+  };
+  const fresh: number[] = [];
+  for (let i = 0; i < grid.length; i++) {
+    const g = grid[i];
+    if (!g || drawn[i] === g) continue;
+    fresh.push(i);
+    drawn[i] = g;
+    ctx.fillStyle = soft[g - 1] ?? 'rgba(138, 144, 156, 0.28)';
+    ctx.fillRect((i % v.w) * cs, Math.floor(i / v.w) * cs, cs, cs);
+  }
+  // Tubes for new cells, and re-joined tubes of their same-colour neighbours (tubes are opaque: overdraw is fine).
+  const touched = new Set<number>();
+  for (const i of fresh) {
+    const x = i % v.w;
+    const y = Math.floor(i / v.w);
+    touched.add(i);
+    if (x > 0 && grid[i - 1] === grid[i]) touched.add(i - 1);
+    if (x < v.w - 1 && grid[i + 1] === grid[i]) touched.add(i + 1);
+    if (y > 0 && grid[i - v.w] === grid[i]) touched.add(i - v.w);
+    if (y < v.h - 1 && grid[i + v.w] === grid[i]) touched.add(i + v.w);
+  }
+  for (const i of touched) tubeAt(i % v.w, Math.floor(i / v.w));
+  return { canvas, base, drawn };
+}
+
+let backdropCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+/** Arena floor (dot grid + border), cached per size: it never changes during a round. */
+function backdrop(w: number, h: number, cs: number): HTMLCanvasElement | null {
+  const key = `${w}x${h}@${cs}`;
+  if (backdropCache?.key === key) return backdropCache.canvas;
+  const c = document.createElement('canvas');
+  const W = cs * w;
+  const H = cs * h;
   const ctx = prepCanvas(c, W, H);
-  if (!ctx) return c;
+  if (!ctx) return null;
   ctx.fillStyle = cssVar('--surface-1', '#121419');
   ctx.fillRect(0, 0, W, H);
   // Faint grid dots every cell, stronger every 4.
   const dot = cssVar('--border', '#262a33');
   const dot2 = cssVar('--border-strong', '#363b47');
   if (cs >= 5) {
-    for (let y = 1; y < v.h; y++) {
-      for (let x = 1; x < v.w; x++) {
+    for (let y = 1; y < h; y++) {
+      for (let x = 1; x < w; x++) {
         const major = x % 4 === 0 && y % 4 === 0;
         ctx.fillStyle = major ? dot2 : dot;
         const s = major ? 2 : 1;
@@ -341,37 +416,7 @@ function buildLayer(
   ctx.strokeStyle = cssVar('--accent', '#c66b3d');
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, W - 2, H - 2);
-
-  const grid = decodeGrid(v.grid, v.w * v.h);
-  // Heads that moved this tick are animated live: leave them out of the static layer.
-  for (const r of v.riders) if (r.slot >= 0 && HEAD_MOVED(r, prev)) grid[r.y * v.w + r.x] = 0;
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= v.w || y >= v.h ? 0 : grid[y * v.w + x]);
-  for (let y = 0; y < v.h; y++) {
-    for (let x = 0; x < v.w; x++) {
-      const g = grid[y * v.w + x];
-      if (!g) continue;
-      const color = slotColor[g - 1] ?? '#8a909c';
-      ctx.fillStyle = withAlpha(color, 0.28);
-      ctx.fillRect(x * cs, y * cs, cs, cs);
-    }
-  }
-  // Bright tube through each cell, joined to same-colour neighbours.
-  for (let y = 0; y < v.h; y++) {
-    for (let x = 0; x < v.w; x++) {
-      const g = grid[y * v.w + x];
-      if (!g) continue;
-      const color = slotColor[g - 1] ?? '#8a909c';
-      const t = Math.max(1, cs * 0.36);
-      const o = (cs - t) / 2;
-      ctx.fillStyle = color;
-      const l = at(x - 1, y) === g ? 0 : o;
-      const r = at(x + 1, y) === g ? cs : o + t;
-      const u = at(x, y - 1) === g ? 0 : o;
-      const d = at(x, y + 1) === g ? cs : o + t;
-      ctx.fillRect(x * cs + l, y * cs + o, r - l, t);
-      ctx.fillRect(x * cs + o, y * cs + u, t, d - u);
-    }
-  }
+  backdropCache = { key, canvas: c };
   return c;
 }
 
