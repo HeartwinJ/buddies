@@ -11,6 +11,7 @@ import { jigsaw } from './jigsaw.ts';
 import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
+import { nightfall } from './nightfall.ts';
 import { oddoneout } from './oddoneout.ts';
 import { poker } from './poker.ts';
 import { president } from './president.ts';
@@ -48,6 +49,7 @@ export const GAMES: GameModule[] = ([
   checkers,
   memory,
   snakes,
+  nightfall,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

@@ -339,4 +339,23 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+  nightfall: {
+    goal: 'Village: find and banish every Shade. Shades: thin the village until you match their numbers. Trickster: get yourself banished.',
+    steps: [
+      'Everyone gets a secret role card — tap it to peek. Shades learn who their fellow Shades are.',
+      'Night: the Shades secretly agree on one player to take (a majority of the living Shades must pick the same person; they can whisper privately). The Stargazer reads one player to learn if they are a Shade. The Warden shields one player from the Shades.',
+      'Day: the village learns who (if anyone) was taken. Discuss in the room chat until the timer runs out, or until every living player is ready.',
+      'Vote: each living player votes to banish someone, or to spare everyone. The single most-voted player is banished; a tie (or "spare" winning) banishes nobody.',
+      'The village wins when no Shades remain. The Shades win once they are as many as everyone else still alive.',
+    ],
+    tips: [
+      'Role counts scale with the number of players: 1 Shade for 5–6 players, 2 for 7–9, 3 for 10–12. The lobby shows the exact line-up.',
+      'Options: Stargazer, Warden and Trickster (6+ players) can each be turned on or off. The Warden can’t shield the same player two nights in a row; the Stargazer sees the Trickster as harmless.',
+      '“Reveal roles of the fallen”: when on, a player’s role is shown when they are taken or banished.',
+      'Night, discussion and vote timers are lobby options; the host can skip the role reveal, the discussion and the verdict.',
+      'The fallen see nothing new — no peeking at night choices. Please don’t give hints in the chat!',
+      'People who join mid-game watch until the next game.',
+    ],
+  },
+
 };
