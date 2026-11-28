@@ -1,6 +1,7 @@
 import type { GameComponent } from './types.ts';
 import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
+import { Chess } from './Chess.tsx';
 import { Dots } from './Dots.tsx';
 import { Draw } from './Draw.tsx';
 import { FindMatch } from './FindMatch.tsx';
@@ -12,6 +13,7 @@ import { Ludo } from './Ludo.tsx';
 import { Mancala } from './Mancala.tsx';
 import { Memory } from './Memory.tsx';
 import { MindMeld } from './MindMeld.tsx';
+import { Morris } from './Morris.tsx';
 import { OddOneOut } from './OddOneOut.tsx';
 import { OnAScale } from './OnAScale.tsx';
 import { Poker } from './Poker.tsx';
@@ -27,6 +29,7 @@ import { TicTacToe } from './TicTacToe.tsx';
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
   boomtown: Boomtown,
   checkers: Checkers,
+  chess: Chess,
   dots: Dots,
   draw: Draw,
   findmatch: FindMatch,
@@ -38,6 +41,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   mancala: Mancala,
   memory: Memory,
   mindmeld: MindMeld,
+  morris: Morris,
   oddoneout: OddOneOut,
   onascale: OnAScale,
   poker: Poker,
