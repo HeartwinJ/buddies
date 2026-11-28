@@ -358,4 +358,22 @@ export const HOW_TO: Record<string, HowTo> = {
       'With the turn timer on, a player who runs out of time makes the smallest raise, or calls “Liar!” if that raise looks unlikely.',
     ],
   },
+
+  crazyeights: {
+    goal: 'Be the first to get rid of every card in your hand.',
+    steps: [
+      'Everyone gets 7 cards (5 each with three or more players). One card is turned up to start the discard pile.',
+      'On your turn, play a card that matches the top card’s suit or rank — tap a playable card to play it.',
+      '8s are wild: play one on anything and name the suit the next player must follow.',
+      'Can’t play (or don’t want to)? Draw from the stock. When the stock runs out, the discard pile is shuffled into a new one.',
+      'The first player to play their last card wins the round.',
+    ],
+    tips: [
+      'Option “Drawing”: “Draw until you can play” — keep drawing one card at a time until you can play; “Draw one” — draw a single card, then play or pass.',
+      'Option “Game length”: one round, or play rounds until someone reaches 100 points. The round winner scores the cards left in everyone else’s hand: 8 = 50, K/Q/J/10 = 10, ace = 1, others their number.',
+      'Hang on to your 8s — they get you out of trouble, but they cost 50 if you’re caught holding one.',
+      'If every card is in someone’s hand and nobody can play, the round is blocked and the lowest hand wins it.',
+      'With the turn timer on, a player who runs out of time plays a matching card (saving 8s for last) or draws.',
+    ],
+  },
 };
