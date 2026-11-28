@@ -366,7 +366,7 @@ export const mindmeld: GameModule<MeldState, MeldAction, MeldView> = {
     const winners = melded.flatMap((c) => c.members).filter((p) => everyone.includes(p));
     const why = s.endReason === 'lives' ? 'Out of lives' : s.endReason === 'gaveup' ? 'Gave up' : 'Not enough players left';
     if (winners.length) return { winners, summary: `${why} — ${melded.length} of ${s.chains.length} pairs melded` };
-    return { winners: [], draw: true, summary: `${why} after ${rounds(s.round)} — no meld this time` };
+    return { winners: [], summary: `${why} after ${rounds(s.round)} — no meld this time` };
   },
 
   playerJoined(s, pid) {

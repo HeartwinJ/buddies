@@ -141,7 +141,7 @@ describe('playing', () => {
     }
     expect(s.phase).toBe('over');
     expect(s.endReason).toBe('lives');
-    expect(G.result(s)).toEqual({ winners: [], draw: true, summary: 'Out of lives after 5 rounds — no meld this time' });
+    expect(G.result(s)).toEqual({ winners: [], summary: 'Out of lives after 5 rounds — no meld this time' });
   });
 
   it('unlimited lives never run out', () => {
