@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { notifications } from '@mantine/notifications';
+
+vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetModule);
+
+import { Lobby } from './Lobby.tsx';
+import { fakeNet, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
+import { renderWithTheme } from '../test/render.tsx';
+import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
+import type { RoomView } from '../../../shared/protocol.ts';
+
+beforeEach(() => resetFakeNet());
+afterEach(() => act(() => notifications.clean()));
+
+function setup(room: RoomView) {
+  const user = userEvent.setup();
+  return { user, ...renderWithTheme(<Lobby room={room} />) };
+}
+const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+
+describe('Lobby', () => {
+  it('host sees every game and the host prompt', () => {
+    setup(makeRoom());
+    expect(screen.getByText('You’re the host — choose a game and hit start.')).toBeInTheDocument();
+    for (const g of GAME_METAS) expect(card(g.name)).toBeEnabled();
+  });
+
+  it('guest waits for the host and cannot pick', async () => {
+    const { user } = setup(makeRoom({ you: 'p2' }));
+    expect(screen.getByText('Waiting for Alice to pick a game…')).toBeInTheDocument();
+    const c = card('Tic-tac-toe');
+    expect(c).toBeDisabled();
+    await user.click(c);
+    expect(fakeNet.selectGame).not.toHaveBeenCalled();
+  });
+
+  it('host picks a game with its default options', async () => {
+    const { user } = setup(makeRoom());
+    await user.click(card('Snakes'));
+    expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', defaultOptions(GAME_BY_ID.snakes.meta));
+  });
+
+  it('re-picking the selected game keeps its current options', async () => {
+    const opts = { ...defaultOptions(GAME_BY_ID.snakes.meta), finish: 'exact' };
+    const { user } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));
+    expect(card('Snakes')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(card('Snakes'));
+    expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', opts);
+  });
+
+  it('toasts a failed selection', async () => {
+    fakeNet.selectGame.mockResolvedValue({ ok: false, error: 'Only the host can do that' });
+    const { user } = setup(makeRoom());
+    await user.click(card('Tic-tac-toe'));
+    expect(await screen.findByText('Only the host can do that')).toBeInTheDocument();
+  });
+
+  it('shows the selected game footer with player count and how-to', () => {
+    setup(makeRoom({ selectedGame: 'tictactoe' }));
+    expect(screen.getByRole('button', { name: 'How to play' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+  });
+
+  it('Start is disabled below minPlayers (offline players do not count)', () => {
+    setup(makeRoom({ selectedGame: 'tictactoe', players: [makePlayer(1), makePlayer(2, { connected: false })] }));
+    const btn = screen.getByRole('button', { name: 'Need 2 players' });
+    expect(btn).toBeDisabled();
+  });
+
+  it('Start calls startGame and toasts errors', async () => {
+    fakeNet.startGame.mockResolvedValue({ ok: false, error: 'Could not download the picture' });
+    const { user } = setup(makeRoom({ selectedGame: 'tictactoe' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(fakeNet.startGame).toHaveBeenCalled();
+    expect(await screen.findByText('Could not download the picture')).toBeInTheDocument();
+  });
+
+  it('notes that extra players will spectate', () => {
+    setup(makeRoom({ selectedGame: 'tictactoe', players: [makePlayer(1), makePlayer(2), makePlayer(3)] }));
+    expect(screen.getByText('Only 2 can play — others will watch.')).toBeInTheDocument();
+  });
+
+  it('guest sees options read-only and a waiting note instead of Start', () => {
+    setup(makeRoom({ you: 'p2', selectedGame: 'snakes', options: defaultOptions(GAME_BY_ID.snakes.meta) }));
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+    expect(screen.getByText('Waiting for host to start…')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /^Finish/ })).toBeDisabled();
+  });
+
+  it('select options commit the typed choice value', async () => {
+    const opts = defaultOptions(GAME_BY_ID.snakes.meta);
+    const { user } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));
+    const finish = screen.getByRole('combobox', { name: /^Finish/ });
+    expect(finish).toHaveValue('any');
+    await user.selectOptions(finish, 'exact');
+    expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', { ...opts, finish: 'exact' });
+  });
+
+  it('numeric select options keep their number type (turn timer)', async () => {
+    const opts = defaultOptions(GAME_BY_ID.ludo.meta);
+    const { user } = setup(makeRoom({ selectedGame: 'ludo', options: opts }));
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Turn timer/ }), '30');
+    expect(fakeNet.selectGame).toHaveBeenCalledWith('ludo', { ...opts, turnTimer: 30 });
+  });
+
+  it('conditional (showIf) options appear only when their condition holds', () => {
+    const opts = defaultOptions(GAME_BY_ID.snakes.meta);
+    const { rerender } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));
+    expect(screen.queryByRole('textbox', { name: /Board code/ })).not.toBeInTheDocument();
+    rerender(<Lobby room={makeRoom({ selectedGame: 'snakes', options: { ...opts, board: 'random' } })} />);
+    expect(screen.getByRole('textbox', { name: /Board code/ })).toBeInTheDocument();
+  });
+
+  describe('text options', () => {
+    const opts = { ...defaultOptions(GAME_BY_ID.snakes.meta), board: 'random' };
+    const seed = () => screen.getByRole('textbox', { name: /Board code/ });
+
+    it('commit on Enter (trimmed)', async () => {
+      const { user } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));
+      await user.type(seed(), ' abc123 {Enter}');
+      expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', { ...opts, seed: 'abc123' });
+    });
+
+    it('commit on blur; unchanged values are not sent', async () => {
+      const { user } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));
+      await user.click(seed());
+      await user.tab();
+      expect(fakeNet.selectGame).not.toHaveBeenCalled();
+      await user.type(seed(), 'XY');
+      await user.tab();
+      expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', { ...opts, seed: 'XY' });
+    });
+
+    it('invalid values toast and revert', async () => {
+      const { user } = setup(makeRoom({ selectedGame: 'snakes', options: { ...opts, seed: 'OK1' } }));
+      await user.clear(seed());
+      await user.type(seed(), 'no way!{Enter}');
+      expect(await screen.findByText('That board code isn’t valid')).toBeInTheDocument();
+      expect(fakeNet.selectGame).not.toHaveBeenCalled();
+      expect(seed()).toHaveValue('OK1');
+    });
+
+    it('follows the room value when not editing', () => {
+      const { rerender } = setup(makeRoom({ selectedGame: 'snakes', options: { ...opts, seed: 'A' } }));
+      expect(seed()).toHaveValue('A');
+      rerender(<Lobby room={makeRoom({ selectedGame: 'snakes', options: { ...opts, seed: 'B' } })} />);
+      expect(seed()).toHaveValue('B');
+    });
+
+    it('keeps the host’s draft while editing even if the room value changes', async () => {
+      const { user, rerender } = setup(makeRoom({ selectedGame: 'snakes', options: { ...opts, seed: 'A' } }));
+      await user.type(seed(), 'Z');
+      rerender(<Lobby room={makeRoom({ selectedGame: 'snakes', options: { ...opts, seed: 'B' } })} />);
+      expect(seed()).toHaveValue('AZ');
+      await user.tab();
+      await waitFor(() => expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', { ...opts, seed: 'AZ' }));
+    });
+  });
+});

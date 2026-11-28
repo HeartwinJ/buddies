@@ -1,0 +1,1050 @@
+// Unit tests for server/src/rooms.ts (Room + RoomManager), driven through a fake Socket.IO server.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  // rooms.ts -> hooks.ts -> images.ts -> paths.ts reads DATA_DIR at import time: never touch ./data.
+  const os = require('node:os') as typeof import('node:os');
+  const fs = require('node:fs') as typeof import('node:fs');
+  const path = require('node:path') as typeof import('node:path');
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'buddies-rooms-'));
+});
+
+import { Room, RoomManager, cleanName, playerIdFromToken, type RoomSnapshot } from './rooms.ts';
+import { PREPARE } from './hooks.ts';
+import { GAME_BY_ID } from '../../shared/games/registry.ts';
+import { LIMITS, type RoomView } from '../../shared/protocol.ts';
+import type { GameMeta, GameModule } from '../../shared/games/types.ts';
+
+// ---------- fakes ----------
+
+interface Emit {
+  to: string;
+  except?: string;
+  ev: string;
+  data: any;
+}
+
+function fakeIO() {
+  const emits: Emit[] = [];
+  const sockets = new Map<string, { leave: ReturnType<typeof vi.fn>; data: { code?: string } }>();
+  const target = (to: string, except?: string): any => ({
+    except: (x: string) => target(to, x),
+    emit: (ev: string, data: unknown) => {
+      emits.push({ to, except, ev, data });
+      return true;
+    },
+  });
+  return { io: { to: (t: string) => target(t), sockets: { sockets } } as any, emits, sockets };
+}
+
+interface ToyState {
+  players: string[];
+  moves: number;
+  winner?: string;
+  draw?: boolean;
+  at: number | null;
+  ticks: number;
+  tickError?: boolean;
+  options: Record<string, string | number>;
+  previous?: unknown;
+  log: string[];
+}
+
+const COLORS = ['#e8505b', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#06b6d4', '#8b5cf6', '#64748b'];
+
+/** A controllable game module; registered in GAME_BY_ID under meta.id for the duration of a test. */
+function toy(meta: Partial<GameMeta> = {}, extra: Partial<GameModule<ToyState>> = {}): GameModule<ToyState> {
+  const mod: GameModule<ToyState> = {
+    meta: {
+      id: 'toy',
+      name: 'Toy',
+      description: '',
+      icon: '',
+      minPlayers: 2,
+      maxPlayers: 3,
+      options: [
+        { key: 'size', label: 'Size', type: 'select', choices: [{ value: 3, label: '3' }, { value: 5, label: '5' }], default: 3 },
+        { key: 'word', label: 'Word', type: 'text', default: '', maxLength: 5, pattern: '^[a-z]*$' },
+      ],
+      ...meta,
+    },
+    setup: ({ players, options, previous }) => ({ players: [...players], moves: 0, at: null, ticks: 0, options, previous, log: [] }),
+    action(s, id, a: any) {
+      if (a?.type === 'boom') throw new Error('kaboom');
+      if (a?.type === 'bad') return { error: 'Nope' };
+      if (a?.type === 'win') s.winner = id;
+      if (a?.type === 'draw') s.draw = true;
+      if (a?.type === 'timer') s.at = a.at;
+      if (a?.type === 'tickError') s.tickError = true;
+      s.moves++;
+      if (a?.type === 'event') return { state: s, events: [{ to: 'all', data: 'A' }, { to: 'others', data: 'O' }, { to: 'bob', data: 'B' }] };
+      if (a?.type === 'quiet') return { state: s, skipView: true };
+      return { state: s };
+    },
+    view: (s, id) => ({ moves: s.moves, me: id }),
+    result: (s) => (s.winner ? { winners: [s.winner], summary: 'won' } : s.draw ? { winners: [], draw: true } : null),
+    nextTick: (s) => s.at,
+    tick(s, now) {
+      s.ticks++;
+      if (s.tickError) {
+        s.at = now + 500;
+        return { error: 'not yet' };
+      }
+      s.at = null;
+      return { state: s };
+    },
+    playerJoined: (s, id) => (s.log.push(`join:${id}`), { state: s }),
+    playerLeft: (s, id) => (s.log.push(`left:${id}`), { state: s }),
+    playerDisconnected: (s, id) => (s.log.push(`disc:${id}`), { state: s }),
+    playerReconnected: (s, id) => (s.log.push(`reco:${id}`), { state: s }),
+    ...extra,
+  };
+  GAME_BY_ID[mod.meta.id] = mod;
+  registered.push(mod.meta.id);
+  return mod;
+}
+
+const registered: string[] = [];
+let io: ReturnType<typeof fakeIO>;
+let onEmpty: ReturnType<typeof vi.fn<(room: Room) => void>>;
+let onStatus: ReturnType<typeof vi.fn<(room: Room) => void>>;
+
+function newRoom(code = 'ABCD') {
+  return new Room(code, io.io, { onEmpty, onStatus });
+}
+
+/** A room with alice (host), bob and carol connected. */
+function roomWith(...names: string[]) {
+  const room = newRoom();
+  for (const n of names) room.addSocket(n, n[0].toUpperCase() + n.slice(1), `s-${n}`);
+  return room;
+}
+
+const chatTexts = (room: Room) => room.chat.map((m) => m.text);
+const stateFor = (id: string) =>
+  io.emits.filter((e) => e.ev === 'room:state' && e.to === `p:ABCD:${id}`).map((e) => e.data as RoomView);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+  io = fakeIO();
+  onEmpty = vi.fn();
+  onStatus = vi.fn();
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  for (const id of registered.splice(0)) {
+    delete GAME_BY_ID[id];
+    delete PREPARE[id];
+  }
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+// ---------- helpers ----------
+
+describe('cleanName', () => {
+  it('collapses whitespace and trims', () => expect(cleanName('  Al \n  ice ')).toBe('Al ice'));
+  it('truncates to LIMITS.nameLength', () => expect(cleanName('x'.repeat(50))).toHaveLength(LIMITS.nameLength));
+  it('falls back to Player for empty / missing names', () => {
+    expect(cleanName('   ')).toBe('Player');
+    expect(cleanName(undefined)).toBe('Player');
+    expect(cleanName(null)).toBe('Player');
+  });
+  it('stringifies non-strings', () => expect(cleanName(42)).toBe('42'));
+});
+
+describe('playerIdFromToken', () => {
+  it('is deterministic, 12 url-safe chars, distinct per token', () => {
+    const a = playerIdFromToken('token-aaaaaaaaaaaaaaaa');
+    expect(a).toBe(playerIdFromToken('token-aaaaaaaaaaaaaaaa'));
+    expect(a).toMatch(/^[A-Za-z0-9_-]{12}$/);
+    expect(playerIdFromToken('token-bbbbbbbbbbbbbbbb')).not.toBe(a);
+  });
+  it('does not reveal the token', () => expect(playerIdFromToken('secret-token-1234')).not.toContain('secret'));
+});
+
+// ---------- membership ----------
+
+describe('membership', () => {
+  it('first joiner becomes host, gets the first colour and a join message', () => {
+    const room = newRoom();
+    const p = room.addSocket('alice', 'Alice', 's1');
+    expect('error' in p).toBe(false);
+    expect(room.hostId).toBe('alice');
+    expect(room.players.get('alice')!.color).toBe(COLORS[0]);
+    expect(chatTexts(room)).toEqual(['Alice joined']);
+    expect(io.emits).toContainEqual(expect.objectContaining({ to: 'room:ABCD', ev: 'chat:message' }));
+  });
+
+  it('channel names', () => {
+    const room = newRoom();
+    expect(room.channel).toBe('room:ABCD');
+    expect(room.personal('x')).toBe('p:ABCD:x');
+  });
+
+  it('assigns distinct colours up to the room limit, then refuses newcomers', () => {
+    const room = newRoom();
+    for (let i = 0; i < LIMITS.maxPlayersPerRoom; i++) room.addSocket(`p${i}`, `P${i}`, `s${i}`);
+    const colors = [...room.players.values()].map((p) => p.color);
+    expect(colors).toEqual(COLORS);
+    expect(room.addSocket('late', 'Late', 'sx')).toEqual({ error: 'Room is full' });
+    // An existing member can still add another tab.
+    expect('error' in room.addSocket('p3', 'P3', 's-extra')).toBe(false);
+  });
+
+  it('reuses a colour freed by a player who left', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    room.removePlayer('bob', 'Bob left');
+    room.addSocket('dave', 'Dave', 's-d');
+    expect(room.players.get('dave')!.color).toBe(COLORS[1]);
+  });
+
+  it('rejoining with a different name updates it silently', () => {
+    const room = roomWith('alice');
+    room.addSocket('alice', 'Alicia', 's2');
+    expect(room.players.get('alice')!.name).toBe('Alicia');
+    expect(chatTexts(room)).toEqual(['Alice joined']);
+  });
+
+  it('multiple sockets: player stays connected until the last one closes', () => {
+    const room = roomWith('alice', 'bob');
+    room.addSocket('alice', 'Alice', 's-alice-2');
+    room.removeSocket('alice', 's-alice');
+    expect(room.players.get('alice')!.connected).toBe(true);
+    room.removeSocket('alice', 's-alice-2');
+    expect(room.players.get('alice')!.connected).toBe(false);
+  });
+
+  it('removeSocket / removePlayer ignore unknown players', () => {
+    const room = roomWith('alice');
+    room.removeSocket('ghost', 'x');
+    room.removePlayer('ghost', 'x');
+    expect(room.players.size).toBe(1);
+  });
+
+  it('host passes to a connected player when the host disconnects, and the lobby grace period removes them', () => {
+    const room = roomWith('alice', 'bob');
+    room.removeSocket('alice', 's-alice');
+    expect(room.hostId).toBe('bob');
+    expect(chatTexts(room)).toContain('Bob is now the host');
+    expect(room.players.has('alice')).toBe(true);
+    vi.advanceTimersByTime(59_999);
+    expect(room.players.has('alice')).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(room.players.has('alice')).toBe(false);
+    expect(chatTexts(room)).toContain('Alice disconnected');
+  });
+
+  it('reconnecting within the grace period cancels removal (host stays with the connected player)', () => {
+    const room = roomWith('alice', 'bob');
+    room.removeSocket('alice', 's-alice');
+    vi.advanceTimersByTime(30_000);
+    room.addSocket('alice', 'Alice', 's-alice-new');
+    vi.advanceTimersByTime(120_000);
+    expect(room.players.get('alice')!.connected).toBe(true);
+    expect(room.hostId).toBe('bob');
+  });
+
+  it('a returning member becomes host if the host is offline', () => {
+    const room = roomWith('alice', 'bob');
+    room.removeSocket('alice', 's-alice');
+    room.removeSocket('bob', 's-bob');
+    // Nobody connected: host stays with someone in the room.
+    expect(['alice', 'bob']).toContain(room.hostId);
+    room.addSocket('alice', 'Alice', 's-a2');
+    expect(room.hostId).toBe('alice');
+  });
+
+  it('removePlayer detaches the player sockets from the room channels', () => {
+    const room = roomWith('alice', 'bob');
+    const sock = { leave: vi.fn(), data: { code: 'ABCD' } };
+    io.sockets.set('s-bob', sock);
+    room.removePlayer('bob', 'Bob was removed');
+    expect(sock.leave).toHaveBeenCalledWith('room:ABCD');
+    expect(sock.leave).toHaveBeenCalledWith('p:ABCD:bob');
+    expect(sock.data.code).toBeUndefined();
+    expect(chatTexts(room)).toContain('Bob was removed');
+  });
+
+  it('the last player leaving empties the room immediately', () => {
+    const room = roomWith('alice');
+    room.removePlayer('alice', 'Alice left');
+    expect(onEmpty).toHaveBeenCalledWith(room);
+  });
+
+  it('a room whose members are all offline expires after the empty timeout', () => {
+    const room = newRoom();
+    toy({ id: 'toy', joinMidGame: true, minPlayers: 1 });
+    room.addSocket('alice', 'Alice', 's1');
+    room.select('toy', {});
+    // Started game keeps seated players for 5 minutes; empty timer (30 min) is scheduled when the last disconnects.
+    return room.start().then(() => {
+      room.removeSocket('alice', 's1');
+      vi.advanceTimersByTime(5 * 60_000);
+      // joinMidGame non-persistent: the seat is dropped; size 0 -> onEmpty right away.
+      expect(onEmpty).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('dispose clears all pending timers', () => {
+    const room = roomWith('alice', 'bob');
+    room.removeSocket('alice', 's-alice');
+    room.dispose();
+    expect(room.disposed).toBe(true);
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(room.players.has('alice')).toBe(true);
+  });
+});
+
+// ---------- rename ----------
+
+describe('rename', () => {
+  it('rejects non-members', () => expect(roomWith('alice').rename('ghost', 'X')).toBe('Not in this room'));
+
+  it('no-op rename succeeds without a chat line', () => {
+    const room = roomWith('alice');
+    expect(room.rename('alice', '  Alice ')).toBeNull();
+    expect(chatTexts(room)).toEqual(['Alice joined']);
+  });
+
+  it('renames with cleaning, announces and broadcasts', () => {
+    const room = roomWith('alice');
+    io.emits.length = 0;
+    expect(room.rename('alice', '  Al   the  Great ')).toBeNull();
+    expect(room.players.get('alice')!.name).toBe('Al the Great');
+    expect(chatTexts(room)).toContain('Alice is now Al the Great');
+    expect(stateFor('alice').at(-1)!.players[0].name).toBe('Al the Great');
+  });
+
+  it('is rate limited to one per second', () => {
+    const room = roomWith('alice');
+    expect(room.rename('alice', 'A1')).toBeNull();
+    expect(room.rename('alice', 'A2')).toBe('Slow down a little');
+    vi.advanceTimersByTime(1000);
+    expect(room.rename('alice', 'A2')).toBeNull();
+    expect(room.players.get('alice')!.name).toBe('A2');
+  });
+});
+
+// ---------- chat ----------
+
+describe('chat', () => {
+  it('say trims, truncates and tags the sender', () => {
+    const room = roomWith('alice');
+    room.say('alice', `  ${'x'.repeat(400)}  `);
+    const m = room.chat.at(-1)!;
+    expect(m.from).toBe('alice');
+    expect(m.name).toBe('Alice');
+    expect(m.text).toHaveLength(LIMITS.chatLength);
+    expect(m.at).toBe(Date.now());
+  });
+
+  it('ignores blank messages and non-members', () => {
+    const room = roomWith('alice');
+    room.say('alice', '   ');
+    room.say('alice', undefined as any);
+    room.say('ghost', 'hi');
+    expect(room.chat).toHaveLength(1);
+  });
+
+  it('keeps only the last LIMITS.chatHistory messages with increasing ids', () => {
+    const room = roomWith('alice');
+    for (let i = 0; i < LIMITS.chatHistory + 20; i++) room.say('alice', `m${i}`);
+    expect(room.chat).toHaveLength(LIMITS.chatHistory);
+    expect(room.chat.at(-1)!.text).toBe(`m${LIMITS.chatHistory + 19}`);
+    const ids = room.chat.map((m) => m.id);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('system messages have no sender and go to the room channel', () => {
+    const room = roomWith('alice');
+    room.system('hello');
+    expect(room.chat.at(-1)).toMatchObject({ from: null, name: '', text: 'hello' });
+    expect(io.emits.at(-1)).toMatchObject({ to: 'room:ABCD', ev: 'chat:message' });
+  });
+});
+
+// ---------- select / start ----------
+
+describe('select', () => {
+  it('rejects unknown games', () => expect(roomWith('alice').select('nope', {})).toBe('Unknown game'));
+
+  it('fills defaults and keeps only valid option values', () => {
+    toy();
+    const room = roomWith('alice');
+    expect(room.select('toy', { size: 5, word: 'BAD!', junk: 1 } as any)).toBeNull();
+    expect(room.selectedGame).toBe('toy');
+    expect(room.options).toEqual({ size: 5, word: '' });
+    room.select('toy', { size: 4, word: 'abc' });
+    expect(room.options).toEqual({ size: 3, word: 'abc' });
+    room.select('toy', undefined as any);
+    expect(room.options).toEqual({ size: 3, word: '' });
+  });
+
+  it('cannot change game while playing', async () => {
+    toy();
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    expect(room.select('toy', {})).toBe('A game is in progress');
+  });
+});
+
+describe('start', () => {
+  it('needs a selected game', async () => expect(await roomWith('alice').start()).toBe('Pick a game first'));
+
+  it('needs enough connected players', async () => {
+    toy();
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    room.removeSocket('bob', 's-bob');
+    expect(await room.start()).toBe('Toy needs at least 2 players');
+  });
+
+  it('seats connected players up to maxPlayers, announces and broadcasts personal views', async () => {
+    toy({ maxPlayers: 2 });
+    const room = roomWith('alice', 'bob', 'carol');
+    room.select('toy', { size: 5 });
+    io.emits.length = 0;
+    expect(await room.start()).toBeNull();
+    expect(room.status).toBe('playing');
+    expect(room.game!.seats).toEqual(['alice', 'bob']);
+    expect((room.game!.state as ToyState).options).toEqual({ size: 5, word: '' });
+    expect(chatTexts(room)).toContain('Started Toy');
+    expect(onStatus).toHaveBeenCalledWith(room);
+    expect(stateFor('alice').at(-1)!.game!.view).toEqual({ moves: 0, me: 'alice' });
+    // Spectators get the view for null.
+    expect(stateFor('carol').at(-1)!.game!.view).toEqual({ moves: 0, me: null });
+    expect(await room.start()).toBe('A game is in progress');
+  });
+
+  it('does not seat disconnected members', async () => {
+    toy();
+    const room = roomWith('alice', 'bob', 'carol');
+    room.removeSocket('carol', 's-carol');
+    room.select('toy', {});
+    await room.start();
+    expect(room.game!.seats).toEqual(['alice', 'bob']);
+  });
+
+  it('a game that is over at setup ends immediately', async () => {
+    toy({}, { result: () => ({ winners: [], draw: true }) });
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    expect(room.status).toBe('ended');
+  });
+
+  describe('prepare hooks', () => {
+    it('passes prepared options to setup and posts the notice, room options unchanged', async () => {
+      toy();
+      PREPARE.toy = async (o) => ({ options: { ...o, extra: 7 }, notice: 'Using a fallback' });
+      const room = roomWith('alice', 'bob');
+      room.select('toy', {});
+      expect(await room.start()).toBeNull();
+      expect((room.game!.state as ToyState).options).toEqual({ size: 3, word: '', extra: 7 });
+      expect(room.options).toEqual({ size: 3, word: '' });
+      expect(chatTexts(room)).toContain('Using a fallback');
+    });
+
+    it('a thrown Error refuses the start with its message', async () => {
+      toy();
+      PREPARE.toy = async () => {
+        throw new Error('That image is gone');
+      };
+      const room = roomWith('alice', 'bob');
+      room.select('toy', {});
+      expect(await room.start()).toBe('That image is gone');
+      expect(room.status).toBe('lobby');
+    });
+
+    it('a non-Error throw gives a generic message', async () => {
+      toy();
+      PREPARE.toy = async () => {
+        throw 'weird';
+      };
+      const room = roomWith('alice', 'bob');
+      room.select('toy', {});
+      expect(await room.start()).toBe('Could not prepare the game');
+    });
+
+    function deferred() {
+      let resolve!: (v: any) => void;
+      const promise = new Promise<any>((r) => (resolve = r));
+      return { promise, resolve };
+    }
+
+    it('refuses a second start while preparing', async () => {
+      toy();
+      const d = deferred();
+      PREPARE.toy = () => d.promise;
+      const room = roomWith('alice', 'bob');
+      room.select('toy', {});
+      const first = room.start();
+      expect(await room.start()).toBe('Already starting…');
+      d.resolve({ options: room.options });
+      expect(await first).toBeNull();
+    });
+
+    it('refuses when the selected game changed while preparing', async () => {
+      toy();
+      toy({ id: 'toy2', name: 'Toy 2' });
+      const d = deferred();
+      PREPARE.toy = () => d.promise;
+      const room = roomWith('alice', 'bob');
+      room.select('toy', {});
+      const p = room.start();
+      room.select('toy2', {});
+      d.resolve({ options: {} });
+      expect(await p).toBe('The room changed while starting');
+      expect(room.status).toBe('lobby');
+    });
+
+    it('refuses when players dropped below the minimum while preparing', async () => {
+      toy();
+      const d = deferred();
+      PREPARE.toy = () => d.promise;
+      const room = roomWith('alice', 'bob');
+      room.select('toy', {});
+      const p = room.start();
+      room.removeSocket('bob', 's-bob');
+      d.resolve({ options: {} });
+      expect(await p).toBe('Toy needs at least 2 players');
+    });
+  });
+
+  it('runs a real game (tic-tac-toe) end to end and tallies the score', async () => {
+    const room = roomWith('alice', 'bob');
+    room.select('tictactoe', {});
+    await room.start();
+    const [x, o] = room.game!.seats;
+    for (const [p, cell] of [[x, 0], [o, 3], [x, 1], [o, 4], [x, 2]] as const) {
+      expect(room.action(p, { type: 'place', cell })).toBeNull();
+    }
+    expect(room.status).toBe('ended');
+    expect(room.game!.result!.winners).toEqual([x]);
+    expect(room.scores.tictactoe).toEqual({ [x]: 1 });
+  });
+});
+
+// ---------- actions / results / events ----------
+
+describe('action', () => {
+  async function playing(meta: Partial<GameMeta> = {}, extra: Partial<GameModule<ToyState>> = {}) {
+    toy(meta, extra);
+    const room = roomWith('alice', 'bob', 'carol');
+    room.select('toy', {});
+    await room.start();
+    io.emits.length = 0;
+    return room;
+  }
+
+  it('no game in progress', () => expect(roomWith('alice').action('alice', {})).toBe('No game in progress'));
+
+  it('module errors are returned without changing the revision', async () => {
+    const room = await playing();
+    const rev = room.revision;
+    expect(room.action('alice', { type: 'bad' })).toBe('Nope');
+    expect(room.revision).toBe(rev);
+  });
+
+  it('a throwing module gives "Server error"', async () => {
+    const room = await playing();
+    expect(room.action('alice', { type: 'boom' })).toBe('Server error');
+  });
+
+  it('a successful action bumps the revision and broadcasts to connected players', async () => {
+    const room = await playing();
+    const rev = room.revision;
+    expect(room.action('alice', { type: 'go' })).toBeNull();
+    expect(room.revision).toBe(rev + 1);
+    expect(stateFor('bob').at(-1)!.game!.view).toEqual({ moves: 1, me: 'bob' });
+  });
+
+  it('skipView actions do not broadcast', async () => {
+    const room = await playing();
+    room.action('alice', { type: 'quiet' });
+    expect(io.emits.filter((e) => e.ev === 'room:state')).toHaveLength(0);
+  });
+
+  it('routes events to all / others / one player', async () => {
+    const room = await playing();
+    room.action('alice', { type: 'event' });
+    const evs = io.emits.filter((e) => e.ev === 'game:event');
+    expect(evs).toEqual([
+      { to: 'room:ABCD', except: undefined, ev: 'game:event', data: 'A' },
+      { to: 'room:ABCD', except: 'p:ABCD:alice', ev: 'game:event', data: 'O' },
+      { to: 'p:ABCD:bob', except: undefined, ev: 'game:event', data: 'B' },
+    ]);
+  });
+
+  it('passes the host id to the module', async () => {
+    const seen: unknown[] = [];
+    const room = await playing({}, {
+      action: (s, _id, _a, _r, ctx) => {
+        seen.push(ctx);
+        return { state: s };
+      },
+    });
+    room.action('bob', {});
+    expect(seen).toEqual([{ hostId: 'alice' }]);
+  });
+
+  it('a win ends the game, tallies the score and stops actions', async () => {
+    const room = await playing();
+    room.action('bob', { type: 'win' });
+    expect(room.status).toBe('ended');
+    expect(room.scores.toy).toEqual({ bob: 1 });
+    expect(onStatus).toHaveBeenCalledTimes(2);
+    expect(room.action('bob', { type: 'go' })).toBe('No game in progress');
+  });
+
+  it('a draw does not score', async () => {
+    const room = await playing();
+    room.action('bob', { type: 'draw' });
+    expect(room.status).toBe('ended');
+    expect(room.scores.toy).toEqual({});
+  });
+
+  it('a game ending on a skipView action still broadcasts', async () => {
+    const room = await playing({}, {
+      action: (s, id) => {
+        s.winner = id;
+        return { state: s, skipView: true };
+      },
+    });
+    room.action('alice', {});
+    expect(stateFor('alice').at(-1)!.status).toBe('ended');
+  });
+});
+
+describe('resign', () => {
+  it('no game in progress', () => expect(roomWith('alice').resign('alice')).toBe('No game in progress'));
+
+  it('only for 2-seat, non-co-op games', async () => {
+    toy();
+    const room = roomWith('alice', 'bob', 'carol');
+    room.select('toy', {});
+    await room.start();
+    expect(room.resign('alice')).toBe('This game can’t be resigned');
+
+    toy({ id: 'mid', joinMidGame: true });
+    const r2 = newRoom('MIDD');
+    r2.addSocket('a', 'A', '1');
+    r2.addSocket('b', 'B', '2');
+    r2.select('mid', {});
+    await r2.start();
+    expect(r2.resign('a')).toBe('This game can’t be resigned');
+  });
+
+  it('spectators cannot resign; a seated player hands the win to the other', async () => {
+    toy({ maxPlayers: 2 });
+    const room = roomWith('alice', 'bob', 'carol');
+    room.select('toy', {});
+    await room.start();
+    expect(room.resign('carol')).toBe('Only players can resign');
+    expect(room.resign('alice')).toBeNull();
+    expect(room.status).toBe('ended');
+    expect(room.game!.result).toEqual({ winners: ['bob'], summary: 'Alice resigned' });
+    expect(room.scores.toy).toEqual({ bob: 1 });
+    expect(chatTexts(room)).toContain('Alice resigned');
+  });
+});
+
+// ---------- rematch / lobby ----------
+
+describe('rematch', () => {
+  async function ended(meta: Partial<GameMeta> = {}, names = ['alice', 'bob', 'carol']) {
+    toy(meta);
+    const room = roomWith(...names);
+    room.select('toy', {});
+    await room.start();
+    room.action(room.game!.seats[0], { type: 'win' });
+    return room;
+  }
+
+  it('nothing to rematch in the lobby or mid-game', async () => {
+    toy();
+    const room = roomWith('alice', 'bob');
+    expect(await room.rematch()).toBe('Nothing to rematch');
+    room.select('toy', {});
+    await room.start();
+    expect(await room.rematch()).toBe('Nothing to rematch');
+  });
+
+  it('rotates the seats and passes the previous state', async () => {
+    const room = await ended();
+    const prev = room.game!.state;
+    expect(await room.rematch()).toBeNull();
+    expect(room.status).toBe('playing');
+    expect(room.game!.seats).toEqual(['bob', 'carol', 'alice']);
+    expect((room.game!.state as ToyState).previous).toBe(prev);
+  });
+
+  it('drops players who left and fills free seats with connected spectators', async () => {
+    const room = await ended({ maxPlayers: 2 }, ['alice', 'bob', 'carol', 'dave']);
+    expect(room.game!.seats).toEqual(['alice', 'bob']);
+    room.removeSocket('alice', 's-alice');
+    expect(await room.rematch()).toBeNull();
+    expect(room.game!.seats).toEqual(['bob', 'carol']);
+  });
+
+  it('not enough players', async () => {
+    const room = await ended({}, ['alice', 'bob']);
+    room.removeSocket('bob', 's-bob');
+    expect(await room.rematch()).toBe('Not enough players');
+  });
+
+  it('propagates prepare errors', async () => {
+    const room = await ended();
+    PREPARE.toy = async () => {
+      throw new Error('no image');
+    };
+    expect(await room.rematch()).toBe('no image');
+  });
+
+  it('refuses if the room changed while preparing', async () => {
+    const room = await ended();
+    let resolve!: (v: any) => void;
+    PREPARE.toy = () => new Promise((r) => (resolve = r));
+    const p = room.rematch();
+    room.toLobby();
+    resolve({ options: {} });
+    expect(await p).toBe('The room changed while starting');
+  });
+});
+
+describe('toLobby', () => {
+  it('drops the game, bumps the revision and notifies', async () => {
+    toy();
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    const rev = room.revision;
+    room.toLobby();
+    expect(room.status).toBe('lobby');
+    expect(room.game).toBeNull();
+    expect(room.revision).toBe(rev + 1);
+    expect(onStatus).toHaveBeenLastCalledWith(room);
+    expect(room.selectedGame).toBe('toy');
+  });
+
+  it('a seated player leaving a running turn game stops it', async () => {
+    toy();
+    const room = roomWith('alice', 'bob', 'carol');
+    room.select('toy', {});
+    await room.start();
+    room.removePlayer('bob', 'Bob left');
+    expect(room.status).toBe('lobby');
+    expect(chatTexts(room)).toContain('Game stopped — Bob left');
+  });
+
+  it('seated players get the long grace period during a game', async () => {
+    toy();
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    room.removeSocket('bob', 's-bob');
+    vi.advanceTimersByTime(60_000);
+    expect(room.status).toBe('playing');
+    vi.advanceTimersByTime(4 * 60_000);
+    expect(room.status).toBe('lobby');
+    expect(room.players.has('bob')).toBe(false);
+  });
+});
+
+// ---------- timers ----------
+
+describe('game timers (nextTick / tick)', () => {
+  async function timed(extra: Partial<GameModule<ToyState>> = {}) {
+    toy({}, extra);
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    return room;
+  }
+  const st = (room: Room) => room.game!.state as ToyState;
+
+  it('runs tick at the requested time and broadcasts', async () => {
+    const room = await timed();
+    room.action('alice', { type: 'timer', at: Date.now() + 1000 });
+    io.emits.length = 0;
+    vi.advanceTimersByTime(999);
+    expect(st(room).ticks).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(st(room).ticks).toBe(1);
+    expect(stateFor('alice')).toHaveLength(1);
+  });
+
+  it('a tick error reschedules from nextTick', async () => {
+    const room = await timed();
+    room.action('alice', { type: 'tickError' });
+    room.action('alice', { type: 'timer', at: Date.now() + 100 });
+    vi.advanceTimersByTime(100);
+    expect(st(room).ticks).toBe(1);
+    vi.advanceTimersByTime(500);
+    expect(st(room).ticks).toBe(2);
+  });
+
+  it('throwing nextTick / tick are contained', async () => {
+    const room = await timed({ nextTick: () => { throw new Error('x'); } });
+    expect(room.action('alice', { type: 'go' })).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const r2 = await timed({ tick: () => { throw new Error('y'); } });
+    r2.action('alice', { type: 'timer', at: Date.now() + 10 });
+    vi.advanceTimersByTime(10);
+    expect(r2.status).toBe('playing');
+  });
+
+  it('non-finite deadlines schedule nothing; far deadlines are capped', async () => {
+    const room = await timed();
+    room.action('alice', { type: 'timer', at: Infinity });
+    expect(vi.getTimerCount()).toBe(0);
+    room.action('alice', { type: 'timer', at: Date.now() + 100 * 86_400_000 });
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(2 ** 31 - 1);
+    expect(st(room).ticks).toBe(1);
+  });
+
+  it('going to the lobby, finishing or disposing cancels the timer', async () => {
+    const room = await timed();
+    room.action('alice', { type: 'timer', at: Date.now() + 1000 });
+    room.toLobby();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const r2 = await timed();
+    r2.action('alice', { type: 'timer', at: Date.now() + 1000 });
+    r2.action('alice', { type: 'win' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// ---------- join-mid-game ----------
+
+describe('join-mid-game games', () => {
+  async function mid(meta: Partial<GameMeta> = {}) {
+    toy({ id: 'mid', joinMidGame: true, maxPlayers: 8, ...meta });
+    const room = roomWith('alice', 'bob');
+    room.select('mid', {});
+    await room.start();
+    return room;
+  }
+  const log = (room: Room) => (room.game!.state as ToyState).log;
+
+  it('seats late joiners via playerJoined', async () => {
+    const room = await mid();
+    room.addSocket('carol', 'Carol', 's-c');
+    expect(room.game!.seats).toEqual(['alice', 'bob', 'carol']);
+    expect(log(room)).toEqual(['join:carol']);
+  });
+
+  it('lateJoiners: watch leaves newcomers as spectators', async () => {
+    const room = await mid({ lateJoiners: 'watch' });
+    room.addSocket('carol', 'Carol', 's-c');
+    expect(room.game!.seats).toEqual(['alice', 'bob']);
+    expect(log(room)).toEqual([]);
+  });
+
+  it('a leaver is unseated via playerLeft and the game continues', async () => {
+    const room = await mid();
+    room.removePlayer('bob', 'Bob left');
+    expect(room.status).toBe('playing');
+    expect(room.game!.seats).toEqual(['alice']);
+    expect(log(room)).toEqual(['left:bob']);
+  });
+
+  it('disconnect / reconnect hooks run for seated players', async () => {
+    const room = await mid();
+    room.removeSocket('bob', 's-bob');
+    room.addSocket('bob', 'Bob', 's-bob2');
+    expect(log(room)).toEqual(['disc:bob', 'reco:bob']);
+  });
+
+  it('a member who was offline at the start is seated on return', async () => {
+    toy({ id: 'mid', joinMidGame: true, maxPlayers: 8 });
+    const room = roomWith('alice', 'bob', 'carol');
+    room.removeSocket('carol', 's-carol');
+    room.select('mid', {});
+    await room.start();
+    expect(room.game!.seats).toEqual(['alice', 'bob']);
+    room.addSocket('carol', 'Carol', 's-c2');
+    expect(room.game!.seats).toContain('carol');
+    expect(log(room)).toEqual(['join:carol']);
+  });
+
+  it('persistent games keep an empty room alive for 7 days', async () => {
+    toy({ id: 'pers', joinMidGame: true, persistent: true, minPlayers: 1 });
+    const room = roomWith('alice');
+    room.select('pers', {});
+    await room.start();
+    room.removeSocket('alice', 's-alice');
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(room.players.size).toBe(0);
+    expect(onEmpty).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(7 * 24 * 60 * 60_000);
+    expect(onEmpty).toHaveBeenCalledWith(room);
+  });
+});
+
+// ---------- snapshots ----------
+
+describe('snapshot / restore', () => {
+  it('no snapshot in the lobby', () => expect(roomWith('alice').snapshot()).toBeNull());
+
+  it('snapshots a running game', async () => {
+    toy();
+    const room = roomWith('alice', 'bob');
+    room.select('toy', { size: 5 });
+    await room.start();
+    const snap = room.snapshot()!;
+    expect(snap).toMatchObject({ v: 1, code: 'ABCD', status: 'playing', selectedGame: 'toy', options: { size: 5, word: '' } });
+    expect(snap.game).toMatchObject({ id: 'toy', seats: ['alice', 'bob'], result: null });
+    expect(snap.savedAt).toBe(Date.now());
+  });
+
+  const snapOf = (over: Partial<RoomSnapshot> & { gameId?: string; seats?: string[] } = {}): RoomSnapshot => ({
+    v: 1,
+    code: 'WXYZ',
+    status: 'playing',
+    selectedGame: over.gameId ?? 'toy',
+    options: { size: 3 },
+    scores: { toy: { alice: 2 } },
+    game: { id: over.gameId ?? 'toy', state: { players: [], moves: 4, at: null, ticks: 0, options: {}, log: [] }, seats: over.seats ?? ['alice', 'bob'], result: null },
+    savedAt: 0,
+    ...over,
+  });
+
+  it('restores a turn game with its seats', () => {
+    toy();
+    const mgr = new RoomManager(io.io);
+    const room = mgr.restore(snapOf())!;
+    expect(room).toBeTruthy();
+    expect(room.status).toBe('playing');
+    expect(room.game!.seats).toEqual(['alice', 'bob']);
+    expect(room.scores).toEqual({ toy: { alice: 2 } });
+    expect(mgr.get('wxyz')).toBe(room);
+  });
+
+  it('restores join-mid-game games with empty seats (playerLeft for each)', () => {
+    toy({ id: 'mid', joinMidGame: true });
+    const room = new RoomManager(io.io).restore(snapOf({ gameId: 'mid' }))!;
+    expect(room.game!.seats).toEqual([]);
+    expect((room.game!.state as ToyState).log).toEqual(['left:alice', 'left:bob']);
+  });
+
+  it('keeps ended status and defaults missing fields', () => {
+    toy();
+    const snap = snapOf({ status: 'ended' });
+    delete (snap as any).options;
+    delete (snap as any).scores;
+    const room = new RoomManager(io.io).restore(snap)!;
+    expect(room.status).toBe('ended');
+    expect(room.options).toEqual({});
+    expect(room.scores).toEqual({});
+  });
+
+  it('rejects bad codes, duplicates, unknown games and versions', () => {
+    toy();
+    const mgr = new RoomManager(io.io);
+    expect(mgr.restore(snapOf({ code: 'bad!' }))).toBeNull();
+    expect(mgr.restore(null as any)).toBeNull();
+    expect(mgr.restore(snapOf({ gameId: 'nope' }))).toBeNull();
+    expect(mgr.restore({ ...snapOf(), v: 2 } as any)).toBeNull();
+    expect(mgr.rooms.size).toBe(0);
+    expect(mgr.restore(snapOf())).toBeTruthy();
+    expect(mgr.restore(snapOf())).toBeNull();
+  });
+
+  it('a restored room nobody rejoins expires (30 min, or 7 days for a running persistent game)', () => {
+    toy();
+    toy({ id: 'pers', joinMidGame: true, persistent: true });
+    const mgr = new RoomManager(io.io);
+    mgr.onDelete = vi.fn();
+    const a = mgr.restore(snapOf())!;
+    const b = mgr.restore(snapOf({ code: 'PPPP', gameId: 'pers' }))!;
+    vi.advanceTimersByTime(30 * 60_000);
+    expect(mgr.rooms.has(a.code)).toBe(false);
+    expect(a.disposed).toBe(true);
+    expect(mgr.onDelete).toHaveBeenCalledWith(a);
+    expect(mgr.rooms.has(b.code)).toBe(true);
+    vi.advanceTimersByTime(7 * 24 * 60 * 60_000);
+    expect(mgr.rooms.has(b.code)).toBe(false);
+  });
+
+  it('restored ticking games resume their timer', () => {
+    toy();
+    const snap = snapOf();
+    (snap.game.state as ToyState).at = Date.now() + 1000;
+    const room = new RoomManager(io.io).restore(snap)!;
+    vi.advanceTimersByTime(1000);
+    expect((room.game!.state as ToyState).ticks).toBe(1);
+  });
+});
+
+// ---------- RoomManager ----------
+
+describe('RoomManager', () => {
+  it('creates unique 4-char codes from the unambiguous alphabet', () => {
+    const mgr = new RoomManager(io.io);
+    const codes = new Set(Array.from({ length: 50 }, () => mgr.create().code));
+    expect(codes.size).toBe(50);
+    for (const c of codes) expect(c).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+  });
+
+  it('retries on a code collision', () => {
+    const seq = [0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5];
+    vi.spyOn(Math, 'random').mockImplementation(() => seq.shift() ?? 0.1);
+    const mgr = new RoomManager(io.io);
+    const a = mgr.create();
+    const b = mgr.create();
+    expect(a.code).toBe('AAAA');
+    expect(b.code).not.toBe('AAAA');
+  });
+
+  it('get is case-insensitive and tolerant of junk', () => {
+    const mgr = new RoomManager(io.io);
+    const r = mgr.create();
+    expect(mgr.get(` ${r.code.toLowerCase()} `)).toBe(r);
+    expect(mgr.get(undefined as any)).toBeUndefined();
+  });
+
+  it('deletes and disposes a room when it empties, forwarding onStatus', async () => {
+    const mgr = new RoomManager(io.io);
+    mgr.onStatus = vi.fn();
+    mgr.onDelete = vi.fn();
+    const r = mgr.create();
+    r.addSocket('alice', 'Alice', 's');
+    r.addSocket('bob', 'Bob', 's2');
+    r.select('tictactoe', {});
+    await r.start();
+    expect(mgr.onStatus).toHaveBeenCalledWith(r);
+    r.removePlayer('alice', 'x');
+    r.removePlayer('bob', 'x');
+    expect(mgr.rooms.size).toBe(0);
+    expect(r.disposed).toBe(true);
+    expect(mgr.onDelete).toHaveBeenCalledWith(r);
+  });
+});
+
+describe('viewFor', () => {
+  it('includes public player info only and the server clock', () => {
+    const room = roomWith('alice', 'bob');
+    const v = room.viewFor('bob');
+    expect(v).toMatchObject({ code: 'ABCD', hostId: 'alice', you: 'bob', status: 'lobby', game: null, now: Date.now() });
+    expect(Object.keys(v.players[0]).sort()).toEqual(['color', 'connected', 'id', 'name']);
+  });
+
+  it('broadcast skips disconnected players', () => {
+    const room = roomWith('alice', 'bob');
+    room.removeSocket('bob', 's-bob');
+    io.emits.length = 0;
+    room.broadcast();
+    expect(io.emits.map((e) => e.to)).toEqual(['p:ABCD:alice']);
+  });
+});
