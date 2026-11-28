@@ -373,6 +373,9 @@ export const HOW_TO: Record<string, HowTo> = {
       'You can change your guess until everyone has locked in or time runs out. No guess in time scores 0.',
       'Option “Clues each”: how many times everyone takes a turn as clue-giver. Clue and guess timers set how long each step lasts.',
       'Players who join mid-game guess from the next turn and get one clue turn of their own at the end.',
+    ],
+  },
+
   chess: {
     goal: 'Checkmate the other king: put it in check with no way out.',
     steps: [
