@@ -22,6 +22,7 @@ import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
 import { tictactoe } from './tictactoe.ts';
 import { withTurnTimer } from './turntimer.ts';
+import { yacht } from './yacht.ts';
 
 /**
  * All playable games, in lobby display order (imports above stay alphabetical).
@@ -50,6 +51,7 @@ export const GAMES: GameModule[] = ([
   memory,
   snakes,
   backgammon,
+  yacht,
 ] as GameModule[]).map((g) => withTurnTimer(g));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));

@@ -358,4 +358,21 @@ export const HOW_TO: Record<string, HowTo> = {
       'Turn timer (optional): when time runs out, the dice are rolled and a random legal move is played for you.',
     ],
   },
+
+  yacht: {
+    goal: 'Score the most points by filling all thirteen boxes of your scorecard with the best dice you can.',
+    steps: [
+      'On your turn press Roll (or Space) to throw five dice. You get up to three rolls.',
+      'Between rolls, tap dice to hold them — held dice stay put and the rest are thrown again.',
+      'After any roll, tap a highlighted box in your column of the scorecard to score the dice there. Each box can only be used once, so sometimes you have to take a zero.',
+      'Ones to Sixes score the total of that number. Three / Four of a kind score the total of all dice. Full house (three of one number and two of another) is 25, a small straight (four in a row) 30, a large straight (five in a row) 40, and five of a kind — a Yacht — is 50. Chance scores the total of any dice.',
+      'After thirteen rounds every box is filled and the highest total wins.',
+    ],
+    tips: [
+      'Score 63 or more in Ones to Sixes (three of each number) for a 35-point bonus — the row under Sixes tracks your progress.',
+      'Keep Chance for a bad turn, and give up Ones or Yacht when you need to take a zero.',
+      'Play solo to chase a high score, or with up to six players.',
+      'Turn timer (optional): when time runs out, the dice are rolled if you haven’t, and the best open box is scored for you.',
+    ],
+  },
 };
