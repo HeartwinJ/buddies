@@ -1,0 +1,123 @@
+/* Yacht: dice tray + controls, and the shared scorecard (side by side on wide stages, stacked on narrow ones). */
+.ya { container-type: inline-size; width: 100%; max-width: 1040px; align-self: flex-start; }
+.ya-grid {
+  display: grid; gap: 16px 28px; justify-content: center;
+  grid-template-columns: minmax(0, 520px);
+}
+.ya-grid > * { min-width: 0; }
+@container (min-width: 760px) {
+  .ya-grid { grid-template-columns: minmax(300px, 380px) minmax(0, 600px); align-items: start; }
+  .ya-play { position: sticky; top: 0; }
+}
+
+.ya-play { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ya-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ya-round { font-weight: 700; }
+.ya-turn { font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+.ya-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pc); flex: none; }
+
+/* ---- dice ---- */
+.ya-tray {
+  display: flex; gap: 10px; justify-content: center; padding: 16px 14px 22px; width: 100%;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-lg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 20%, transparent);
+}
+.ya-die {
+  --ds: min(60px, calc((100cqw - 90px) / 5));
+  position: relative; flex: none; width: var(--ds); height: var(--ds); padding: 0; margin: 0;
+  border: 0; border-radius: calc(var(--ds) * 0.2); background: none; cursor: default;
+  transition: transform 0.15s;
+}
+.ya-face {
+  position: absolute; inset: 0; padding: calc(var(--ds) * 0.14);
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center;
+  border-radius: inherit; background: #f2f1ec;
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 13%), 0 3px 8px rgb(0 0 0 / 45%);
+  transition: box-shadow 0.15s;
+}
+.ya-pip { width: 70%; aspect-ratio: 1; border-radius: 50%; }
+.ya-pip.on { background: #16171c; }
+.ya-die.blank .ya-face { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ya-die:disabled { opacity: 1; }
+.ya-die:not(:disabled) { cursor: pointer; }
+@media (hover: hover) {
+  .ya-die:not(:disabled):hover { transform: translateY(-3px); }
+}
+.ya-die.held { transform: translateY(-8px); }
+.ya-die.held .ya-face { box-shadow: inset 0 -4px 0 rgb(0 0 0 / 13%), 0 0 0 3px var(--accent), 0 6px 14px rgb(0 0 0 / 50%); }
+.ya-held {
+  position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%);
+  font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text);
+}
+.ya-die:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.ya-die.roll { animation: ya-tumble 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) calc(var(--k) * 40ms) both; }
+@keyframes ya-tumble {
+  0% { transform: translateY(-26px) rotate(-180deg) scale(0.6); opacity: 0; }
+  45% { transform: translateY(4px) rotate(20deg) scale(1.06); opacity: 1; }
+  70% { transform: translateY(-4px) rotate(-6deg); }
+  100% { transform: none; }
+}
+
+.ya-actions { display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.ya-roll { min-height: 40px; min-width: 150px; }
+.ya-rolls { display: flex; gap: 5px; }
+.ya-rollpip { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.ya-rollpip.used { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ya-note { margin: 0; text-align: center; font-weight: 600; color: var(--text-2); }
+.ya-note.mine { color: var(--accent-text); }
+.ya-last { margin: -6px 0 0; text-align: center; font-size: var(--fs-sm); color: var(--text-3); }
+
+/* ---- scorecard ---- */
+.ya-card-wrap { width: 100%; overflow-x: auto; }
+.ya-card {
+  width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.ya-card th, .ya-card td { padding: 0 6px; height: 34px; border-bottom: 1px solid var(--border); text-align: center; }
+.ya-card tbody th { text-align: left; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.ya-card thead th { height: 40px; background: var(--surface-2); }
+.ya-corner { width: 34%; text-align: left !important; color: var(--text-3); font-weight: 600; font-size: var(--fs-sm); }
+.ya-player { color: var(--text); font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ya-player .ya-dot { margin-right: 5px; vertical-align: 0; }
+.ya-player.active { background: color-mix(in srgb, var(--pc) 20%, var(--surface-2)) !important; box-shadow: inset 0 -3px 0 var(--pc); }
+.ya-player.gone { opacity: 0.45; text-decoration: line-through; }
+.ya-player.winner { box-shadow: inset 0 -3px 0 var(--accent); }
+.ya-player.winner .ya-pname::before { content: '🏆 '; }
+.ya-pname { overflow: hidden; text-overflow: ellipsis; }
+
+.ya-val { font-weight: 700; color: var(--text); }
+.ya-val.zero { color: var(--text-3); font-weight: 500; }
+.ya-val.fresh { animation: ya-flash 1.2s ease-out; }
+@keyframes ya-flash { 0% { background: color-mix(in srgb, var(--accent) 45%, transparent); } 100% { background: transparent; } }
+.ya-preview { color: var(--text-3); font-style: italic; }
+.ya-preview.zero { opacity: 0.6; }
+.ya-pick-cell { padding: 2px 3px !important; }
+.ya-pick {
+  width: 100%; min-height: 30px; border-radius: var(--r-sm); cursor: pointer;
+  border: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  background: var(--accent-soft); color: var(--accent-text); font-weight: 800; font-size: var(--fs-md);
+  transition: background 0.12s, transform 0.08s;
+}
+.ya-pick.zero { border-color: var(--border-strong); background: transparent; color: var(--text-3); font-weight: 600; }
+@media (hover: hover) {
+  .ya-pick:not(:disabled):hover { background: var(--accent); color: var(--on-accent); border-style: solid; }
+}
+.ya-pick:active { transform: scale(0.95); }
+.ya-sub th, .ya-sub td { height: 28px; font-size: var(--fs-xs); background: var(--surface-2); color: var(--text-3); }
+.ya-bonus.got { color: var(--success); font-weight: 700; }
+.ya-total th, .ya-total td { height: 40px; border-bottom: 0; background: var(--surface-2); font-weight: 800; color: var(--text); font-size: var(--fs-lg); }
+
+.ya-short { display: none; }
+@container (max-width: 520px) {
+  .ya-long { display: none; }
+  .ya-short { display: inline; }
+  .ya-card th, .ya-card td { padding: 0 3px; font-size: var(--fs-sm); }
+  .ya-corner { width: 30%; font-size: var(--fs-xs); }
+  .ya-tray { gap: 6px; padding: 12px 8px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ya-die.roll, .ya-val.fresh { animation: none; }
+}
+.ya-hide { visibility: hidden; }

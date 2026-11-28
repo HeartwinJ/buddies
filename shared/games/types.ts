@@ -82,7 +82,8 @@ export interface SetupContext {
 }
 
 export interface GameResult {
-  /** Winning player ids; empty with draw=true for a draw. Co-op wins list everyone. */
+  /** Winning player ids; empty with draw=true for a draw. Co-op wins list everyone; a lost co-op game has no
+   *  winners and no draw (shown as "Game over" with the summary). */
   winners: PlayerId[];
   draw?: boolean;
   /** Short human-readable line, e.g. "Four in a row!" */

@@ -339,4 +339,324 @@ export const HOW_TO: Record<string, HowTo> = {
       'If a player disconnects, their turns are rolled automatically so the game keeps going.',
     ],
   },
+
+  mindmeld: {
+    goal: 'Work together until everyone types the same word in the same round.',
+    steps: [
+      'Round 1: everyone secretly types any word at the same time. Nobody sees the words until everyone is in (or time runs out).',
+      'All the words are revealed. If they are all the same word, you melded — you win together!',
+      'If not, the next round everyone types a word that connects the words just revealed — the idea that sits between them.',
+      'Keep going: the words should get closer each round until they meet.',
+      'Every round that doesn’t meld costs one shared life. Run out and the game is lost.',
+    ],
+    tips: [
+      'Case, spacing, punctuation and simple plurals don’t matter: “Ice Creams” matches “ice cream”.',
+      'You can’t reuse a word that is already in your chain — find a new one.',
+      'You can change your word until everyone has typed one; typing nothing in time counts as a miss.',
+      'Option “Play”: everyone in one chain, or in pairs (4+ players; an odd one out makes a trio). Each pair runs its own chain, a pair that melds sits back and watches, and you win when every pair has melded. A missed round costs one life however many pairs missed.',
+      'Options: lives (5, 8 or unlimited) and typing time. The host can end the game early with “Give up”.',
+      'Late joiners join the chain from the next round.',
+    ],
+  },
+
+  onascale: {
+    goal: 'Score the most points by guessing where things sit between two extremes — and by giving clues others can read.',
+    steps: [
+      'Each turn one player is the clue-giver. They see a scale with two opposite ends (say Freezing ↔ Scorching) and a secret target from 1 to 10.',
+      'The clue-giver types a short clue that should sit at that spot on the scale — e.g. a target of 8 on Freezing ↔ Scorching might be “a sauna”.',
+      'Everyone else slides their guess to a number from 1 to 10 and locks it in at the same time. Guesses stay hidden until the reveal.',
+      'The target is revealed. Exact guesses score 3, one off scores 2, two off scores 1.',
+      'The clue-giver scores the guessers’ average, rounded. Most points after everyone has given their clues wins.',
+    ],
+    tips: [
+      'No numbers in clues — describe, don’t count.',
+      'You can change your guess until everyone has locked in or time runs out. No guess in time scores 0.',
+      'Option “Clues each”: how many times everyone takes a turn as clue-giver. Clue and guess timers set how long each step lasts.',
+      'Players who join mid-game guess from the next turn and get one clue turn of their own at the end.',
+    ],
+  },
+
+  chess: {
+    goal: 'Checkmate the other king: put it in check with no way out.',
+    steps: [
+      'White moves first. Click one of your pieces to see its moves (dots), then click a dot — or just drag the piece there.',
+      'Pieces move in the usual ways; you can never leave your own king in check.',
+      'Castling: move your king two squares towards a rook (neither may have moved, the squares between must be empty, and the king may not be in, pass through, or land in check).',
+      'En passant: a pawn that just moved two squares past one of your pawns can be taken as if it had moved one — only on the very next move.',
+      'A pawn reaching the far side is promoted: pick a queen, rook, bishop or knight.',
+    ],
+    tips: [
+      'The game is drawn by stalemate (no legal move but not in check), the same position three times, 50 moves each without a capture or pawn move, or when neither side has enough pieces left to mate.',
+      'Offer draw sends an offer your opponent can accept or decline; making a move also turns it down. Resign from the bar above the game.',
+      'The board is turned around for whoever plays black. The move list (in algebraic notation) folds away under the board on phones.',
+      'Option “Turn timer”: if time runs out, a random legal move is played for you.',
+    ],
+  },
+
+  morris: {
+    goal: 'Leave your opponent with only two pieces — or with no move to make.',
+    steps: [
+      'Placing: take turns putting one of your nine pieces on any empty point.',
+      'Three of your pieces in a straight line along the board’s lines is a mill. Forming one lets you take one of your opponent’s pieces off the board.',
+      'You can’t take a piece that’s part of a mill, unless every one of their pieces is in a mill.',
+      'Moving: once everyone has placed all nine, take turns sliding a piece along a line to the next empty point. Moving out of a mill and back in counts as a new mill.',
+      'Flying: when you’re down to three pieces, you may move a piece to any empty point.',
+      'You lose when you have only two pieces left, or can’t move on your turn.',
+    ],
+    tips: [
+      'Tap a point to place. To move, tap one of your pieces, then a highlighted point. After a mill, the pieces you can take glow red.',
+      'Option “Fly with three pieces”: turn flying off for the strict sliding-only variant.',
+      'Option “Draw after 50 turns without a mill”: ends long stalemates as a draw.',
+      'Option “Turn timer”: if time runs out, a random legal move (and removal) is made for you.',
+    ],
+  },
+
+  liarsdice: {
+    goal: 'Be the last player with dice left in your cup.',
+    steps: [
+      'Everyone rolls five dice in secret — you only ever see your own until someone calls.',
+      'Starting with the opener, each player raises the bid: “there are at least N dice showing this face on the whole table”.',
+      'A raise means more dice, or the same number of a higher face. The picker only offers legal raises.',
+      'Instead of raising you can call “Liar!” on the last bid. All cups are lifted and the matching dice counted.',
+      'If the bid was true, the caller loses a die; if it was a bluff, the bidder does. The loser opens the next round with fresh dice.',
+      'Lose your last die and you’re out. The last player with dice wins.',
+    ],
+    tips: [
+      'Your own dice are a clue: count what you hold, and guess the rest — on average a sixth of the other dice show any face (a third when ones are wild).',
+      'Option “Ones wild” (on by default): 1s count towards every face. You can’t open on ones; you can switch to ones by halving the number (rounded up), and switch back by bidding more than double.',
+      'Option “Spot on”: instead of raising, claim the last bid is exactly right. Right, and you win back a lost die (up to five); wrong, and you lose one.',
+      'Press “Next round” after the reveal to move on sooner — the round also starts by itself after a few seconds.',
+      'With the turn timer on, a player who runs out of time makes the smallest raise, or calls “Liar!” if that raise looks unlikely.',
+    ],
+  },
+
+  crazyeights: {
+    goal: 'Be the first to get rid of every card in your hand.',
+    steps: [
+      'Everyone gets 7 cards (5 each with three or more players). One card is turned up to start the discard pile.',
+      'On your turn, play a card that matches the top card’s suit or rank — tap a playable card to play it.',
+      '8s are wild: play one on anything and name the suit the next player must follow.',
+      'Can’t play (or don’t want to)? Draw from the stock. When the stock runs out, the discard pile is shuffled into a new one.',
+      'The first player to play their last card wins the round.',
+    ],
+    tips: [
+      'Option “Drawing”: “Draw until you can play” — keep drawing one card at a time until you can play; “Draw one” — draw a single card, then play or pass.',
+      'Option “Game length”: one round, or play rounds until someone reaches 100 points. The round winner scores the cards left in everyone else’s hand: 8 = 50, K/Q/J/10 = 10, ace = 1, others their number.',
+      'Hang on to your 8s — they get you out of trouble, but they cost 50 if you’re caught holding one.',
+      'If every card is in someone’s hand and nobody can play, the round is blocked and the lowest hand wins it.',
+      'With the turn timer on, a player who runs out of time plays a matching card (saving 8s for last) or draws.',
+    ],
+  },
+
+  nightfall: {
+    goal: 'Village: find and banish every Shade. Shades: thin the village until you match their numbers. Trickster: get yourself banished.',
+    steps: [
+      'Everyone gets a secret role card — tap it to peek. Shades learn who their fellow Shades are.',
+      'Night: the Shades secretly agree on one player to take (a majority of the living Shades must pick the same person; they can whisper privately). The Stargazer reads one player to learn if they are a Shade. The Warden shields one player from the Shades.',
+      'Day: the village learns who (if anyone) was taken. Discuss in the room chat until the timer runs out, or until every living player is ready.',
+      'Vote: each living player votes to banish someone, or to spare everyone. The single most-voted player is banished; a tie (or "spare" winning) banishes nobody.',
+      'The village wins when no Shades remain. The Shades win once they are as many as everyone else still alive.',
+    ],
+    tips: [
+      'Role counts scale with the number of players: 1 Shade for 5–6 players, 2 for 7–9, 3 for 10–12. The lobby shows the exact line-up.',
+      'Options: Stargazer, Warden and Trickster (6+ players) can each be turned on or off. The Warden can’t shield the same player two nights in a row; the Stargazer sees the Trickster as harmless.',
+      '“Reveal roles of the fallen”: when on, a player’s role is shown when they are taken or banished.',
+      'Night, discussion and vote timers are lobby options; the host can skip the role reveal, the discussion and the verdict.',
+      'The fallen see nothing new — no peeking at night choices. Please don’t give hints in the chat!',
+      'People who join mid-game watch until the next game.',
+    ],
+  },
+  bingo: {
+    goal: 'Be the first to complete the winning pattern on your card and call Bingo!',
+    steps: [
+      'Everyone gets their own unique 5×5 card: B 1–15, I 16–30, N 31–45, G 46–60, O 61–75, with a free star in the middle.',
+      'Balls are drawn one at a time. The newest ball drops in at the top; the board shows every number called so far.',
+      'Tap a number on your card to daub it once it has been called (tap again to un-daub).',
+      'When your daubs complete the pattern, press BINGO! The server checks your card — a good claim wins.',
+      'Anyone else who completes the pattern on the same ball has a few seconds to claim too, and shares the win.',
+    ],
+    tips: [
+      'A false Bingo locks you out of calling for a few seconds — check your daubs first.',
+      'Option “To win”: any full row, column or diagonal; the four corners; or the full house (every square).',
+      'Option “Cards each”: play 1, 2 or 3 cards at once.',
+      'Option “Caller”: balls are called automatically every 4, 6 or 8 seconds, or the host calls each ball with a button.',
+      'Option “Auto-daub”: called numbers are daubed for you — you only need to shout Bingo.',
+      'Late arrivals get a fresh card and can join straight in.',
+    ],
+  },
+
+  fakeout: {
+    goal: 'Score the most points by spotting the true answer — and fooling your friends with your fakes.',
+    steps: [
+      'Each round shows a surprising (but true!) fact with a word missing.',
+      'Everyone secretly writes a fake answer that sounds believable. If it’s too close to the real answer you’ll be asked to try another.',
+      'All the fakes and the real answer are shuffled together. Pick the one you think is true — you can’t pick your own.',
+      'The reveal shows who picked what and who wrote each fake, saving the truth for last.',
+    ],
+    tips: [
+      'Scoring: +2 for picking the truth, +1 for every player who picked your fake.',
+      'If two people write the same fake, it shows once and both writers score from it.',
+      'You can change your fake or your pick until everyone is done. Not writing in time means you just pick this round.',
+      'Options: number of rounds, writing time and picking time. The host can cut a timer short.',
+      'People who join mid-game play from the next round.',
+    ],
+  },
+
+  tierclash: {
+    goal: 'Score the most points by ranking things the way the rest of the group does.',
+    steps: [
+      'Each round shows a category with 8 items, like “Breakfast foods”.',
+      'In secret, sort every item into a tier from S (the best) down to D (the worst). Tap an item, then tap a tier — or drag it on a computer.',
+      'Press Lock in when you’re happy. The round ends when everyone has locked in or the timer runs out.',
+      'The reveal shows the group’s average tier list and everyone’s own list side by side.',
+    ],
+    tips: [
+      'Scoring, per item: 3 points if your tier matches the average of everyone else, 2 if you’re about one tier off, 1 if about two tiers off, 0 beyond that.',
+      'Hottest take: the single item furthest from what everyone else thought (at least two tiers off) earns its owner a 🔥 badge. Badges are just for bragging.',
+      'If time runs out, items you didn’t place count as B. If you placed nothing, you sit the round out.',
+      'Options: number of rounds and ranking time. The host can end the timer early.',
+      'People who join mid-game play from the next round.',
+    ],
+  },
+
+  hearts: {
+    goal: 'Take as few points as possible — the lowest score when someone reaches the target wins.',
+    steps: [
+      'Each hand starts with a pass: pick 3 cards to give away. The direction rotates left, right, across, then a hold hand with no pass (3 players: left, right, hold). Nobody sees the cards move until everyone has chosen.',
+      'Whoever holds the 2♣ leads it. Going round, everyone plays one card — you must follow the suit led if you can.',
+      'The highest card of the suit led takes the trick and leads the next one. Tap a card to pick it, then tap it again (or press Play).',
+      'You can’t lead a heart until one has been played on an earlier trick (hearts are “broken”), unless you only have hearts left. No hearts or Q♠ on the very first trick unless you have nothing else.',
+      'When the cards run out, each heart you took scores 1 point and the Q♠ scores 13.',
+    ],
+    tips: [
+      'Shoot the moon: take every heart and the Q♠ (all 26 points) and you score 0 while everyone else gets 26.',
+      'With 3 players the 2♦ is taken out so everyone gets 17 cards.',
+      'Option “Play to”: the game ends when someone reaches 50 or 100 points.',
+      'Turn timer (optional): when it runs out you pass your 3 highest cards, or play your lowest legal card.',
+    ],
+  },
+
+  blackjack: {
+    goal: 'Finish with the most chips — beat the dealer by getting closer to 21 without going over.',
+    steps: [
+      'Everyone starts with 1,000 chips (play chips only). Each hand starts with a betting round: tap the chips to build your bet and press Bet. Everyone bets at the same time; anyone who hasn’t bet when the timer runs out bets the minimum (10).',
+      'You and the dealer get two cards; one of the dealer’s cards stays face down. Number cards count their value, J/Q/K count 10, an ace counts 1 or 11.',
+      'In seat order, play your hand: Hit for another card, Stand to stop, Double to double your bet and take exactly one more card, or Split a pair into two hands (once per hand; split aces get one card each).',
+      'Go over 21 and you bust — you lose your bet straight away. Then the dealer turns over the hidden card and draws until reaching 17 or more.',
+      'Beat the dealer (or the dealer busts) and you win your bet back plus the same again. A tie is a push — you get your bet back. A blackjack (an ace and a ten-card as your first two cards) pays 3 to 2.',
+    ],
+    tips: [
+      'If the dealer shows an ace or a ten-card, they check for blackjack first — if they have it, the hand ends at once.',
+      'A broke player sits out the remaining hands. The game also ends early when everyone is broke.',
+      'Option “Hands”: how many hands the game lasts (5, 10 or 20).',
+      'Option “Decks in the shoe”: 1, 4 or 6 decks; the shoe is reshuffled when it runs low.',
+      'Option “Dealer on soft 17”: whether the dealer stands or hits on a soft 17 (17 counting an ace as 11).',
+      'Turn timer (optional): when it runs out on your turn, you stand.',
+    ],
+  },
+
+  backgammon: {
+    goal: 'Be the first to move all fifteen of your checkers into your home board and bear them off.',
+    steps: [
+      'To start, each player rolls one die — the higher die goes first and plays both numbers (ties roll again).',
+      'On your turn press Roll. Each die moves one checker that many points, always towards your home board (bottom right). Doubles are played four times.',
+      'Tap a checker to see where it can go, then tap a highlighted point. A point holding two or more of your opponent’s checkers is blocked.',
+      'Land on a single opposing checker (a blot) to hit it: it goes to the bar and must re-enter in your home board before that player can move anything else.',
+      'You must use both dice if you can. If only one can be played, you must play the larger one when possible.',
+      'Once all your checkers are home, bear them off: a die takes off a checker from that point, and a higher die may take one from your highest point.',
+      'Undo takes back moves until you press Done to end your turn.',
+    ],
+    tips: [
+      'Winning while your opponent has borne off nothing is a gammon (2 points); if they still have a checker on the bar or in your home board it’s a backgammon (3 points).',
+      'Keep your checkers in pairs to avoid being hit, and build a wall of blocked points in front of your opponent’s back checkers.',
+      'The pip counts above the board show how far each side still has to go.',
+      'Turn timer (optional): when time runs out, the dice are rolled and a random legal move is played for you.',
+    ],
+  },
+
+  yacht: {
+    goal: 'Score the most points by filling all thirteen boxes of your scorecard with the best dice you can.',
+    steps: [
+      'On your turn press Roll (or Space) to throw five dice. You get up to three rolls.',
+      'Between rolls, tap dice to hold them — held dice stay put and the rest are thrown again.',
+      'After any roll, tap a highlighted box in your column of the scorecard to score the dice there. Each box can only be used once, so sometimes you have to take a zero.',
+      'Ones to Sixes score the total of that number. Three / Four of a kind score the total of all dice. Full house (three of one number and two of another) is 25, a small straight (four in a row) 30, a large straight (five in a row) 40, and five of a kind — a Yacht — is 50. Chance scores the total of any dice.',
+      'After thirteen rounds every box is filled and the highest total wins.',
+    ],
+    tips: [
+      'Score 63 or more in Ones to Sixes (three of each number) for a 35-point bonus — the row under Sixes tracks your progress.',
+      'Keep Chance for a bad turn, and give up Ones or Yacht when you need to take a zero.',
+      'Play solo to chase a high score, or with up to six players.',
+      'Turn timer (optional): when time runs out, the dice are rolled if you haven’t, and the best open box is scored for you.',
+    ],
+  },
+
+  letterdash: {
+    goal: 'Score the most points by writing answers nobody else thought of.',
+    steps: [
+      'Each round draws a letter and shows eight categories, like “Something in a kitchen”.',
+      'Write one answer per category that starts with the letter, before the clock runs out. Press Done when you’re finished — the round ends early once everyone is done.',
+      'Then every answer is revealed, category by category. Tap 👎 on answers you don’t accept: if a majority of the other players vote against one, it’s thrown out.',
+      'Every unique, valid answer scores 1 point. If two or more players wrote the same thing, those answers score nothing.',
+      'After the last round, the highest total wins.',
+    ],
+    tips: [
+      'A leading “the”, “a” or “an” is ignored for the letter check (“The Hague” counts for H and for T).',
+      'Matching ignores capitals, punctuation, spaces and a simple plural — “Pancake” and “pancakes” cancel out.',
+      'Options: time to write (60, 90 or 120 s), number of rounds, letters (skip Q, U, V, X, Y and Z, or use the whole alphabet) and an alliteration bonus — an answer whose words all start with the letter scores 2.',
+      'Joining mid-game? You play from the next round.',
+    ],
+  },
+  emojiriddle: {
+    goal: 'Guess secret phrases from emoji clues — and write clues good enough that your friends guess yours.',
+    steps: [
+      'Players take turns as the describer. The describer gets a secret phrase (a saying, an everyday thing, a place, a job…) and its category is shown to everyone.',
+      'The describer builds a clue by tapping emojis from the palette — no letters allowed. Everyone sees the clue change live.',
+      'Everyone else types guesses. Capitals, punctuation, “a/an/the” and small typos don’t matter.',
+      'The first correct guess scores 10, then 7, 5, 4 and 3 for everyone after. The describer scores 5 when the first player gets it and 2 more for each further correct guess.',
+      'The turn ends when everyone has guessed or the time runs out. After everyone has described, the highest score wins.',
+    ],
+    tips: [
+      'Hints: part-way through the turn the word lengths appear, and later the first letter of every word.',
+      'Describers: use the ␣ gap (Symbols tab) to separate words, and “New phrase” once per turn if yours is too hard.',
+      'If your guess is nearly right you’ll get a private “close!” note.',
+      'Options: time per turn (60, 90 or 120 s), how many times everyone describes, and which kind of phrases to use.',
+      'Joining mid-game? You play from the next turn.',
+    ],
+  },
+
+  trails: {
+    goal: 'Be the last rider still moving — win enough rounds to take the match.',
+    steps: [
+      'Everyone rides a light cycle that never stops and leaves a solid wall of light in their colour behind it.',
+      'Turn left, right, up or down — but never straight back the way you came.',
+      'Hit the arena edge or any trail (yours included) and you’re out for the round. Two riders driving into the same spot both go out.',
+      'The last rider moving wins the round. A short countdown starts the next one, on a clean arena.',
+    ],
+    tips: [
+      'Keyboard: arrow keys or WASD. Phone: swipe on the arena (keep your finger down and swipe again to turn again), or use the on-screen pad.',
+      'Turns are queued, so a quick double tap makes a tight U-turn around a wall.',
+      'During the countdown an arrow shows which way everyone is heading; your own rider is circled.',
+      'Out of the round? You watch the rest of it. Joining a match that’s already going? You ride from the next round.',
+      'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Speed”: how fast the cycles move.',
+    ],
+  },
+
+  blastzone: {
+    goal: 'Be the last one standing in the arena — win enough rounds to take the match.',
+    steps: [
+      'Walk the grid between solid pillars and wooden crates. Drop a bomb where you stand; it goes off after about two seconds.',
+      'The blast shoots out in a cross. It stops at pillars, breaks the first crate in each direction, and sets off any bomb it reaches — chain reactions!',
+      'Anyone caught in the flames is out for the round, you included. You can step off your own bomb, but nobody can walk through a bomb.',
+      'Broken crates sometimes leave a power-up: 💣 one more bomb at a time, 🔥 a longer blast, 👟 faster feet. Walk over it to collect it.',
+      'The last player standing wins the round. If the time limit runs out, the arena walls close in from the edges until someone is left.',
+    ],
+    tips: [
+      'Keyboard: arrow keys or WASD to move (hold to keep walking), Space, Enter or X to drop a bomb. Phone: the pad and the bomb button.',
+      'Drop a bomb, then step around a corner — a pillar shields you from the blast.',
+      'Flames burn up power-ups lying on the floor, so grab them quickly.',
+      'Out of the round? You watch the rest of it. Joining a match that’s already going? You play from the next round.',
+      'Option “Rounds to win”: a single round, or first to 3 or 5. Option “Arena closes in after”: how long a round runs before the walls start closing.',
+    ],
+  },
 };

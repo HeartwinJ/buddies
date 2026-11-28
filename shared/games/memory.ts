@@ -108,7 +108,7 @@ export const memory: GameModule<MemoryState, MemoryAction, MemoryView> = {
     id: 'memory',
     name: 'Memory',
     description: 'Flip two cards a turn and remember where things are. Find a pair to keep it and go again.',
-    icon: '🃏',
+    icon: '🗂️',
     minPlayers: 2,
     maxPlayers: 6,
     options: [

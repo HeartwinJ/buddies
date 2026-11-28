@@ -1,0 +1,63 @@
+/**
+ * Tier Clash categories: each has exactly 8 items for players to sort into S/A/B/C/D.
+ * Items should be short (they're shown as chips on phones) and spark a bit of friendly disagreement.
+ */
+export interface TierCategory {
+  name: string;
+  items: string[];
+}
+
+export const CATEGORIES: TierCategory[] = [
+  { name: 'Breakfast foods', items: ['Pancakes', 'Cereal', 'Toast', 'Scrambled eggs', 'Porridge', 'Croissant', 'Waffles', 'Leftover pizza'] },
+  { name: 'Ways to spend a Sunday', items: ['Sleeping in', 'Long walk', 'Board games', 'Binge a series', 'Big brunch', 'Deep-cleaning', 'Road trip', 'Doing nothing'] },
+  { name: 'Pizza toppings', items: ['Pineapple', 'Pepperoni', 'Mushrooms', 'Olives', 'Anchovies', 'Extra cheese', 'Jalapeños', 'Sweetcorn'] },
+  { name: 'Special days', items: ['Birthday', 'New Year’s Eve', 'Halloween', 'Valentine’s Day', 'April Fools’ Day', 'Last day of school', 'Anniversary', 'First day of summer'] },
+  { name: 'Pets', items: ['Dog', 'Cat', 'Goldfish', 'Hamster', 'Parrot', 'Snake', 'Rabbit', 'Tortoise'] },
+  { name: 'Superpowers', items: ['Flying', 'Invisibility', 'Teleporting', 'Time travel', 'Mind reading', 'Super strength', 'Talking to animals', 'Never sleeping'] },
+  { name: 'Sandwich fillings', items: ['PB & jelly', 'Ham & cheese', 'BLT', 'Tuna mayo', 'Egg salad', 'Grilled cheese', 'Chicken club', 'Cucumber'] },
+  { name: 'Cinema snacks', items: ['Popcorn', 'Nachos', 'Gummy bears', 'Chocolate', 'Hot dog', 'Ice cream', 'Pretzels', 'Fizzy drink'] },
+  { name: 'Desserts', items: ['Cheesecake', 'Brownies', 'Apple pie', 'Tiramisu', 'Sundae', 'Crème brûlée', 'Jelly', 'Fruit salad'] },
+  { name: 'Household chores', items: ['Washing up', 'Vacuuming', 'Laundry', 'Taking out the bins', 'Ironing', 'Cleaning the bathroom', 'Mowing the lawn', 'Food shopping'] },
+  { name: 'Ways to travel', items: ['Train', 'Plane', 'Car', 'Bicycle', 'Bus', 'Ferry', 'Walking', 'Hot-air balloon'] },
+  { name: 'Weather', items: ['Sunny & hot', 'Light snow', 'Thunderstorm', 'Drizzle', 'Foggy morning', 'Crisp autumn day', 'Heatwave', 'Windy'] },
+  { name: 'Fruits', items: ['Mango', 'Apple', 'Banana', 'Grapes', 'Watermelon', 'Kiwi', 'Pineapple', 'Grapefruit'] },
+  { name: 'Vegetables', items: ['Broccoli', 'Carrot', 'Brussels sprouts', 'Potato', 'Spinach', 'Sweetcorn', 'Cauliflower', 'Peas'] },
+  { name: 'Drinks', items: ['Coffee', 'Tea', 'Hot chocolate', 'Orange juice', 'Lemonade', 'Sparkling water', 'Milkshake', 'Smoothie'] },
+  { name: 'Ice cream flavours', items: ['Vanilla', 'Chocolate', 'Strawberry', 'Mint choc chip', 'Cookie dough', 'Pistachio', 'Salted caramel', 'Rum & raisin'] },
+  { name: 'Sports to watch', items: ['Football', 'Tennis', 'Basketball', 'Golf', 'Motor racing', 'Cricket', 'Swimming', 'Darts'] },
+  { name: 'Sports to play with friends', items: ['Bowling', 'Badminton', 'Table tennis', 'Mini golf', 'Volleyball', 'Climbing', 'Five-a-side', 'Frisbee'] },
+  { name: 'School subjects', items: ['Maths', 'History', 'Art', 'PE', 'Science', 'Music', 'Geography', 'Languages'] },
+  { name: 'Greetings', items: ['Handshake', 'Hug', 'High five', 'Fist bump', 'Wave', 'Nod', 'Cheek kiss', 'Bow'] },
+  { name: 'Holiday types', items: ['Beach', 'Mountains', 'Big city', 'Country cottage', 'Cruise', 'Theme park', 'Camping', 'Ski trip'] },
+  { name: 'Kitchen gadgets', items: ['Air fryer', 'Microwave', 'Toaster', 'Blender', 'Kettle', 'Slow cooker', 'Waffle maker', 'Rice cooker'] },
+  { name: 'Things found in a coat pocket', items: ['Loose change', 'Old receipt', 'Chewing gum', 'A tissue', 'Keys', 'Lip balm', 'Sweet wrapper', 'A forgotten banknote'] },
+  { name: 'Playground games', items: ['Tag', 'Hide and seek', 'Hopscotch', 'Skipping rope', 'Marbles', 'Musical chairs', 'Duck duck goose', 'Sardines'] },
+  { name: 'Breads', items: ['Sourdough', 'Bagel', 'Baguette', 'Brioche', 'Pitta', 'Naan', 'Rye bread', 'White sliced'] },
+  { name: 'Condiments', items: ['Ketchup', 'Mustard', 'Mayonnaise', 'Hot sauce', 'Barbecue sauce', 'Soy sauce', 'Relish', 'Garlic mayo'] },
+  { name: 'Relaxing sounds', items: ['Rain on a window', 'Birdsong', 'Crackling fire', 'Ocean waves', 'Distant thunder', 'Cat purring', 'Coffee machine', 'Wind chimes'] },
+  { name: 'Smells', items: ['Fresh bread', 'Cut grass', 'Coffee', 'Petrol', 'Rain', 'New book', 'Sun cream', 'Campfire'] },
+  { name: 'Halloween costumes', items: ['Vampire', 'Ghost', 'Witch', 'Zombie', 'Pirate', 'Skeleton', 'Mummy', 'Black cat'] },
+  { name: 'Ways to cook potatoes', items: ['Chips', 'Mashed', 'Roast', 'Jacket', 'Hash browns', 'Wedges', 'Boiled', 'Potato salad'] },
+  { name: 'Pasta shapes', items: ['Spaghetti', 'Penne', 'Fusilli', 'Farfalle', 'Macaroni', 'Lasagne', 'Ravioli', 'Orzo'] },
+  { name: 'Cheeses', items: ['Cheddar', 'Brie', 'Mozzarella', 'Parmesan', 'Blue cheese', 'Feta', 'Halloumi', 'Gouda'] },
+  { name: 'Farm animals', items: ['Cow', 'Pig', 'Sheep', 'Goat', 'Chicken', 'Horse', 'Duck', 'Llama'] },
+  { name: 'Wild animals', items: ['Lion', 'Elephant', 'Giraffe', 'Penguin', 'Octopus', 'Wolf', 'Sloth', 'Shark'] },
+  { name: 'Birds', items: ['Owl', 'Penguin', 'Flamingo', 'Pigeon', 'Eagle', 'Parrot', 'Robin', 'Seagull'] },
+  { name: 'Rainy day activities', items: ['Reading', 'Baking', 'Jigsaw', 'Movie marathon', 'Nap', 'Video games', 'Museum trip', 'Puddle jumping'] },
+  { name: 'Ways to listen to music', items: ['Live gig', 'Headphones', 'Car stereo', 'Vinyl', 'Radio', 'Karaoke', 'Singing in the shower', 'Festival'] },
+  { name: 'Stationery', items: ['Stapler', 'Sticky notes', 'Highlighter', 'Paper clips', 'Sticky tape', 'Eraser', 'Hole punch', 'Gel pen'] },
+  { name: 'Days of the week', items: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Bank holiday'] },
+  { name: 'Picnic food', items: ['Sandwiches', 'Crisps', 'Strawberries', 'Sausage rolls', 'Scotch eggs', 'Lemonade', 'Cake', 'Pasta salad'] },
+  { name: 'Sleeping habits', items: ['Fan on', 'Window open', 'Socks on', 'Two pillows', 'Heavy blanket', 'Pet on the bed', 'Rain sounds', 'Total silence'] },
+  { name: 'Hobbies', items: ['Gardening', 'Knitting', 'Painting', 'Baking', 'Photography', 'Fishing', 'Puzzles', 'Playing guitar'] },
+  { name: 'Fast-food sides', items: ['Fries', 'Onion rings', 'Coleslaw', 'Mozzarella sticks', 'Side salad', 'Corn on the cob', 'Garlic bread', 'Nuggets'] },
+  { name: 'Soups', items: ['Tomato', 'Chicken noodle', 'Minestrone', 'Pea & ham', 'French onion', 'Leek & potato', 'Miso', 'Gazpacho'] },
+  { name: 'Childhood toys', items: ['Building bricks', 'Teddy bear', 'Yo-yo', 'Kite', 'Toy cars', 'Dolls’ house', 'Spinning top', 'Bouncy ball'] },
+  { name: 'Morning routines', items: ['Hitting snooze', 'Morning shower', 'Coffee first', 'Stretching', 'Scrolling in bed', 'Making the bed', 'Big breakfast', 'Skipping breakfast'] },
+  { name: 'Things in the sky', items: ['Rainbow', 'Full moon', 'Shooting star', 'Northern lights', 'Sunset', 'Hot-air balloon', 'Storm clouds', 'Fireworks'] },
+  { name: 'Ways to eat eggs', items: ['Fried', 'Scrambled', 'Poached', 'Soft-boiled', 'Omelette', 'Devilled', 'Egg fried rice', 'Eggs Benedict'] },
+  { name: 'Nuts', items: ['Peanut', 'Cashew', 'Almond', 'Walnut', 'Pistachio', 'Hazelnut', 'Brazil nut', 'Macadamia'] },
+  { name: 'Winter warmers', items: ['Hot chocolate', 'Mulled apple juice', 'Soup', 'Stew', 'Roast dinner', 'Porridge', 'Mince pie', 'Toasted marshmallows'] },
+  { name: 'Places to sit', items: ['Sofa', 'Beanbag', 'Hammock', 'Office chair', 'Park bench', 'Window seat', 'Floor cushion', 'Rocking chair'] },
+  { name: 'Ways to get a message', items: ['Text', 'Phone call', 'Voice note', 'Email', 'Letter', 'Video call', 'Sticky note', 'Carrier pigeon'] },
+];

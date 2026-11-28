@@ -1,0 +1,103 @@
+/* Nine Men's Morris */
+.mm {
+  --mm-wood: #6b4f38;
+  --mm-wood-2: #5a412e;
+  --mm-line: #e8d6bd;
+  --mm-size: min(560px, calc(100cqw - 12px), calc(100cqh - 170px));
+  --mm-piece: calc(var(--mm-size) * 0.085);
+}
+
+.mm-status {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 34px; margin: -6px 0 8px; padding: 2px 14px; border-radius: var(--r-full);
+  color: var(--text-2); font-weight: 600; animation: pop 0.25s ease-out;
+}
+.mm-status.mine { color: var(--accent-text); font-weight: 700; }
+.mm-status.prompt { background: var(--danger-soft); color: var(--danger); font-weight: 700; }
+
+.mm-boardcol { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+.mm-hand { display: flex; gap: 4px; min-height: 18px; align-items: center; padding: 3px 8px; border-radius: var(--r-full); }
+.mm-hand.active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+.mm-hand-piece {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--pc);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 25%);
+}
+.mm-hand-piece.used { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+
+.mm-board {
+  position: relative; width: var(--mm-size); aspect-ratio: 1; flex: none;
+  border-radius: var(--r-lg);
+  background: radial-gradient(circle at 30% 25%, var(--mm-wood), var(--mm-wood-2));
+  box-shadow: var(--sh-2), inset 0 0 0 1px rgb(255 255 255 / 6%);
+  touch-action: manipulation;
+}
+.mm-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mm-lines line { stroke: var(--mm-line); stroke-width: 0.9; stroke-linecap: round; opacity: 0.75; }
+.mm-lines line.mill { stroke: var(--accent-hover); stroke-width: 1.8; opacity: 1; }
+
+.mm-pt {
+  position: absolute; transform: translate(-50%, -50%);
+  width: max(36px, calc(var(--mm-piece) * 1.25)); aspect-ratio: 1; border-radius: 50%;
+  border: 0; padding: 0; margin: 0; background: transparent; display: grid; place-items: center;
+  cursor: default;
+}
+.mm-pt:disabled { opacity: 1; }
+.mm-pt:not(:disabled) { cursor: pointer; }
+.mm-pt:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 0; }
+/* Empty point dot */
+.mm-pt.empty::before {
+  content: ''; width: 22%; aspect-ratio: 1; border-radius: 50%; background: var(--mm-line);
+}
+.mm-pt.empty.target::before {
+  width: 46%; background: color-mix(in srgb, var(--accent) 80%, #fff 10%);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 30%), 0 0 12px 2px color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: mm-breathe 1.4s ease-in-out infinite;
+}
+.mm-pt.empty.target:hover::before { transform: scale(1.15); }
+.mm-pt.empty.gone::after {
+  content: ''; position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%;
+  border: 2px dashed rgb(255 255 255 / 45%);
+}
+.mm-pt.lastfrom.empty::after {
+  content: ''; position: absolute; width: 50%; aspect-ratio: 1; border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 25%);
+}
+@keyframes mm-breathe { 50% { transform: scale(0.85); } }
+
+.mm-piece {
+  width: var(--mm-piece); min-width: 24px; aspect-ratio: 1; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 46%, rgb(0 0 0 / 16%) 48%, rgb(0 0 0 / 16%) 56%, transparent 58%),
+    radial-gradient(circle at 35% 30%, rgb(255 255 255 / 40%), transparent 60%),
+    var(--pc);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 0 1.5px rgb(0 0 0 / 35%);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.mm-piece.s0 { --pc: var(--p0); }
+.mm-piece.s1 { --pc: var(--p1); }
+.mm-pt.last .mm-piece { animation: mm-land 0.28s ease-out; box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 0 3px rgb(255 255 255 / 55%); }
+@keyframes mm-land { from { transform: scale(1.25); } }
+.mm-pt.movable .mm-piece { box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 0 3px rgb(255 255 255 / 70%); }
+.mm-pt.movable:hover .mm-piece { transform: translateY(-2px); }
+.mm-pt.sel .mm-piece {
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 0 0 4px var(--accent), 0 0 16px 3px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+/* Removal: the takeable pieces shake gently with a red ring; others dim. */
+.mm-board.removing .mm-pt:not(.removable) .mm-piece { opacity: 0.55; }
+.mm-pt.removable .mm-piece {
+  box-shadow: 0 0 0 4px var(--danger), 0 0 14px 3px color-mix(in srgb, var(--danger) 55%, transparent);
+  animation: mm-wobble 1.2s ease-in-out infinite;
+}
+.mm-pt.removable:hover .mm-piece { transform: scale(0.9); }
+@keyframes mm-wobble { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-pt.empty.target::before, .mm-pt.removable .mm-piece, .mm-pt.last .mm-piece, .mm-status { animation: none; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .mm { --mm-size: min(calc(100cqh - 60px), calc(100cqw - 252px)); }
+  .mm-status { margin: 0; justify-content: flex-start; }
+}

@@ -191,6 +191,7 @@ describe('GameView', () => {
       ['lose', {}, { winners: ['p2'] }, 'Bob wins'],
       ['draw', {}, { winners: [], draw: true }, 'It’s a draw!'],
       ['co-op', {}, { winners: ['p1', 'p2'] }, 'You did it together! 🎉'],
+      ['co-op loss (no winners, no draw)', {}, { winners: [], summary: 'Out of lives' }, 'Game over'],
     ])('%s', (_label, patch, result, text) => {
       setup(playingRoom(patch, result));
       expect(screen.getByText(text)).toBeInTheDocument();
