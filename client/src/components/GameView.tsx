@@ -65,7 +65,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
     else if (coopWin) resultText = seated ? 'You did it together! 🎉' : `${result.winners.map(nameOf).join(' & ')} did it together! 🎉`;
     else if (result.winners.includes(room.you)) resultText = 'You win! 🎉';
     else if (result.winners.length === 0) resultText = 'Game over'; // e.g. a lost co-op game; the summary says why
-    else resultText = `${result.winners.map(nameOf).join(' & ')} wins`;
+    else resultText = `${result.winners.map(nameOf).join(' & ')} ${result.winners.length > 1 ? 'win' : 'wins'}`;
   }
 
   // Game-end sound, once, when a result appears (never on mount / reconnect into a finished game).
