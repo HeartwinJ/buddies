@@ -23,6 +23,7 @@ vi.mock('../components/GameView.tsx', () => ({
 import { RoomPage } from './RoomPage.tsx';
 import { fakeNet, makeMsg, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
 import { renderWithTheme } from '../test/render.tsx';
+import { reloadMyGames } from '../myGames.ts';
 
 const setHidden = (hidden: boolean) => Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
 
@@ -173,6 +174,15 @@ describe('RoomPage in a room', () => {
   it('shows the game view once the game starts', () => {
     inRoom(makeRoom({ status: 'playing', game: { id: 'tictactoe', seats: ['p1', 'p2'], view: null, result: null } }));
     expect(screen.getByText('game view')).toBeInTheDocument();
+  });
+
+  it('remembers each started game for the lobby\'s "Your games" row', () => {
+    localStorage.clear();
+    reloadMyGames();
+    inRoom(makeRoom({ status: 'playing', selectedGame: 'chess', game: { id: 's1', seats: ['p1', 'p2'], view: null, result: null } }));
+    act(() => fakeNet.setState({ room: makeRoom({ status: 'lobby', selectedGame: 'chess' }) }));
+    act(() => fakeNet.setState({ room: makeRoom({ status: 'playing', selectedGame: 'ludo', game: { id: 's2', seats: ['p1', 'p2'], view: null, result: null } }) }));
+    expect(JSON.parse(localStorage.getItem('buddies.recentGames')!)).toEqual(['ludo', 'chess']);
   });
 });
 

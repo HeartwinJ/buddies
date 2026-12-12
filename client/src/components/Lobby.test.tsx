@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 
@@ -8,10 +8,15 @@ vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetMod
 import { Lobby } from './Lobby.tsx';
 import { fakeNet, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
 import { renderWithTheme } from '../test/render.tsx';
-import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
+import { GAME_BY_ID, GAME_GROUPS, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
+import { markPlayed, reloadMyGames } from '../myGames.ts';
 import type { RoomView } from '../../../shared/protocol.ts';
 
-beforeEach(() => resetFakeNet());
+beforeEach(() => {
+  resetFakeNet();
+  localStorage.clear();
+  reloadMyGames();
+});
 afterEach(() => act(() => notifications.clean()));
 
 function setup(room: RoomView) {
@@ -21,10 +26,86 @@ function setup(room: RoomView) {
 const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
 
 describe('Lobby', () => {
-  it('host sees every game and the host prompt', () => {
+  it('host sees every game for the group size and the host prompt', () => {
     setup(makeRoom());
     expect(screen.getByText('You’re the host — choose a game and hit start.')).toBeInTheDocument();
+    for (const g of GAME_METAS.filter((m) => m.minPlayers <= 2 && m.maxPlayers >= 2)) expect(card(g.name)).toBeEnabled();
+  });
+
+  it('"Fits" hides games for a different group size until "Show all games"', async () => {
+    const { user } = setup(makeRoom());
+    const misfits = GAME_METAS.filter((m) => m.minPlayers > 2 || m.maxPlayers < 2);
+    expect(misfits.length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: new RegExp(`^${misfits[0].name}`) })).not.toBeInTheDocument();
+    expect(screen.getByText(`${misfits.length} more games need a different number of players.`)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show all games' }));
     for (const g of GAME_METAS) expect(card(g.name)).toBeEnabled();
+    expect(card(misfits[0].name)).toHaveTextContent(`Needs ${misfits[0].minPlayers}`);
+    expect(screen.getByRole('switch', { name: 'Fits 2 players' })).not.toBeChecked();
+    expect(localStorage.getItem('buddies.lobbyFits')).toBe('0');
+  });
+
+  it('games are grouped by kind, with a jump bar', () => {
+    setup(makeRoom());
+    const nav = screen.getByRole('navigation', { name: 'Jump to a kind of game' });
+    for (const gr of GAME_GROUPS) {
+      expect(screen.getByRole('region', { name: new RegExp(`^${gr.label}`) })).toBeInTheDocument();
+      expect(within(nav).getByRole('button', { name: new RegExp(`^${gr.label}`) })).toBeInTheDocument();
+    }
+  });
+
+  it('search filters by name and description, and says when nothing matches', async () => {
+    const { user } = setup(makeRoom());
+    const search = screen.getByRole('textbox', { name: 'Search games' });
+    await user.type(search, 'chess');
+    expect(card('Chess')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Checkers/ })).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'checkmate');
+    expect(card('Chess')).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'zzzz');
+    expect(screen.getByText('No games match “zzzz”.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveValue('');
+    expect(card('Chess')).toBeInTheDocument();
+  });
+
+  it('search respects "Fits" and offers the hidden matches', async () => {
+    const { user } = setup(makeRoom());
+    await user.type(screen.getByRole('textbox', { name: 'Search games' }), 'nightfall');
+    expect(screen.queryByRole('button', { name: /^Nightfall/ })).not.toBeInTheDocument();
+    expect(screen.getByText('1 more game matching “nightfall” needs a different number of players.')).toBeInTheDocument();
+  });
+
+  it('"Your games" lists pinned games first, then recently played ones', async () => {
+    markPlayed('chess');
+    markPlayed('jigsaw');
+    localStorage.setItem('buddies.pinnedGames', JSON.stringify(['ludo']));
+    reloadMyGames();
+    setup(makeRoom());
+    const mine = screen.getByRole('region', { name: 'Your games' });
+    expect(within(mine).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      `${GAME_BY_ID.ludo.meta.icon}Ludo`,
+      `${GAME_BY_ID.jigsaw.meta.icon}Jigsaw`,
+      `${GAME_BY_ID.chess.meta.icon}Chess`,
+    ]);
+    await userEvent.setup().click(within(mine).getByRole('button', { name: /Jigsaw/ }));
+    expect(fakeNet.selectGame).toHaveBeenCalledWith('jigsaw', defaultOptions(GAME_BY_ID.jigsaw.meta));
+  });
+
+  it('no "Your games" row on a fresh device', () => {
+    setup(makeRoom());
+    expect(screen.queryByRole('region', { name: 'Your games' })).not.toBeInTheDocument();
+  });
+
+  it('the selected game can be pinned and unpinned from the footer', async () => {
+    const { user } = setup(makeRoom({ selectedGame: 'tictactoe' }));
+    await user.click(screen.getByRole('button', { name: 'Pin Tic-tac-toe' }));
+    expect(JSON.parse(localStorage.getItem('buddies.pinnedGames')!)).toEqual(['tictactoe']);
+    expect(within(screen.getByRole('region', { name: 'Your games' })).getByRole('button', { name: /Tic-tac-toe/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Unpin Tic-tac-toe' }));
+    expect(JSON.parse(localStorage.getItem('buddies.pinnedGames')!)).toEqual([]);
   });
 
   it('guest waits for the host and cannot pick', async () => {

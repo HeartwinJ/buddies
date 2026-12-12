@@ -10,6 +10,7 @@ import { Sidebar } from '../components/Sidebar.tsx';
 import { GameView } from '../components/GameView.tsx';
 import { Brand, BrandMark } from '../components/Brand.tsx';
 import { PlayerAvatar } from '../components/PlayerAvatar.tsx';
+import { markPlayed } from '../myGames.ts';
 
 export function RoomPage({ code }: { code: string }) {
   const [name, setNameState] = useState(getName());
@@ -35,6 +36,13 @@ export function RoomPage({ code }: { code: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, hasName]);
+
+  // Remember games this device has played, for the lobby's "Your games" row (once per game session).
+  const sessionId = room?.status === 'playing' ? room.game?.id : undefined;
+  const playingGame = room?.selectedGame;
+  useEffect(() => {
+    if (sessionId && playingGame) markPlayed(playingGame);
+  }, [sessionId, playingGame]);
 
   // Unread chat badge on the panel toggle: messages from others since the panel was last visible
   // (history received on joining counts as seen). Focus mode always hides the panel behind the drawer.

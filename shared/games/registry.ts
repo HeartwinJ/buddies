@@ -40,56 +40,39 @@ import { trails } from './trails.ts';
 import { withTurnTimer } from './turntimer.ts';
 import { yacht } from './yacht.ts';
 
+export interface GameGroup {
+  id: string;
+  label: string;
+  games: GameModule[];
+}
+
 /**
- * All playable games, in lobby display order (imports above stay alphabetical).
+ * All playable games by kind, in lobby display order (imports above stay alphabetical).
  * Games with a `turnTimer` spec get the optional turn timer (see turntimer.ts).
  */
-export const GAMES: GameModule[] = ([
-  // Party games for the whole group
-  jigsaw,
-  draw,
-  oddoneout,
-  quiz,
-  findmatch,
-  mindmeld,
-  onascale,
-  letterdash,
-  emojiriddle,
-  fakeout,
-  tierclash,
-  nightfall,
-  bingo,
-  // Real-time arcade
-  trails,
-  blastzone,
-  // Board & dice
-  ludo,
-  boomtown,
-  snakes,
-  yacht,
-  liarsdice,
-  // Cards
-  gofish,
-  rummy,
-  president,
-  poker,
-  crazyeights,
-  hearts,
-  blackjack,
-  memory,
-  // Two-player classics
-  chess,
-  checkers,
-  backgammon,
-  fourinarow,
-  tictactoe,
-  dots,
-  reversi,
-  gomoku,
-  mancala,
-  morris,
-  seabattle,
-] as GameModule[]).map((g) => withTurnTimer(g));
+export const GAME_GROUPS: GameGroup[] = (
+  [
+    {
+      id: 'party',
+      label: 'Party',
+      games: [jigsaw, draw, oddoneout, quiz, findmatch, mindmeld, onascale, letterdash, emojiriddle, fakeout, tierclash, nightfall, bingo],
+    },
+    { id: 'arcade', label: 'Arcade', games: [trails, blastzone] },
+    { id: 'board', label: 'Board & dice', games: [ludo, boomtown, snakes, yacht, liarsdice] },
+    { id: 'cards', label: 'Cards', games: [gofish, rummy, president, poker, crazyeights, hearts, blackjack, memory] },
+    {
+      id: 'classics',
+      label: 'Two-player classics',
+      games: [chess, checkers, backgammon, fourinarow, tictactoe, dots, reversi, gomoku, mancala, morris, seabattle],
+    },
+  ] as { id: string; label: string; games: GameModule[] }[]
+).map((g) => ({ ...g, games: g.games.map((m) => withTurnTimer(m)) }));
+
+/** All playable games, in lobby display order. */
+export const GAMES: GameModule[] = GAME_GROUPS.flatMap((g) => g.games);
+
+/** Group id for every game id. */
+export const GROUP_OF: Record<string, string> = Object.fromEntries(GAME_GROUPS.flatMap((g) => g.games.map((m) => [m.meta.id, g.id])));
 
 export const GAME_BY_ID: Record<string, GameModule> = Object.fromEntries(GAMES.map((g) => [g.meta.id, g]));
 
