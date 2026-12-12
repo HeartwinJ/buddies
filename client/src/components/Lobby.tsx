@@ -1,21 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
-import { IconPlayerPlayFilled } from '@tabler/icons-react';
+import { ActionIcon, Button, CloseButton, NativeSelect, Paper, Switch, TextInput, Tooltip, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { IconPlayerPlayFilled, IconSearch, IconStar, IconStarFilled, IconUsers } from '@tabler/icons-react';
 import type { RoomView } from '../../../shared/protocol.ts';
-import { GAME_BY_ID, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
-import { optionShown, validOptionValue, type TextOption } from '../../../shared/games/types.ts';
+import { GAME_BY_ID, GAME_GROUPS, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
+import { optionShown, validOptionValue, type GameMeta, type TextOption } from '../../../shared/games/types.ts';
 import { selectGame, startGame } from '../net.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
+import { setFits, togglePinned, useMyGames } from '../myGames.ts';
 import { playerCountLabel, toast } from '../ui.ts';
 import { HowToButton } from './HowToPlay.tsx';
+
+const MY_GAMES_MAX = 8;
+
+/** The card shows the description's first sentence; the full text is its tooltip. */
+const firstSentence = (d: string) => d.split(/(?<=[.!?])\s/)[0];
+
+/** Short player range for a card, e.g. "2–12" or "2". */
+const range = (g: GameMeta) => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`);
 
 export function Lobby({ room }: { room: RoomView }) {
   const isHost = room.you === room.hostId;
   const [starting, setStarting] = useState(false);
+  const [query, setQuery] = useState('');
+  const [section, setSection] = useState<string | null>(null);
   const footer = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const { recent, pinned, fits } = useMyGames();
   const online = room.players.filter((p) => p.connected).length;
   const selected = room.selectedGame ? GAME_BY_ID[room.selectedGame]?.meta : null;
   const host = room.players.find((p) => p.id === room.hostId);
+
+  const q = query.trim().toLowerCase();
+  const fitsGroup = (g: GameMeta) => online >= g.minPlayers && online <= g.maxPlayers;
+  const matches = (g: GameMeta) => !q || g.name.toLowerCase().includes(q) || g.description.toLowerCase().includes(q);
+  // The "fits" switch hides games made for a different group size (they stay one tap away below the list).
+  const shown = (g: GameMeta) => matches(g) && (!fits || fitsGroup(g));
+  const groups = GAME_GROUPS.map((gr) => ({ id: gr.id, label: gr.label, games: gr.games.map((m) => m.meta).filter(shown) })).filter((gr) => gr.games.length);
+  const hiddenCount = fits ? GAME_METAS.filter((g) => matches(g) && !fitsGroup(g)).length : 0;
+  const mine = [...pinned, ...recent.filter((id) => !pinned.includes(id))]
+    .filter((id) => GAME_BY_ID[id])
+    .slice(0, MY_GAMES_MAX)
+    .map((id) => GAME_BY_ID[id].meta);
 
   const pick = async (id: string) => {
     if (!isHost) return;
@@ -40,11 +65,70 @@ export function Lobby({ room }: { room: RoomView }) {
     if (room.selectedGame) footer.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [room.selectedGame]);
 
+  // Highlight the jump-bar chip of the section at the top of the list.
+  const groupKey = groups.map((g) => g.id).join(',');
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof IntersectionObserver === 'undefined') return;
+    const root = list.closest('.room-main');
+    const seen = new Map<string, boolean>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+        const first = [...list.querySelectorAll<HTMLElement>('.lobby-section')].find((el) => seen.get(el.id));
+        setSection(first ? first.id : null);
+      },
+      { root, rootMargin: '-140px 0px -55% 0px' },
+    );
+    list.querySelectorAll('.lobby-section').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [groupKey]);
+
+  // Scroll only the room's game area (scrollIntoView would also shift the page and hide the top bar).
+  const jump = (id: string) => {
+    const el = document.getElementById(`lobby-${id}`);
+    const root = el?.closest<HTMLElement>('.room-main');
+    const tools = document.querySelector<HTMLElement>('.lobby-tools');
+    if (!el || !root) return el?.scrollIntoView({ block: 'start' });
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const top = el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - (tools?.offsetHeight ?? 0) - 8;
+    root.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+  };
+
   const start = async () => {
     setStarting(true);
     const r = await startGame();
     setStarting(false);
     if (!r.ok) toast(r.error);
+  };
+
+  const card = (g: GameMeta) => {
+    const ok = fitsGroup(g);
+    const active = room.selectedGame === g.id;
+    return (
+      <UnstyledButton
+        key={g.id}
+        className={`game-card ${active ? 'active' : ''} ${ok ? '' : 'misfit'}`}
+        onClick={() => pick(g.id)}
+        disabled={!isHost}
+        aria-pressed={active}
+        title={g.description}
+      >
+        <span className="game-icon" aria-hidden>
+          {g.icon}
+        </span>
+        <span className="game-name">
+          {g.name}
+          {pinned.includes(g.id) && <IconStarFilled className="game-pin" size={13} aria-label="pinned" />}
+        </span>
+        <span className="game-players">
+          <IconUsers size={14} aria-hidden />
+          {ok ? range(g) : online < g.minPlayers ? `Needs ${g.minPlayers}` : `Max ${g.maxPlayers}`}
+          {ok && <VisuallyHidden>players</VisuallyHidden>}
+        </span>
+        <span className="game-desc">{firstSentence(g.description)}</span>
+      </UnstyledButton>
+    );
   };
 
   return (
@@ -56,27 +140,99 @@ export function Lobby({ room }: { room: RoomView }) {
         </p>
       </div>
 
-      <div className="game-grid">
-        {GAME_METAS.map((g) => {
-          const fits = online >= g.minPlayers;
-          const active = room.selectedGame === g.id;
-          return (
-            <UnstyledButton
-              key={g.id}
-              className={`game-card ${active ? 'active' : ''} ${fits ? '' : 'dim'}`}
-              onClick={() => pick(g.id)}
-              disabled={!isHost}
-              aria-pressed={active}
-            >
-              <span className="game-icon" aria-hidden>
-                {g.icon}
-              </span>
-              <span className="game-name">{g.name}</span>
-              <span className="game-desc">{g.description}</span>
-              <span className="game-players">{playerCountLabel(g)}</span>
-            </UnstyledButton>
-          );
-        })}
+      <div className="lobby-tools">
+        <div className="lobby-filters">
+          <TextInput
+            className="lobby-search"
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            placeholder={`Search ${GAME_METAS.length} games`}
+            aria-label="Search games"
+            leftSection={<IconSearch size={16} aria-hidden />}
+            rightSection={query ? <CloseButton size="sm" aria-label="Clear" onClick={() => setQuery('')} /> : null}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Switch
+            className="lobby-fits"
+            checked={fits}
+            onChange={(e) => setFits(e.currentTarget.checked)}
+            label={`Fits ${online} ${online === 1 ? 'player' : 'players'}`}
+          />
+        </div>
+        {groups.length > 1 && (
+          <nav className="lobby-jump" aria-label="Jump to a kind of game">
+            {groups.map((gr) => (
+              <button
+                key={gr.id}
+                type="button"
+                className={`lobby-jump-chip ${section === `lobby-${gr.id}` ? 'on' : ''}`}
+                aria-current={section === `lobby-${gr.id}` ? 'true' : undefined}
+                onClick={() => jump(gr.id)}
+              >
+                {gr.label}
+                <span>{gr.games.length}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+      </div>
+
+      <div className="lobby-list" ref={listRef}>
+        {!q && mine.length > 0 && (
+          <section className="lobby-mine" aria-labelledby="lobby-mine-title">
+            <h3 id="lobby-mine-title" className="lobby-sec-title">
+              Your games
+            </h3>
+            <div className="game-chips">
+              {mine.map((g) => (
+                <UnstyledButton
+                  key={g.id}
+                  className={`game-chip ${room.selectedGame === g.id ? 'active' : ''}`}
+                  onClick={() => pick(g.id)}
+                  disabled={!isHost}
+                  aria-pressed={room.selectedGame === g.id}
+                >
+                  <span aria-hidden>{g.icon}</span>
+                  {g.name}
+                  {pinned.includes(g.id) && <IconStarFilled className="game-pin" size={12} aria-label="pinned" />}
+                </UnstyledButton>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {groups.map((gr) => (
+          <section key={gr.id} id={`lobby-${gr.id}`} className="lobby-section" aria-labelledby={`lobby-${gr.id}-title`}>
+            <h3 id={`lobby-${gr.id}-title`} className="lobby-sec-title">
+              {gr.label}
+              <span>{gr.games.length}</span>
+            </h3>
+            <div className="game-grid">{gr.games.map(card)}</div>
+          </section>
+        ))}
+
+        {q && groups.length === 0 && hiddenCount === 0 && (
+          <div className="lobby-empty">
+            <p>No games match “{query.trim()}”.</p>
+            <Button variant="default" onClick={() => setQuery('')}>
+              Clear search
+            </Button>
+          </div>
+        )}
+
+        {hiddenCount > 0 && (
+          <div className="lobby-hidden">
+            <p>
+              {hiddenCount} more {hiddenCount === 1 ? 'game' : 'games'}
+              {q ? ` matching “${query.trim()}”` : ''} {hiddenCount === 1 ? 'needs' : 'need'} a different number of players.
+            </p>
+            <Button variant="default" onClick={() => setFits(false)}>
+              Show all games
+            </Button>
+          </div>
+        )}
       </div>
 
       {selected && (
@@ -93,6 +249,18 @@ export function Lobby({ room }: { room: RoomView }) {
                 <div className="muted small">{playerCountLabel(selected)}</div>
               )}
             </div>
+            <Tooltip label={pinned.includes(selected.id) ? 'Unpin from your games' : 'Pin to your games'} withArrow>
+              <ActionIcon
+                className="lobby-pin"
+                variant="subtle"
+                size="lg"
+                aria-label={pinned.includes(selected.id) ? `Unpin ${selected.name}` : `Pin ${selected.name}`}
+                aria-pressed={pinned.includes(selected.id)}
+                onClick={() => togglePinned(selected.id)}
+              >
+                {pinned.includes(selected.id) ? <IconStarFilled size={18} /> : <IconStar size={18} />}
+              </ActionIcon>
+            </Tooltip>
             <HowToButton gameId={selected.id} />
           </div>
           {(Extras || shownOptions.length > 0) && (

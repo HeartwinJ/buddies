@@ -3,7 +3,7 @@ import { Button, TextInput, UnstyledButton } from '@mantine/core';
 import { IconArrowRight, IconDoorEnter, IconHistory } from '@tabler/icons-react';
 import { createRoom, getLastRoom, getName, roomExists, setName } from '../net.ts';
 import { navigate, playerCountLabel, toast } from '../ui.ts';
-import { GAME_METAS } from '../../../shared/games/registry.ts';
+import { GAME_GROUPS, GAME_METAS } from '../../../shared/games/registry.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { Brand } from '../components/Brand.tsx';
 
@@ -120,19 +120,24 @@ export function Home() {
             <h2>Games</h2>
             <span>{GAME_METAS.length} to choose from</span>
           </div>
-          <ul className="home-game-grid">
-            {GAME_METAS.map((g) => (
-              <li key={g.id} className="home-game" title={g.description}>
-                <span className="home-game-icon" aria-hidden>
-                  {g.icon}
-                </span>
-                <span className="home-game-text">
-                  <span className="home-game-name">{g.name}</span>
-                  <span className="home-game-players">{playerCountLabel(g)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          {GAME_GROUPS.map((gr) => (
+            <div key={gr.id} className="home-group">
+              <h3>{gr.label}</h3>
+              <ul className="home-game-grid">
+                {gr.games.map(({ meta: g }) => (
+                  <li key={g.id} className="home-game" title={g.description}>
+                    <span className="home-game-icon" aria-hidden>
+                      {g.icon}
+                    </span>
+                    <span className="home-game-text">
+                      <span className="home-game-name">{g.name}</span>
+                      <span className="home-game-players">{playerCountLabel(g)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       </main>
     </div>
