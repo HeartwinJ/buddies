@@ -1,0 +1,252 @@
+@import '@fontsource/cinzel/latin-700.css';
+
+/* Nightfall stage: cutscenes (CSS keyframes, end state = base style) and the banner they shrink into. */
+.nf {
+  --sky-dusk: linear-gradient(#2b2f5a, #8e5a6a 60%, #d98a56);
+  --sky-night: linear-gradient(#04060d, #0d1430 70%, #1b2142);
+  --sky-dawn: linear-gradient(#34407a, #c47a86 55%, #f2a56a 82%, #ffd59a);
+  --sky-day: linear-gradient(#4f86c6, #9cc2e4 60%, #f2dcb0);
+  --sky-sunset: linear-gradient(#3a3f78, #b46a7a 60%, #f0a15e);
+  --sky-crimson: linear-gradient(#12070d, #3b1219 55%, #9a3f26);
+  --sky-blood: linear-gradient(#030409, #160a14 70%, #2a0d16);
+  --sky-violet: linear-gradient(#170c2a, #4a2860 55%, #b35a7d);
+  --nf-title: 'Cinzel', Georgia, serif;
+}
+
+.nf-stage {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: var(--r-lg);
+  border: 1px solid var(--border); background: #05070f; height: 196px;
+}
+.nf-stage.is-scene { cursor: pointer; }
+.nf-stage.is-scene:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nf-scene, .nf-banner { position: absolute; inset: 0; container-type: inline-size; }
+.nf-scene > *, .nf-banner > * { position: absolute; pointer-events: none; }
+.nf-banner .nf-bside, .nf-banner .nf-bside * { pointer-events: auto; }
+
+/* ---------- shared layers ---------- */
+.nf-sky { inset: 0; }
+.nf-stars {
+  inset: 0 0 35% 0;
+  background:
+    radial-gradient(1px 1px at 12% 18%, #fff, transparent 70%), radial-gradient(1px 1px at 32% 8%, #fffc, transparent 70%),
+    radial-gradient(1.5px 1.5px at 58% 26%, #fff, transparent 70%), radial-gradient(1px 1px at 86% 12%, #fffb, transparent 70%),
+    radial-gradient(1px 1px at 94% 40%, #fffa, transparent 70%), radial-gradient(1px 1px at 22% 48%, #fff8, transparent 70%),
+    radial-gradient(1.5px 1.5px at 44% 14%, #fffa, transparent 70%), radial-gradient(1px 1px at 6% 34%, #fff9, transparent 70%),
+    radial-gradient(1px 1px at 70% 6%, #fffc, transparent 70%), radial-gradient(1px 1px at 52% 44%, #fff7, transparent 70%);
+}
+.nf-orb { width: 10cqw; max-width: 96px; aspect-ratio: 1; border-radius: 50%; }
+.nf-orb.moon { background: radial-gradient(circle at 38% 36%, #fffbe8, #e9dfb8 58%, #c9bc92); box-shadow: 0 0 5cqw 1cqw rgba(240, 230, 190, 0.3); }
+.nf-orb.moon.blood { background: radial-gradient(circle at 38% 36%, #ffd7c8, #d8705c 60%, #9e3a34); box-shadow: 0 0 6cqw 2cqw rgba(220, 80, 70, 0.35); }
+.nf-orb.sun { background: radial-gradient(circle, #fff6d4, #ffc65e 62%, #ff9d3d); box-shadow: 0 0 9cqw 3cqw rgba(255, 180, 80, 0.45); }
+.nf-orb.sun.low { background: radial-gradient(circle, #ffe2c4, #ff8a4a 60%, #d8553a); box-shadow: 0 0 7cqw 3cqw rgba(255, 110, 60, 0.45); }
+.nf-town, .nf-skyline { left: 0; bottom: 0; width: 100%; }
+.nf-town { height: 100%; }
+.nf-skyline { height: 62%; }
+.nf-land { fill: #06080e; transition: fill 0.6s; }
+.nf-win { fill: var(--nf-win, #161b28); }
+.nf-win.dim { opacity: 0.4; }
+
+/* ---------- caption ---------- */
+.nf-cap { left: 0; right: 0; top: 7%; padding: 0 6cqw; text-align: center; text-shadow: 0 2px 18px #000c; }
+.nf-cap small { display: block; font-weight: 600; font-size: clamp(13px, 2.2cqw, 18px); color: #ffffffc0; }
+.nf-cap h3 {
+  margin: 0.4em 0 0; font-family: var(--nf-title); font-weight: 700; font-size: clamp(22px, 5cqw, 52px); line-height: 1.08;
+  color: #fff; text-transform: none; letter-spacing: 0;
+}
+.nf-cap p { margin: 0.5em 0 0; font-size: clamp(14px, 2.4cqw, 20px); color: #ffffffd8; }
+.nf-cdot {
+  display: inline-block; width: 0.62em; height: 0.62em; border-radius: 50%; margin-right: 0.3em; vertical-align: 0.05em;
+  box-shadow: 0 0 0 0.08em #0006;
+}
+.nf-badge {
+  display: inline-block; margin-top: 0.9em; padding: 0.35em 1em; border-radius: 999px; font-weight: 700;
+  font-size: clamp(14px, 2.6cqw, 22px); color: #fff; background: #3a0d18e6; border: 2px solid var(--danger); box-shadow: 0 0 4cqw #ff5c7a66;
+}
+.nf-skip { right: 14px; bottom: 12px; font-size: var(--fs-xs); font-weight: 600; color: #ffffff99; text-shadow: 0 1px 6px #000; }
+
+@keyframes nf-in { from { opacity: 0; } }
+@keyframes nf-out { to { opacity: 0; } }
+@keyframes nf-rise-orb { from { transform: translateY(34cqw); } }
+@keyframes nf-cap-in { from { opacity: 0; transform: translateY(1.4cqw); filter: blur(6px); } }
+@keyframes nf-win-warm { from { fill: #ffc46b; } }
+@keyframes nf-win-dark { from { fill: #161b28; } }
+@keyframes nf-land-dusk { from { fill: #3a2c3e; } }
+@keyframes nf-land-night { from { fill: #06080e; } }
+@keyframes nf-land-day { from { fill: #2a2130; } }
+@keyframes nf-stars-out { from { opacity: 1; } }
+@keyframes nf-pop { from { opacity: 0; transform: scale(0.5); } 70% { transform: scale(1.08); } }
+@keyframes nf-thump { 0% { transform: none; } 12% { transform: translateY(0.7cqw); } 35% { transform: none; } }
+@keyframes nf-flash { 0% { opacity: 0; } 18% { opacity: 0.75; } 100% { opacity: 0; } }
+@keyframes nf-flick { 0%, 100% { opacity: 0.85; transform: scale(1); } 40% { opacity: 1; transform: scale(1.08); } 70% { opacity: 0.7; transform: scale(0.96); } }
+@keyframes nf-blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(0.1); } }
+@keyframes nf-spin { to { transform: rotate(360deg); } }
+@keyframes nf-float-up { from { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(-40cqw); opacity: 0; } }
+@keyframes nf-fall { from { transform: translateY(-10cqw) rotate(0); } to { transform: translateY(70cqw) rotate(540deg); } }
+@keyframes nf-flip { from { transform: rotateY(0) scale(0.4); opacity: 0; } 15% { opacity: 1; } }
+@keyframes nf-sink { from { transform: translateY(-14cqw); } }
+@keyframes nf-torch-on { from { opacity: 0; transform: scale(0.3); } }
+@keyframes nf-dim { to { opacity: 0.25; transform: scale(0.8); } }
+@keyframes nf-drift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+
+/* intro: from darkness to a lantern-lit dusk */
+.sc-intro .nf-sky.a { background: var(--sky-dusk); }
+.sc-intro .nf-sky.b { background: #000; opacity: 0; animation: nf-stars-out 2.2s ease-in both; }
+.sc-intro .nf-stars { opacity: 0.7; animation: nf-in 2.4s 0.6s both; }
+.sc-intro .nf-orb { left: 78%; top: 12%; width: 7cqw; animation: nf-rise-orb 3.6s 0.3s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.sc-intro .nf-land { fill: #1d1626; }
+.sc-intro .nf-win { fill: #ffc46b; animation: nf-win-dark 0.6s calc(1s + var(--d)) both; }
+.sc-intro .nf-fog { left: -20%; right: -20%; bottom: 0; height: 30%; background: linear-gradient(transparent, #c8b8d855 60%, #c8b8d822); animation: nf-drift 9s ease-in-out infinite alternate; }
+.sc-intro .nf-cap { animation: nf-cap-in 1.1s 1.6s both; }
+
+/* night falls */
+.sc-nightfall .nf-sky.a { background: var(--sky-dusk); }
+.sc-nightfall .nf-sky.b { background: var(--sky-night); animation: nf-in 2.6s 0.2s both; }
+.sc-nightfall .nf-stars { animation: nf-in 2s 1.4s both; }
+.sc-nightfall .nf-orb { left: 80%; top: 9%; animation: nf-rise-orb 3s 0.3s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.sc-nightfall .nf-land { animation: nf-land-dusk 2.6s 0.2s both; }
+.sc-nightfall .nf-win { animation: nf-win-warm 0.5s calc(1.3s + var(--d)) both; }
+.sc-nightfall .nf-cap { animation: nf-cap-in 1s 2.3s both; }
+
+/* dawn: taken / nobody taken */
+.sc-taken .nf-sky.a, .sc-safe .nf-sky.a { background: var(--sky-night); }
+.sc-taken .nf-sky.b, .sc-safe .nf-sky.b { background: var(--sky-dawn); animation: nf-in 2.4s 0.2s both; }
+.sc-taken .nf-stars, .sc-safe .nf-stars { opacity: 0; animation: nf-stars-out 1.6s 0.2s both; }
+.sc-taken .nf-orb, .sc-safe .nf-orb { left: 14%; top: 30%; width: 12cqw; animation: nf-rise-orb 3.2s 0.3s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.sc-taken .nf-land, .sc-safe .nf-land { fill: #2a2130; animation: nf-land-night 2.4s 0.2s both; }
+.sc-taken .nf-win, .sc-safe .nf-win { fill: #ffc46b; animation: nf-win-dark 0.5s calc(0.8s + var(--d)) both; }
+.sc-taken .nf-win.lost { fill: #2a1018; animation: nf-win-warm 0.4s 2s both; }
+.sc-taken .nf-flash { inset: 0; opacity: 0; background: radial-gradient(60% 70% at 50% 60%, transparent, #a0102a 95%); animation: nf-flash 1.6s 1.95s both; }
+.sc-taken .nf-cap, .sc-safe .nf-cap { animation: nf-cap-in 1s 2.1s both; }
+
+/* the village gathers: the sun sinks, torches light along the street */
+.sc-gather .nf-sky.a { background: var(--sky-day); }
+.sc-gather .nf-sky.b { background: var(--sky-sunset); animation: nf-in 2.6s 0.2s both; }
+.sc-gather .nf-stars { opacity: 0; }
+.sc-gather .nf-orb { left: 66%; top: 38%; width: 11cqw; background: radial-gradient(circle, #ffe2c4, #ff8a4a 60%, #d8553a); animation: nf-sink 2.8s 0.2s ease-in-out both; }
+.sc-gather .nf-land { fill: #2a2130; }
+.sc-gather .nf-win { fill: #ffc46b; }
+.sc-gather .nf-torch { animation: nf-torch-on 0.5s calc(1.3s + var(--i) * 0.35s) both, nf-flick 0.9s calc(1.8s + var(--i) * 0.35s) ease-in-out infinite; }
+.sc-gather .nf-cap { animation: nf-cap-in 1s 1.9s both; }
+
+/* banishment / nobody banished */
+.sc-banished .nf-sky.a, .sc-spared .nf-sky.a { background: var(--sky-crimson); }
+.sc-banished .nf-stars, .sc-spared .nf-stars, .sc-banished .nf-sky.b, .sc-spared .nf-sky.b { display: none; }
+.sc-banished .nf-land, .sc-spared .nf-land { fill: #0b0608; }
+.sc-banished .nf-win, .sc-spared .nf-win { fill: #5a2618; }
+.nf-torch {
+  bottom: 14%; width: 7cqw; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #ffd27a, #ff8a3a 35%, transparent 70%); animation: nf-flick 0.9s ease-in-out infinite;
+}
+.sc-banished .nf-town { animation: nf-thump 0.5s 3 both; }
+.sc-banished .nf-cap small, .sc-spared .nf-cap small { animation: nf-in 0.6s 0.1s both; }
+.sc-banished .nf-cap h3, .sc-spared .nf-cap h3 { animation: nf-cap-in 0.9s 1.1s both; }
+.sc-banished .nf-badge { animation: nf-pop 0.7s 2.25s both; }
+.sc-spared .nf-cap p { animation: nf-cap-in 0.9s 1.8s both; }
+.sc-spared .nf-torch { animation: nf-flick 0.9s ease-in-out infinite, nf-dim 1.6s 1.6s ease-in forwards; }
+
+/* the village wins */
+.sc-village .nf-sky.a { background: var(--sky-day); animation: nf-in 1.4s both; }
+.sc-village .nf-sky.b, .sc-village .nf-stars { display: none; }
+.sc-village .nf-orb { left: 8%; top: 6%; width: 12cqw; animation: nf-rise-orb 2s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.sc-village .nf-land { fill: #33283a; }
+.sc-village .nf-win { fill: #ffd27a; }
+.nf-rays {
+  width: 120cqw; aspect-ratio: 1; left: -46cqw; top: -50cqw;
+  background: repeating-conic-gradient(#fff3 0 6deg, transparent 6deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); mask: radial-gradient(circle, #000 10%, transparent 60%);
+  animation: nf-in 2s 0.6s both, nf-spin 40s linear infinite;
+}
+.nf-lantern {
+  bottom: 22%; width: 1.4cqw; aspect-ratio: 1; border-radius: 40%; background: #ffcf6e; box-shadow: 0 0 1.6cqw #ffb347;
+  opacity: 0; animation: nf-float-up 5s linear infinite;
+}
+.sc-village .nf-cap { animation: nf-cap-in 1s 1.1s both; }
+
+/* the Shades win */
+.sc-shades .nf-sky.a { background: var(--sky-blood); }
+.sc-shades .nf-sky.b { display: none; }
+.sc-shades .nf-orb { left: 7%; top: 9%; animation: nf-in 2.4s 0.4s both; }
+.sc-shades .nf-land { fill: #030407; }
+.sc-shades .nf-win { fill: #0d0f16; animation: nf-win-warm 0.3s calc(0.2s + var(--d) * 0.8) both; }
+.nf-redfog { left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(transparent, #7a0f2a99); animation: nf-in 2s 1s both; }
+.nf-eye { display: flex; gap: 1.1cqw; animation: nf-in 0.5s var(--e) both, nf-blink 3.2s calc(var(--e) + 0.5s) infinite; }
+.nf-eye i { width: 1.1cqw; height: 0.7cqw; border-radius: 50%; background: #ff3355; box-shadow: 0 0 1.4cqw #ff3355; }
+.sc-shades .nf-cap { animation: nf-cap-in 1s 2.4s both; }
+
+/* the Trickster wins */
+.sc-trickster .nf-sky.a { background: var(--sky-violet); }
+.sc-trickster .nf-sky.b, .sc-trickster .nf-stars { display: none; }
+.sc-trickster .nf-land { fill: #120a1c; }
+.sc-trickster .nf-win { fill: #e8cf4a; }
+.nf-card {
+  left: 50%; top: 52%; width: 15cqw; max-width: 140px; aspect-ratio: 5 / 7; translate: -50% -50%; border-radius: 1.4cqw;
+  display: grid; place-items: center; color: #e8cf4a;
+  background: linear-gradient(135deg, #2a1640, #4c2370); border: 0.5cqw solid #e8cf4a; box-shadow: 0 0 6cqw #e8cf4a55;
+  animation: nf-flip 1.8s cubic-bezier(0.3, 0.9, 0.3, 1) both;
+}
+.nf-card svg { width: 70%; }
+.nf-suit { top: 0; font: 700 3cqw serif; color: #e8cf4a; opacity: 0.8; animation: nf-fall 4s linear infinite; }
+.nf-suit.red { color: #ff7a8e; }
+.sc-trickster .nf-cap { animation: nf-cap-in 1s 1.4s both; }
+
+/* ---------- banner ---------- */
+.nf-banner .nf-sky { transition: background 0.6s; }
+.look-dusk .nf-sky { background: var(--sky-dusk); }
+.look-night .nf-sky { background: var(--sky-night); }
+.look-day .nf-sky { background: var(--sky-day); }
+.look-sunset .nf-sky { background: var(--sky-sunset); }
+.look-crimson .nf-sky { background: var(--sky-crimson); }
+.look-blood .nf-sky { background: var(--sky-blood); }
+.look-violet .nf-sky { background: var(--sky-violet); }
+.look-dusk .nf-land { fill: #1d1626; }
+.look-night .nf-land { fill: #06080e; }
+.look-day .nf-land { fill: #33283a; }
+.look-sunset .nf-land { fill: #2a2130; }
+.look-crimson .nf-land { fill: #0b0608; }
+.look-blood .nf-land { fill: #030407; }
+.look-violet .nf-land { fill: #120a1c; }
+.look-dusk, .look-day, .look-sunset { --nf-win: #ffc46b; }
+.look-night { --nf-win: #3a3424; }
+.look-crimson { --nf-win: #5a2618; }
+.look-blood { --nf-win: #0d0f16; }
+.look-violet { --nf-win: #e8cf4a; }
+
+.nf-arc { left: 0; right: 0; top: 0; width: 100%; height: 72%; }
+.nf-arc path { fill: none; stroke: #ffffff40; stroke-width: 1.5; stroke-dasharray: 2 6; }
+.nf-arc path.done { stroke: #ffffffb0; stroke-width: 2; }
+.nf-banner .nf-orb { width: 38px; max-width: none; translate: -50% -50%; transition: left 0.25s linear, top 0.25s linear; }
+.nf-banner .nf-orb.moon { box-shadow: 0 0 22px 6px rgba(240, 230, 190, 0.3); }
+.nf-banner .nf-orb.sun { box-shadow: 0 0 30px 10px rgba(255, 180, 80, 0.45); }
+
+/* Banner text and controls share one inset so they line up with the cards below (16px). */
+.nf-btxt { left: 16px; top: 14px; width: max-content; max-width: calc(100% - 184px); text-shadow: 0 1px 12px #0009; display: flex; flex-direction: column; gap: 6px; }
+.nf-btxt small { font-weight: 600; font-size: var(--fs-sm); color: #ffffffc8; }
+.nf-btxt h2 { margin: 0; font-family: var(--nf-title); font-weight: 700; font-size: clamp(22px, 3.6cqw, 34px); line-height: 1.05; color: #fff; }
+.nf-btxt .nf-comp-chip { background: #0008; border-color: #ffffff26; color: #fff; }
+.nf-bside { right: 16px; top: 14px; display: flex; align-items: center; gap: 8px; }
+.nf-amb.mantine-ActionIcon-root { color: #fff; background: #0007; border: 1px solid #ffffff26; width: 40px; height: 40px; border-radius: var(--r-md); }
+.nf-amb.mantine-ActionIcon-root:hover { background: #000a; }
+.nf-clock {
+  display: inline-grid; place-items: center; height: 40px; min-width: 76px; padding: 0 12px; border-radius: var(--r-md);
+  font-weight: 800; font-size: 1.2rem; font-variant-numeric: tabular-nums; color: #fff; background: #000a; border: 1px solid #ffffff26;
+}
+.nf-clock.urgent { background: var(--danger); border-color: var(--danger); color: #1b0f08; animation: nf-beat 1s ease-in-out infinite; }
+@keyframes nf-beat { 0%, 30%, 100% { transform: scale(1); } 10% { transform: scale(1.1); } 20% { transform: scale(1.03); } }
+.nf-urgent { inset: 0; background: radial-gradient(70% 90% at 50% 50%, transparent 45%, #b0142e); animation: nf-vig 1s ease-in-out infinite; }
+@keyframes nf-vig { 0%, 30%, 100% { opacity: 0.3; } 10% { opacity: 0.85; } }
+
+.nf-banner:not(.has-clock) .nf-btxt { max-width: calc(100% - 88px); }
+
+@container (max-width: 520px) {
+  .nf-btxt { left: 12px; top: 12px; max-width: calc(100% - 160px); }
+  .nf-banner:not(.has-clock) .nf-btxt { max-width: calc(100% - 72px); }
+  .nf-btxt .nf-comp { display: none; }
+  .nf-btxt h2 { font-size: 22px; }
+  .nf-bside { right: 12px; top: 12px; gap: 6px; }
+  .nf-clock { min-width: 64px; font-size: 1.05rem; }
+  .nf-banner .nf-orb { width: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-scene *, .nf-banner * { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+}

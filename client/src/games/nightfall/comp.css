@@ -1,0 +1,10 @@
+.nf-comp { display: flex; flex-wrap: wrap; gap: 4px; }
+.nf-comp-chip {
+  font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+}
+.nf-comp-chip.team-shades { border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+.nf-comp-chip.team-trickster { border-color: color-mix(in srgb, var(--warning) 40%, var(--border)); }
+.nf-lobby { display: flex; flex-direction: column; gap: 6px; }
+.nf-lobby .nf-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin: 0; }
+.nf-loading { display: grid; place-items: center; min-height: 40vh; width: 100%; }

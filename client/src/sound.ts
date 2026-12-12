@@ -169,3 +169,53 @@ export function play(name: 'click' | 'move' | 'capture' | 'snap' | 'turn' | 'win
     /* never let a sound break the game */
   }
 }
+
+// ---------- shared bus for richer, game-specific sound (e.g. Nightfall's cutscenes and ambience) ----------
+
+let verb: ConvolverNode | null = null;
+const readyListeners = new Set<() => void>();
+let watching = false;
+
+/**
+ * The live audio graph, or null while muted or before the first user gesture. `verb` is a shared reverb send.
+ * Callers build their own nodes on `ctx` and connect them to `out` (dry) and/or `verb` (wet).
+ */
+export function audioBus(): { ctx: AudioContext; out: AudioNode; verb: AudioNode } | null {
+  if (muted || !ctx || !out) return null;
+  if (ctx.state !== 'running') {
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    return null;
+  }
+  if (!verb) {
+    const len = Math.floor(ctx.sampleRate * 2.6);
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+    }
+    verb = ctx.createConvolver();
+    verb.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.4;
+    verb.connect(wet).connect(out);
+  }
+  return { ctx, out, verb };
+}
+
+/** Subscribe to the audio becoming usable (first gesture, resume after backgrounding) and to mute changes. */
+export function onAudioChange(cb: () => void): () => void {
+  readyListeners.add(cb);
+  muteListeners.add(cb);
+  if (!watching && typeof window !== 'undefined') {
+    watching = true;
+    const poke = () => {
+      if (ctx && !ctx.onstatechange) ctx.onstatechange = () => readyListeners.forEach((l) => l());
+      readyListeners.forEach((l) => l());
+    };
+    for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(ev, () => setTimeout(poke, 0), { passive: true });
+  }
+  return () => {
+    readyListeners.delete(cb);
+    muteListeners.delete(cb);
+  };
+}

@@ -9,6 +9,7 @@ import {
   tallyVotes,
   NONE,
   ROLES_MS,
+  SCENE_MS,
   VERDICT_MS,
   WHISPER_KEEP,
   WHISPER_MAX,
@@ -89,7 +90,8 @@ describe('setup', () => {
       for (const p of players) counts[s.roles[p]] = (counts[s.roles[p]] ?? 0) + 1;
       for (const [r, c] of Object.entries(s.comp)) expect(counts[r] ?? 0).toBe(c);
       expect(s.phase).toBe('roles');
-      expect(s.deadline).toBe(T + ROLES_MS);
+      expect(s.deadline).toBe(T + SCENE_MS.roles + ROLES_MS);
+      expect(s.sceneMs).toBe(SCENE_MS.roles);
     }
   });
   it('applies option values with fallbacks', () => {
@@ -223,6 +225,48 @@ describe('night', () => {
   });
 });
 
+describe('cutscenes', () => {
+  it('every phase adds its opening cutscene to the deadline, also when everyone readies up early', () => {
+    const s = mk(6);
+    deal(s, ['shade', 'stargazer', 'warden', 'villager', 'villager', 'villager']);
+    T += 3_000;
+    for (const p of s.players) good(act(s, p, { type: 'ready', ready: true }));
+    expect(s.phase).toBe('night');
+    expect(s.deadline).toBe(T + SCENE_MS.night + 45_000);
+    good(act(s, 'ann', { type: 'target', target: 'dan' }));
+    good(act(s, 'ben', { type: 'peek', target: 'eve' }));
+    good(act(s, 'cat', { type: 'shield', target: 'eve' }));
+    expect(s.phase).toBe('day');
+    expect(s.deadline).toBe(T + SCENE_MS.day + 120_000);
+    for (const p of s.alive) good(act(s, p, { type: 'ready', ready: true }));
+    expect(s.phase).toBe('vote');
+    expect(s.deadline).toBe(T + SCENE_MS.vote + 45_000);
+    for (const p of s.alive) good(act(s, p, { type: 'vote', target: NONE }));
+    expect(s.phase).toBe('verdict');
+    expect(s.deadline).toBe(T + SCENE_MS.verdict + VERDICT_MS);
+  });
+
+  it('the view reports the timer and the cutscene separately', () => {
+    const s = std();
+    const v = G.view(s, 'dan');
+    expect(v.phaseMs).toBe(45_000);
+    expect(v.sceneMs).toBe(SCENE_MS.night);
+    expect(v.deadline).toBe(T + SCENE_MS.night + 45_000);
+  });
+
+  it('game over has no cutscene time or deadline', () => {
+    const s = std();
+    good(act(s, 'ann', { type: 'target', target: 'dan' }));
+    good(act(s, 'ben', { type: 'peek', target: 'eve' }));
+    good(act(s, 'cat', { type: 'shield', target: 'eve' }));
+    good(act(s, 'ann', { type: 'skip' }));
+    for (const p of ['ben', 'cat', 'eve', 'fay']) good(act(s, p, { type: 'vote', target: 'ann' }));
+    good(act(s, 'ann', { type: 'vote', target: 'ben' }));
+    expect(s.phase).toBe('over');
+    expect(G.view(s, 'ann')).toMatchObject({ sceneMs: 0, deadline: null });
+  });
+});
+
 describe('day and vote', () => {
   function toDay() {
     const s = std();
@@ -272,7 +316,7 @@ describe('day and vote', () => {
     fire(s);
     expect(s.phase).toBe('verdict');
     expect(s.verdict?.banished).toBeNull();
-    expect(s.deadline).toBe(T + VERDICT_MS);
+    expect(s.deadline).toBe(T + SCENE_MS.verdict + VERDICT_MS);
     fire(s);
     expect(s.phase).toBe('night');
     expect(s.day).toBe(2);

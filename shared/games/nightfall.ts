@@ -15,6 +15,18 @@ import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } fr
 export const ROLES_MS = 20_000;
 export const VERDICT_MS = 8_000;
 export const WHISPER_MAX = 140;
+
+/**
+ * Every phase opens with a short cutscene on the clients (it bridges the phases, however the last one ended).
+ * Its length is added to the phase's deadline so nobody loses time to it.
+ */
+export const SCENE_MS: Record<Exclude<Phase, 'over'>, number> = {
+  roles: 5_000, // "Welcome to Hollowmere"
+  night: 4_500, // "Night falls"
+  day: 5_000, // dawn: someone taken / nobody taken
+  vote: 4_000, // "The village gathers"
+  verdict: 5_000, // banishment / nobody banished
+};
 export const WHISPER_KEEP = 60;
 
 /** Deadlines need wall-clock time in setup/action/leave hooks; tests may replace `clock.now`. */
@@ -120,6 +132,8 @@ export interface NfState {
   /** Night n is followed by day n. 0 during the role reveal. */
   day: number;
   deadline: number | null;
+  /** Length of the cutscene that opened this phase (included in `deadline`). */
+  sceneMs: number;
   ready: PlayerId[];
   shadeVotes: Record<PlayerId, PlayerId>;
   whispers: Whisper[];
@@ -159,7 +173,10 @@ export interface NfView {
   phase: Phase;
   day: number;
   deadline: number | null;
+  /** Playable length of the phase (the timer), not counting its opening cutscene. */
   phaseMs: number;
+  /** Length of the phase's opening cutscene; the phase started at deadline - phaseMs - sceneMs. */
+  sceneMs: number;
   revealRoles: boolean;
   comp: Composition;
   /** Your own role (null for spectators). */
@@ -232,8 +249,16 @@ function checkWin(s: NfState): boolean {
   return true;
 }
 
+/** Enter a timed phase: its timer starts once the opening cutscene is over. */
+function enter(s: NfState, phase: Exclude<Phase, 'over'>, now: number) {
+  s.phase = phase;
+  s.sceneMs = SCENE_MS[phase];
+  s.deadline = now + s.sceneMs + phaseLength(s);
+}
+
 function end(s: NfState) {
   s.phase = 'over';
+  s.sceneMs = 0;
   s.deadline = null;
   s.ready = [];
 }
@@ -245,13 +270,12 @@ function kill(s: NfState, p: PlayerId, cause: Cause) {
 
 function startNight(s: NfState, now: number) {
   s.day++;
-  s.phase = 'night';
   s.ready = [];
   s.shadeVotes = {};
   s.starPick = null;
   s.wardPick = null;
   s.votes = {};
-  s.deadline = now + s.nightMs;
+  enter(s, 'night', now);
 }
 
 function nightDone(s: NfState): boolean {
@@ -275,16 +299,14 @@ function resolveNight(s: NfState, now: number) {
   s.wardPick = null;
   s.verdict = null;
   if (checkWin(s)) return;
-  s.phase = 'day';
   s.ready = [];
-  s.deadline = now + s.discussMs;
+  enter(s, 'day', now);
 }
 
 function startVote(s: NfState, now: number) {
-  s.phase = 'vote';
   s.ready = [];
   s.votes = {};
-  s.deadline = now + s.voteMs;
+  enter(s, 'vote', now);
 }
 
 /** Tally the day vote: the unique top choice is banished, unless it's "spare everyone" or a tie. */
@@ -313,8 +335,7 @@ function resolveVote(s: NfState, now: number) {
     }
   }
   if (checkWin(s)) return;
-  s.phase = 'verdict';
-  s.deadline = now + VERDICT_MS;
+  enter(s, 'verdict', now);
 }
 
 function advanceEarly(s: NfState, now: number) {
@@ -415,7 +436,8 @@ export const nightfall: GameModule<NfState, NfAction, NfView> = {
       revealRoles: options.reveal !== 'off',
       phase: 'roles',
       day: 0,
-      deadline: clock.now() + ROLES_MS,
+      deadline: clock.now() + SCENE_MS.roles + ROLES_MS,
+      sceneMs: SCENE_MS.roles,
       ready: [],
       shadeVotes: {},
       whispers: [],
@@ -534,6 +556,7 @@ export const nightfall: GameModule<NfState, NfAction, NfView> = {
       day: s.day,
       deadline: s.deadline,
       phaseMs: phaseLength(s),
+      sceneMs: s.sceneMs ?? 0,
       revealRoles: s.revealRoles,
       comp: { ...s.comp },
       myRole,

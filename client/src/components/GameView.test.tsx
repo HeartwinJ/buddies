@@ -208,7 +208,7 @@ describe('GameView', () => {
       const room = playingRoom({ players: [makePlayer(1), makePlayer(2), makePlayer(3)] }, { winners: ['p2', 'p3'] });
       room.game!.seats = ['p1', 'p2', 'p3'];
       setup(room);
-      expect(screen.getByText('Bob & Cara wins')).toBeInTheDocument();
+      expect(screen.getByText('Bob & Cara win')).toBeInTheDocument();
     });
 
     it('Play again calls rematch and toasts errors; host also gets Lobby', async () => {
