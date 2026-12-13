@@ -26,7 +26,7 @@ export const PASS_ROTATION: Record<number, PassDir[]> = {
 export const QUEEN = 'Qs';
 export const MOON = 26;
 /** How long a finished trick stays on the table before it is cleared. */
-export const TRICK_MS = 1_400;
+export const TRICK_MS = 1_700;
 /** Pause between hands (score table) before the next deal, unless everyone is ready earlier. */
 export const HAND_END_MS = 20_000;
 
@@ -66,6 +66,10 @@ export interface HeartsState {
   heartsBroken: boolean;
   /** Points taken so far in this hand. */
   points: number[];
+  /** Tricks taken so far in this hand. */
+  tricks: number[];
+  /** Who took the Q♠ this hand. */
+  queen: number | null;
   scores: number[];
   history: HandRecord[];
   /** While a completed trick is shown on the table: when it is cleared. */
@@ -99,6 +103,8 @@ export interface HeartsView {
   tricksPlayed: number;
   heartsBroken: boolean;
   points: number[];
+  tricks: number[];
+  queen: number | null;
   scores: number[];
   history: HandRecord[];
   paused: boolean;
@@ -174,6 +180,8 @@ function startHand(s: HeartsState, random: () => number) {
   s.tricksPlayed = 0;
   s.heartsBroken = false;
   s.points = Array(n).fill(0);
+  s.tricks = Array(n).fill(0);
+  s.queen = null;
   s.pauseUntil = null;
   s.deadline = null;
   s.ready = Array(n).fill(false);
@@ -219,6 +227,8 @@ function endHand(s: HeartsState, now: number) {
 function collectTrick(s: HeartsState, now: number) {
   const winner = trickWinner(s.trick);
   for (const p of s.trick) s.points[winner] += cardPoints(p.card);
+  s.tricks[winner]++;
+  if (s.trick.some((p) => p.card === QUEEN)) s.queen = winner;
   s.lastTrick = { plays: s.trick, winner };
   s.trick = [];
   s.tricksPlayed++;
@@ -277,6 +287,8 @@ export const hearts: GameModule<HeartsState, HeartsAction, HeartsView> = {
       tricksPlayed: 0,
       heartsBroken: false,
       points: Array(n).fill(0),
+      tricks: Array(n).fill(0),
+      queen: null,
       scores: Array(n).fill(0),
       history: [],
       pauseUntil: null,
@@ -370,6 +382,8 @@ export const hearts: GameModule<HeartsState, HeartsAction, HeartsView> = {
       tricksPlayed: s.tricksPlayed,
       heartsBroken: s.heartsBroken,
       points: s.points,
+      tricks: s.tricks,
+      queen: s.queen,
       scores: s.scores,
       history: s.history,
       paused: s.pauseUntil != null,

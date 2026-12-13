@@ -1,0 +1,3 @@
+/* Hearts touches on top of the lounge kit and the card room. */
+.hr2 .hr2-broken { padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--lg-dim); border: 1px solid rgb(255 255 255 / 12%); transition: color 0.3s, border-color 0.3s, box-shadow 0.3s; }
+.hr2 .hr2-broken.on { color: var(--lg-pink); border-color: var(--lg-pink); box-shadow: 0 0 10px rgb(255 79 163 / 35%); }

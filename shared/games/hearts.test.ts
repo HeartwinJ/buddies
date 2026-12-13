@@ -203,6 +203,16 @@ describe('trick flow and timers', () => {
     expect(s.lastTrick?.winner).toBe(1);
     expect(s.trick).toEqual([]);
     expect(hearts.nextTick!(s)).toBeNull();
+    expect(s.tricks).toEqual([0, 1, 0, 0]);
+  });
+
+  it('counts tricks taken and remembers who took the Q♠', () => {
+    const s = inPlay([['2s', '3d'], ['Qs', '4d'], ['As', '5d'], ['3s', '6d']], 0, { heartsBroken: true });
+    expect(hearts.view(s, A).queen).toBeNull();
+    trick(s, [[A, '2s'], [B, 'Qs'], [C, 'As'], [D, '3s']]);
+    expect(s.queen).toBe(2);
+    expect(s.tricks).toEqual([0, 0, 1, 0]);
+    expect(hearts.view(s, B)).toMatchObject({ queen: 2, tricks: [0, 0, 1, 0], points: [0, 0, 13, 0] });
   });
 });
 
