@@ -135,6 +135,23 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  cornerstone: {
+    goal: 'Get as many of your 21 pieces onto the board as you can: fewest squares left in hand wins.',
+    steps: [
+      'Every colour has the same 21 pieces: all the shapes made of 1 to 5 squares. Colours take turns placing one piece.',
+      'A colour’s first piece must cover its start square (a corner of the big board).',
+      'After that, each new piece must touch a piece of the same colour corner to corner — and never along a side. Other colours can touch it any way.',
+      'A colour with no piece that fits is out. The game ends when nobody can place a piece.',
+    ],
+    tips: [
+      'Pick a piece from your tray, then turn it (R, or right-click) and flip it (F) before placing. On a phone, tap the board to move the piece there, then tap Place.',
+      'Faint dots mark the squares your colour can grow from. Pieces that don’t fit anywhere are dimmed.',
+      'Scoring: −1 for each square still in hand. Placing all 21 pieces gives +15, or +20 if the last one was the single square.',
+      'With 2 players the host picks two colours each on the big board, or one colour each on a small 14×14 board. With 3 players the 4th colour is played in turn by everyone (it scores for nobody) or left out.',
+      'Block your rivals’ corners and keep your own paths open; play big pieces early.',
+    ],
+  },
+
   literature: {
     goal: 'Win five of the nine sets for your team.',
     steps: [
