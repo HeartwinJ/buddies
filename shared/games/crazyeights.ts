@@ -41,7 +41,9 @@ export type EightsLog =
   | { seq: number; kind: 'pass'; by: number }
   | { seq: number; kind: 'reshuffle'; n: number }
   | { seq: number; kind: 'out'; by: number }
-  | { seq: number; kind: 'blocked' };
+  | { seq: number; kind: 'blocked' }
+  /** Marks the start of a round: what follows it is that round's play. */
+  | { seq: number; kind: 'round'; round: number };
 
 export interface RoundResult {
   /** Round winner, or null when a blocked round was tied. */
@@ -144,6 +146,7 @@ function nextTurn(s: EightsState) {
 
 function startRound(s: EightsState, random: () => number) {
   s.round++;
+  push(s, { kind: 'round', round: s.round });
   const n = s.players.length;
   const stock = shuffledDeck(random);
   s.hands = deal(stock, n, n === 2 ? 7 : 5);
