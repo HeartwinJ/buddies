@@ -33,7 +33,12 @@ export const rankOf = (c: Card) => c[0] as Rank;
 export const suitOf = (c: Card) => c[1] as Suit;
 /** 2..14 (ace high). */
 export const rankValue = (r: Rank | string) => RANKS.indexOf(r as Rank) + 2;
-export const isRed = (c: Card) => c[1] === 'd' || c[1] === 'h';
+export const isRed = (c: Card) => c[1] === 'd' || c[1] === 'h' || c === JOKER_RED;
+
+/** Jokers (only Literature uses them): rank 'X', then r(ed) / b(lack). Not valid for isCard(). */
+export const JOKER_RED: Card = 'Xr';
+export const JOKER_BLACK: Card = 'Xb';
+export const isJoker = (c: Card) => c === JOKER_RED || c === JOKER_BLACK;
 
 export function isCard(c: unknown): c is Card {
   return typeof c === 'string' && c.length === 2 && RANKS.includes(c[0] as Rank) && SUITS.includes(c[1] as Suit);
@@ -41,6 +46,7 @@ export function isCard(c: unknown): c is Card {
 
 /** "A♠", "10♦". */
 export function cardLabel(c: Card): string {
+  if (isJoker(c)) return c === JOKER_RED ? 'Red joker' : 'Black joker';
   return `${rankLabel(rankOf(c))}${SUIT_SYMBOL[suitOf(c)]}`;
 }
 

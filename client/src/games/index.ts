@@ -14,6 +14,7 @@ import { FakeOut } from './FakeOut.tsx';
 import { FindMatch } from './FindMatch.tsx';
 import { FourInARow } from './FourInARow.tsx';
 import { GoFish } from './GoFish.tsx';
+import { Literature } from './Literature.tsx';
 import { Gomoku } from './Gomoku.tsx';
 import { Hearts } from './Hearts.tsx';
 import { Jigsaw } from './Jigsaw.tsx';
@@ -56,6 +57,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   findmatch: FindMatch,
   fourinarow: FourInARow,
   gofish: GoFish,
+  literature: Literature,
   gomoku: Gomoku,
   hearts: Hearts,
   jigsaw: Jigsaw,

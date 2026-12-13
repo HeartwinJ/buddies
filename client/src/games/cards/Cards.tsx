@@ -4,13 +4,13 @@
  * Card codes come from shared/games/cards.ts ("As", "Td", …). Sizes: sm / md / lg (smaller on phones).
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { RANK_NAME, SUIT_NAME, SUIT_SYMBOL, isRed, rankLabel, rankOf, suitOf, type Card } from '../../../../shared/games/cards.ts';
+import { JOKER_RED, RANK_NAME, SUIT_NAME, SUIT_SYMBOL, isJoker, isRed, rankLabel, rankOf, suitOf, type Card } from '../../../../shared/games/cards.ts';
 import './cards.css';
 
 export type CardSize = 'xs' | 'sm' | 'md' | 'lg';
 
 /** "ace of spades". */
-export const cardName = (c: Card) => `${RANK_NAME[rankOf(c)]} of ${SUIT_NAME[suitOf(c)]}`;
+export const cardName = (c: Card) => (isJoker(c) ? (c === JOKER_RED ? 'red joker' : 'black joker') : `${RANK_NAME[rankOf(c)]} of ${SUIT_NAME[suitOf(c)]}`);
 
 interface CardProps {
   /** Card code, or null for a face-down card. */
@@ -47,6 +47,17 @@ export function PlayingCard({ card, size = 'md', selected, dim, fresh, onClick, 
 }
 
 function Face({ card }: { card: Card }) {
+  if (isJoker(card))
+    return (
+      <>
+        <span className="pc-corner tl" aria-hidden>
+          <b>★</b>
+        </span>
+        <span className="pc-center pc-joker" aria-hidden>
+          ★<small>JOKER</small>
+        </span>
+      </>
+    );
   const r = rankOf(card);
   const sym = SUIT_SYMBOL[suitOf(card)];
   const court = r === 'J' || r === 'Q' || r === 'K';
