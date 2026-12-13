@@ -143,7 +143,7 @@ export function CardHand({
             fresh={fresh.includes(c)}
             onClick={onToggle ? () => onToggle(c) : undefined}
             disabled={onToggle ? !can : undefined}
-            style={{ ['--rot' as string]: `${off * angle}deg`, ['--arc' as string]: `${off * off * angle * 0.25}px`, zIndex: i + 1 }}
+            style={{ ['--rot' as string]: `${off * angle}deg`, ['--arc' as string]: `${off * off * angle * 0.25}px`, ['--i' as string]: i, zIndex: i + 1 }}
           />
         );
       })}

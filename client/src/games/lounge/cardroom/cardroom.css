@@ -1,0 +1,52 @@
+/* Card-room furniture (Room.tsx) on top of the lounge kit. */
+.lg .cr-fan { translate: 0 0; z-index: 4; pointer-events: none; }
+.lg .cr-fan-in { position: absolute; left: 0; top: 0; }
+.lg .cr-fan i, .lg .cr-pile i, .lg .cr-fly {
+  position: absolute; left: 0; top: 0; border-radius: 4px; border: 2px solid #f1ede4;
+  background:
+    repeating-linear-gradient(45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 6px),
+    linear-gradient(160deg, #5e1729, #2a0811);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+}
+.lg .cr-fan-n {
+  position: absolute; left: 0; top: 0; translate: -50% -50%; z-index: 2; min-width: 24px; padding: 1px 7px; border-radius: 999px; text-align: center;
+  font-size: 12px; font-weight: 900; background: rgb(0 0 0 / 72%); color: #fff; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px rgb(255 255 255 / 14%);
+}
+.lg .cr-pile { z-index: 3; pointer-events: none; }
+.lg .cr-pile-badge {
+  position: absolute; left: 0; top: 0; translate: -50% 12px; z-index: 2; padding: 1px 8px; border-radius: 999px; white-space: nowrap;
+  font-size: 12px; font-weight: 900; background: rgb(0 0 0 / 75%); color: #fff; font-variant-numeric: tabular-nums;
+}
+.lg .cr-pile.hot .cr-pile-badge { background: #5a1626; color: #ffd0d8; box-shadow: 0 0 10px rgb(255 79 163 / 45%); }
+.lg .cr-fly { z-index: 30; pointer-events: none; }
+.lg .cr-note {
+  translate: -50% -50%; z-index: 5; text-align: center; pointer-events: none; color: var(--lg-ink);
+  font: italic 800 26px/1.2 Georgia, 'Times New Roman', serif; text-shadow: 0 0 12px rgb(89 242 255 / 45%);
+}
+.lg .cr-note small { display: block; font: 800 11px/1.6 system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: var(--lg-dim); text-shadow: none; }
+.lg .cr-note .cr-arrow { display: block; font: 900 54px/1 system-ui, sans-serif; color: var(--lg-cyan); text-shadow: 0 0 18px rgb(89 242 255 / 70%); }
+
+/* Your hand, under the table. */
+.lg .cr-hand { width: 100%; }
+.lg .cr-hand.dealing .pc-hand > .pc { animation: cr-dealin 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes cr-dealin { from { opacity: 0; translate: 0 -70px; } }
+.lg .lg-mine .pc.fresh { box-shadow: 0 0 0 2px var(--lg-cyan), 0 0 16px rgb(89 242 255 / 55%); }
+
+/* Score sheet over the table between hands. */
+.lg .cr-sheet {
+  translate: -50% -50%; z-index: 36; min-width: 320px; padding: 14px 18px; border-radius: 18px; background: rgb(12 9 16 / 93%);
+  border: 1.5px solid rgb(233 185 92 / 50%); box-shadow: 0 0 40px rgb(233 185 92 / 18%), 0 20px 50px rgb(0 0 0 / 60%);
+}
+.lg .cr-sheet h3 { margin: 0 0 8px; text-align: center; font: italic 800 24px Georgia, serif; color: #fff; text-shadow: 0 0 14px rgb(233 185 92 / 70%); }
+.lg .cr-sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lg .cr-sheet th, .lg .cr-sheet td { padding: 4px 8px; text-align: right; font-weight: 700; }
+.lg .cr-sheet th:first-child, .lg .cr-sheet td:first-child { text-align: left; }
+.lg .cr-sheet thead th { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lg-dim); }
+.lg .cr-sheet tbody tr + tr td { border-top: 1px solid rgb(255 255 255 / 8%); }
+.lg .cr-sheet .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 7px; }
+.lg .cr-sheet .plus { color: #ff8fb5; }
+.lg .cr-sheet .zero { color: var(--lg-dim); }
+.lg .cr-sheet .moon { color: var(--lg-gold); }
+.lg .cr-sheet .best td:last-child { color: var(--lg-gold); }
+.lg .cr-sheet tr.me td:first-child { color: var(--lg-cyan); }

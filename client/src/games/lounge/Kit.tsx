@@ -76,6 +76,7 @@ export function TableCard({
   glow,
   z,
   exitTo,
+  flip = true,
 }: {
   card: Card | null;
   at: CardSpot;
@@ -87,6 +88,8 @@ export function TableCard({
   dim?: boolean;
   glow?: boolean;
   z?: number;
+  /** false: it arrives already face up (a card from your own hand). */
+  flip?: boolean;
 }) {
   const h = Math.round(w * 1.4);
   const faceUp = !!card && up;
@@ -107,7 +110,7 @@ export function TableCard({
       role="img"
       aria-label={faceUp && face ? cardName(face) : 'face-down card'}
     >
-      <motion.div className="lg-card-in" initial={from || !faceUp ? { rotateY: 0 } : false} animate={{ rotateY: faceUp ? 180 : 0 }} transition={{ duration: 0.45, delay: from ? 0.3 : 0, ease: EASE }}>
+      <motion.div className="lg-card-in" initial={(from && flip) || !faceUp ? { rotateY: 0 } : false} animate={{ rotateY: faceUp ? 180 : 0 }} transition={{ duration: 0.45, delay: from ? 0.3 : 0, ease: EASE }}>
         <div className="lg-back" aria-hidden />
         <div className="lg-front" aria-hidden>
           {face && <PlayingCard card={face} size="md" />}
