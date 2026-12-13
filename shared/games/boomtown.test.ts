@@ -9,6 +9,10 @@ import {
   tradeable,
   SPACES,
   CARDS,
+  DISTRICTS,
+  districtSpaces,
+  bankSupply,
+  tradeProblem,
   JAIL,
   START_BONUS,
   JAIL_FINE,
@@ -44,18 +48,44 @@ const bad = (r: ActionReturn<BState>, m: string, msg?: string) => {
   if (msg) expect(errOf(r), m).toBe(msg);
 };
 const P_ = (s: BState, id: string) => s.players.find((p) => p.id === id)!;
-/** Put a known card on top of the deck. */
+/** Put a known card on top of its deck. */
 const top = (s: BState, id: string) => {
-  s.deck = [id, ...s.deck.filter((x) => x !== id)];
+  const d = id.startsWith('n-') ? 'news' : 'hall';
+  s.decks[d] = [id, ...s.decks[d].filter((x) => x !== id)];
+};
+/** Draw `id` by rolling a double onto a Town Hall (2) or Headlines (7) space. */
+const draw = (s: BState, id: string) => {
+  top(s, id);
+  if (id.startsWith('n-')) P_(s, 'ann').pos = 5;
+  dice(1, 1);
+  act(s, 'ann', { type: 'roll' });
 };
 const none = { spaces: [] as number[], cash: 0, cards: 0 };
 
 describe('board', () => {
-  it('32 spaces', () => expect(SPACES).toHaveLength(32));
-  it('corners', () => {
-    expect([SPACES[0].kind, SPACES[8].kind, SPACES[16].kind, SPACES[24].kind]).toEqual(['start', 'jail', 'park', 'gotojail']);
+  it('40 spaces, classic corners', () => {
+    expect(SPACES).toHaveLength(40);
+    expect([SPACES[0].kind, SPACES[10].kind, SPACES[20].kind, SPACES[30].kind]).toEqual(['start', 'jail', 'park', 'gotojail']);
   });
-  it('card ids unique', () => expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length));
+  it('classic layout: district sizes, transit, utilities, taxes, cards', () => {
+    expect(Object.keys(DISTRICTS).map((d) => districtSpaces(d).length)).toEqual([2, 3, 3, 3, 3, 3, 3, 2]);
+    const at = (k: string) => SPACES.map((x, i) => (x.kind === k ? i : -1)).filter((i) => i >= 0);
+    expect(at('transit')).toEqual([5, 15, 25, 35]);
+    expect(at('utility')).toEqual([12, 28]);
+    expect(at('tax').map((i) => [i, SPACES[i].amount])).toEqual([[4, 200], [38, 100]]);
+    expect(at('hall')).toEqual([2, 17, 33]);
+    expect(at('news')).toEqual([7, 22, 36]);
+    expect(SPACES[39].price, 'most expensive street last').toBe(400);
+    expect(districtSpaces('summit')).toEqual([37, 39]);
+  });
+  it('card ids unique; 16 per deck, one escape card each', () => {
+    expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
+    for (const d of ['news', 'hall']) {
+      const cs = CARDS.filter((c) => c.deck === d);
+      expect(cs, d).toHaveLength(16);
+      expect(cs.filter((c) => c.effect.kind === 'free'), d).toHaveLength(1);
+    }
+  });
   it('every street has 6 rents', () => {
     for (const x of SPACES.filter((x) => x.kind === 'street')) expect(x.rents, x.name).toHaveLength(6);
   });
@@ -65,8 +95,9 @@ describe('setup / options', () => {
   it('start cash, position, options parsed', () => {
     const s = mk({ cash: 2000, limit: 'r15', auctions: 'off' });
     expect(s.players.every((p) => p.cash === 2000 && p.pos === 0), 'start cash and position').toBe(true);
-    expect(s.opts, 'options parsed').toEqual({ startCash: 2000, auctions: false, limitRounds: 15, endsAt: null });
-    expect(s.deck, 'deck full').toHaveLength(CARDS.length);
+    expect(s.opts, 'options parsed').toEqual({ startCash: 2000, auctions: false, limitedBuildings: true, limitRounds: 15, endsAt: null });
+    expect([s.decks.news.length, s.decks.hall.length], 'decks full').toEqual([16, 16]);
+    expect(mk({ buildings: 'unlimited' }).opts.limitedBuildings).toBe(false);
     expect(s.turn).toBe(0);
     expect(s.phase).toBe('roll');
   });
@@ -77,7 +108,7 @@ describe('setup / options', () => {
   });
   it('missing limit means no limit', () => {
     const s = G.setup({ players: P, options: {}, random: rnd });
-    expect(s.opts).toEqual({ startCash: 1500, auctions: true, limitRounds: null, endsAt: null });
+    expect(s.opts).toEqual({ startCash: 1500, auctions: true, limitedBuildings: true, limitRounds: null, endsAt: null });
   });
   it('meta player limits', () => {
     expect(G.meta.minPlayers).toBe(2);
@@ -134,24 +165,29 @@ describe('roll, buy, rent', () => {
     expect(P_(s, 'ben').cash).toBe(1500);
     expect(s.log.at(-1)!.parts.join('')).toContain('mortgaged, no rent');
   });
-  it('tax space charges the bank', () => {
+  it('tax spaces charge the bank', () => {
     const s = mk();
-    P_(s, 'ann').pos = 26;
-    dice(1, 2); // → 29 Council Rates
+    P_(s, 'ann').pos = 1;
+    dice(1, 2); // → 4 Council Rates
     act(s, 'ann', { type: 'roll' });
-    expect(P_(s, 'ann').cash).toBe(1400);
+    expect(P_(s, 'ann').cash).toBe(1300);
+    act(s, 'ann', { type: 'end' });
+    P_(s, 'ben').pos = 35;
+    dice(1, 2); // → 38 Luxury Levy
+    act(s, 'ben', { type: 'roll' });
+    expect(P_(s, 'ben').cash).toBe(1400);
   });
 });
 
 describe('doubles and lock-up', () => {
   it('third double → Lock-up, turn over', () => {
     const s = mk({ auctions: 'off' });
-    dice(3, 3); // → 6 Lighthouse Steps
+    dice(3, 3); // → 6 Net Menders’ Wharf
     good(act(s, 'ann', { type: 'roll' }), 'doubles');
     good(act(s, 'ann', { type: 'decline' }), 'decline (no auction)');
     expect(s.phase, 'doubles → roll again').toBe('roll');
     expect(s.turn).toBe(0);
-    dice(2, 2); // → 10 Windmill Power
+    dice(3, 3); // → 12 Windmill Power
     act(s, 'ann', { type: 'roll' });
     act(s, 'ann', { type: 'decline' });
     dice(1, 1); // third double
@@ -174,7 +210,7 @@ describe('doubles and lock-up', () => {
     s.phase = 'roll';
     dice(1, 2);
     act(s, 'ann', { type: 'roll' });
-    expect([a.jailed, a.pos, a.cash], 'third failure pays fine and moves').toEqual([false, 11, 1500 - JAIL_FINE]);
+    expect([a.jailed, a.pos, a.cash], 'third failure pays fine and moves').toEqual([false, 13, 1500 - JAIL_FINE]);
     expect(s.phase, 'then resolves landing').toBe('buy');
   });
   it('doubles escape, no extra roll', () => {
@@ -182,9 +218,9 @@ describe('doubles and lock-up', () => {
     const b = P_(t, 'ann');
     b.pos = JAIL;
     b.jailed = true;
-    dice(4, 4);
+    dice(5, 5);
     act(t, 'ann', { type: 'roll' });
-    expect([b.jailed, b.pos, t.phase]).toEqual([false, 16, 'done']);
+    expect([b.jailed, b.pos, t.phase]).toEqual([false, 20, 'done']);
   });
   it('pay fine / use card', () => {
     const u = mk();
@@ -201,11 +237,11 @@ describe('doubles and lock-up', () => {
     d.jailed = true;
     d.pos = JAIL;
     d.freeCards = 1;
-    v.deck = v.deck.filter((x) => x !== 'free');
+    v.decks.hall = v.decks.hall.filter((x) => x !== 'h-free');
     good(act(v, 'ann', { type: 'useCard' }), 'use card');
     expect(d.jailed).toBe(false);
     expect(d.freeCards).toBe(0);
-    expect(v.deck.at(-1), 'card goes back in the deck').toBe('free');
+    expect(v.decks.hall.at(-1), 'card goes back in its deck').toBe('h-free');
 
     const w = mk();
     const e = P_(w, 'ann');
@@ -222,13 +258,13 @@ describe('pass start, go to lock-up space', () => {
   it('Payday bonus and Busted!', () => {
     const s = mk();
     const a = P_(s, 'ann');
-    a.pos = 29;
+    a.pos = 37;
     dice(2, 1);
     act(s, 'ann', { type: 'roll' });
     expect(a.pos, 'landing on Payday collects bonus once').toBe(0);
     expect(a.cash).toBe(1500 + START_BONUS);
     s.phase = 'roll';
-    a.pos = 20;
+    a.pos = 26;
     dice(1, 3);
     act(s, 'ann', { type: 'roll' });
     expect(a.jailed, 'Busted! sends to Lock-up').toBe(true);
@@ -249,17 +285,19 @@ describe('rents', () => {
     expect(rentFor(s, 1, 7), 'two houses rent').toBe(30);
     s.props[1].level = 5;
     expect(rentFor(s, 1, 7), 'tower rent').toBe(250);
-    own(4);
-    expect(rentFor(s, 4, 7), 'one transit 25').toBe(25);
-    own(13);
-    own(21);
-    expect(rentFor(s, 4, 7), 'three transits 100').toBe(100);
-    own(10);
-    expect(rentFor(s, 10, 9), 'utility 4× dice').toBe(36);
-    own(27);
-    expect(rentFor(s, 10, 9), 'both utilities 10× dice').toBe(90);
-    s.props[27].mortgaged = true;
-    expect(rentFor(s, 27, 9), 'mortgaged: no rent').toBe(0);
+    own(5);
+    expect(rentFor(s, 5, 7), 'one transit 25').toBe(25);
+    own(15);
+    own(25);
+    expect(rentFor(s, 5, 7), 'three transits 100').toBe(100);
+    own(35);
+    expect(rentFor(s, 5, 7), 'four transits 200').toBe(200);
+    own(12);
+    expect(rentFor(s, 12, 9), 'utility 4× dice').toBe(36);
+    own(28);
+    expect(rentFor(s, 12, 9), 'both utilities 10× dice').toBe(90);
+    s.props[28].mortgaged = true;
+    expect(rentFor(s, 28, 9), 'mortgaged: no rent').toBe(0);
   });
 });
 
@@ -303,26 +341,26 @@ describe('building / selling / mortgaging', () => {
   });
   it('other build / mortgage errors', () => {
     const s = mk();
-    s.props[4] = { owner: 'ann', level: 0, mortgaged: false };
-    bad(act(s, 'ann', { type: 'build', space: 4 }), 'transit', 'You can only build on streets');
+    s.props[5] = { owner: 'ann', level: 0, mortgaged: false };
+    bad(act(s, 'ann', { type: 'build', space: 5 }), 'transit', 'You can only build on streets');
     bad(act(s, 'ann', { type: 'build', space: 0 }), 'start', 'Not a property');
     bad(act(s, 'ann', { type: 'build', space: '1' }), 'string space', 'Not a property');
     s.props[1] = { owner: 'ann', level: 0, mortgaged: false };
     s.props[3] = { owner: 'ann', level: 0, mortgaged: false };
     P_(s, 'ann').cash = 10;
     bad(act(s, 'ann', { type: 'build', space: 1 }), 'cannot afford house', 'Not enough cash');
-    s.props[4].mortgaged = true;
-    bad(act(s, 'ann', { type: 'unmortgage', space: 4 }), 'cannot afford unmortgage', 'Not enough cash');
+    s.props[5].mortgaged = true;
+    bad(act(s, 'ann', { type: 'unmortgage', space: 5 }), 'cannot afford unmortgage', 'Not enough cash');
     s.debts = [{ from: 'ann', to: null, amount: 500, reason: 'x' }];
     bad(act(s, 'ann', { type: 'build', space: 1 }), 'in debt', 'Pay your debts first');
-    bad(act(s, 'ann', { type: 'unmortgage', space: 4 }), 'in debt', 'Pay your debts first');
+    bad(act(s, 'ann', { type: 'unmortgage', space: 5 }), 'in debt', 'Pay your debts first');
   });
   it('nothing but bidding during an auction', () => {
     const s = mk();
     s.props[1] = { owner: 'ben', level: 1, mortgaged: false };
     s.props[3] = { owner: 'ben', level: 1, mortgaged: false };
-    s.props[4] = { owner: 'ben', level: 0, mortgaged: true };
-    dice(1, 4); // → 5
+    s.props[5] = { owner: 'ben', level: 0, mortgaged: true };
+    dice(2, 4); // → 6
     act(s, 'ann', { type: 'roll' });
     act(s, 'ann', { type: 'decline' });
     expect(s.phase).toBe('auction');
@@ -331,105 +369,145 @@ describe('building / selling / mortgaging', () => {
     }
     expect(G.turnTimer!.waiting(s), 'turn timer idle during auction').toBeNull();
   });
+  it('limited bank: houses and towers run out; towers break down as far as the bank allows', () => {
+    const s = mk();
+    expect(bankSupply(s)).toEqual({ houses: 32, towers: 12 });
+    expect(bankSupply(mk({ buildings: 'unlimited' }))).toBeNull();
+    s.props[1] = { owner: 'ann', level: 0, mortgaged: false };
+    s.props[3] = { owner: 'ann', level: 0, mortgaged: false };
+    // Everyone else's buildings use up all but one house and all the towers.
+    s.props[11] = { owner: 'ben', level: 4, mortgaged: false };
+    s.props[13] = { owner: 'ben', level: 4, mortgaged: false };
+    s.props[14] = { owner: 'ben', level: 4, mortgaged: false };
+    s.props[16] = { owner: 'cat', level: 4, mortgaged: false };
+    s.props[18] = { owner: 'cat', level: 4, mortgaged: false };
+    s.props[19] = { owner: 'cat', level: 4, mortgaged: false };
+    s.props[21] = { owner: 'cat', level: 4, mortgaged: false };
+    s.props[23] = { owner: 'cat', level: 3, mortgaged: false };
+    for (const i of [6, 8, 9, 26, 27, 29, 31, 32, 34, 37, 39, 24]) s.props[i] = { owner: 'cat', level: 5, mortgaged: false };
+    expect(bankSupply(s)).toEqual({ houses: 1, towers: 0 });
+    good(act(s, 'ann', { type: 'build', space: 1 }), 'last house');
+    bad(act(s, 'ann', { type: 'build', space: 3 }), 'out of houses', 'The bank is out of houses');
+    s.props[1].level = 4;
+    s.props[3].level = 4;
+    bad(act(s, 'ann', { type: 'build', space: 1 }), 'out of towers', 'The bank is out of towers');
+    // Unlimited: no such checks.
+    const u = mk({ buildings: 'unlimited' });
+    Object.assign(u.props, s.props);
+    u.props[1] = { ...s.props[1] };
+    good(act(u, 'ann', { type: 'build', space: 1 }), 'unlimited tower');
+    // Selling a tower when the bank has fewer than 4 houses: it comes down to what the bank has.
+    s.props[1].level = 0;
+    s.props[3].level = 0;
+    s.props[23].level = 2; // the bank now has 2 houses
+    expect(bankSupply(s)!.houses).toBe(2);
+    const c = P_(s, 'cat');
+    const cash = c.cash;
+    good(act(s, 'cat', { type: 'sell', space: 6 }), 'sell tower when short of houses');
+    expect(s.props[6].level, 'down to 2 houses').toBe(2);
+    expect(c.cash, 'three levels sold at half price').toBe(cash + 3 * 25);
+    expect(s.fx.at(-1)).toEqual({ t: 'sell', p: 'cat', space: 6, level: 2, back: 75 });
+    expect(bankSupply(s)).toEqual({ houses: 0, towers: 1 });
+  });
 });
 
 describe('cards', () => {
   it('escape card kept out of the deck; doubles still roll again', () => {
     const s = mk();
-    top(s, 'free');
-    dice(1, 1);
-    act(s, 'ann', { type: 'roll' });
+    draw(s, 'h-free');
     expect(P_(s, 'ann').freeCards).toBe(1);
-    expect(s.deck).not.toContain('free');
-    expect(s.card?.id, 'card shown').toBe('free');
+    expect(s.decks.hall).not.toContain('h-free');
+    expect(s.card, 'card shown').toMatchObject({ id: 'h-free', deck: 'hall', by: 'ann' });
     expect(s.phase).toBe('roll');
   });
-  it('birthday collects from everyone; card goes to bottom', () => {
+  it('birthday collects from everyone; card goes to the bottom', () => {
     const t = mk();
-    top(t, 'birthday');
-    dice(1, 1);
-    act(t, 'ann', { type: 'roll' });
+    draw(t, 'h-birthday');
     expect(P_(t, 'ann').cash).toBe(1520);
     expect(P_(t, 'ben').cash).toBe(1490);
-    expect(t.deck.at(-1)).toBe('birthday');
+    expect(t.decks.hall.at(-1)).toBe('h-birthday');
   });
   it('back 3 then lands', () => {
     const u = mk();
-    top(u, 'keys');
-    P_(u, 'ann').pos = 16;
-    dice(1, 1);
+    top(u, 'n-keys');
+    P_(u, 'ann').pos = 20;
+    dice(1, 1); // → 22 Headlines → back to 19 Theatre Steps
     act(u, 'ann', { type: 'roll' });
-    expect(P_(u, 'ann').pos).toBe(15);
+    expect(P_(u, 'ann').pos).toBe(19);
     expect(u.phase).toBe('buy');
+    expect(u.fx.filter((f) => f.t === 'move').map((f) => (f as any).by)).toEqual([2, -3]);
   });
-  it('nearest transit', () => {
+  it('nearest transit pays double rent', () => {
     const v = mk();
-    top(v, 'ride');
-    P_(v, 'ann').pos = 16;
-    dice(1, 1);
+    v.props[25] = { owner: 'ben', level: 0, mortgaged: false };
+    top(v, 'n-ride');
+    P_(v, 'ann').pos = 20;
+    dice(1, 1); // → 22 → Ferry Terminal (25)
     act(v, 'ann', { type: 'roll' });
-    expect(P_(v, 'ann').pos).toBe(21);
+    expect(P_(v, 'ann').pos).toBe(25);
+    expect(P_(v, 'ann').cash).toBe(1500 - 50);
+    expect(P_(v, 'ben').cash).toBe(1550);
+  });
+  it('nearest utility pays ten times the dice', () => {
+    const v = mk();
+    v.props[12] = { owner: 'ben', level: 0, mortgaged: false };
+    draw(v, 'n-power'); // 7 → Windmill Power (12), dice 1+1
+    expect(P_(v, 'ann').pos).toBe(12);
+    expect(P_(v, 'ann').cash).toBe(1500 - 20);
   });
   it('advance wraps past Payday and collects', () => {
     const w = mk();
-    top(w, 'fair');
-    P_(w, 'ann').pos = 16;
-    dice(1, 1);
-    act(w, 'ann', { type: 'roll' });
-    expect(P_(w, 'ann').pos).toBe(16);
+    draw(w, 'n-tram'); // 7 → 5
+    expect(P_(w, 'ann').pos).toBe(5);
     expect(P_(w, 'ann').cash).toBe(1700);
+    expect(w.phase).toBe('buy');
   });
-  it('inspection per house / tower', () => {
-    const x = mk();
-    top(x, 'inspect');
-    x.props[1] = { owner: 'ann', level: 5, mortgaged: false };
-    x.props[3] = { owner: 'ann', level: 4, mortgaged: false };
-    x.props[4] = { owner: 'ben', level: 0, mortgaged: false };
-    dice(1, 1);
-    act(x, 'ann', { type: 'roll' });
-    expect(P_(x, 'ann').cash).toBe(1500 - 100 - 4 * 25);
+  it('inspection / road works per house and tower', () => {
+    for (const [id, house, tower] of [['n-inspect', 25, 100], ['h-roads', 40, 115]] as const) {
+      const x = mk();
+      x.props[1] = { owner: 'ann', level: 5, mortgaged: false };
+      x.props[3] = { owner: 'ann', level: 4, mortgaged: false };
+      x.props[5] = { owner: 'ben', level: 0, mortgaged: false };
+      draw(x, id);
+      expect(P_(x, 'ann').cash, id).toBe(1500 - tower - 4 * house);
+    }
+    const y = mk();
+    draw(y, 'n-inspect');
+    expect(P_(y, 'ann').cash, 'no buildings, no bill').toBe(1500);
   });
-  it('inspection with no buildings costs nothing', () => {
-    const x = mk();
-    top(x, 'inspect');
-    dice(1, 1);
-    act(x, 'ann', { type: 'roll' });
-    expect(P_(x, 'ann').cash).toBe(1500);
-  });
-  it('gain / pay / jail / payday / dream / council cards', () => {
+  it('gain / pay / jail / payday / advance / mayor cards', () => {
     const cases: [string, (s: BState) => void][] = [
-      ['bakeoff', (s) => expect(P_(s, 'ann').cash).toBe(1600)],
-      ['pipe', (s) => expect(P_(s, 'ann').cash).toBe(1400)],
-      ['jail', (s) => {
+      ['h-error', (s) => expect(P_(s, 'ann').cash).toBe(1700)],
+      ['h-pipe', (s) => expect(P_(s, 'ann').cash).toBe(1400)],
+      ['h-jail', (s) => {
         expect(P_(s, 'ann').jailed).toBe(true);
         expect(s.phase, 'jail cancels the double').toBe('done');
       }],
-      ['payday', (s) => {
+      ['n-jail', (s) => expect(P_(s, 'ann').pos).toBe(JAIL)],
+      ['h-payday', (s) => {
         expect(P_(s, 'ann').pos).toBe(0);
         expect(P_(s, 'ann').cash).toBe(1500 + START_BONUS);
       }],
-      ['dream', (s) => {
-        expect(P_(s, 'ann').pos).toBe(31);
+      ['n-crown', (s) => {
+        expect(P_(s, 'ann').pos).toBe(39);
         expect(s.phase).toBe('buy');
       }],
-      ['council', (s) => {
-        expect(P_(s, 'ann').cash).toBe(1450);
-        expect(P_(s, 'ben').cash).toBe(1525);
-        expect(P_(s, 'cat').cash).toBe(1525);
+      ['n-mayor', (s) => {
+        expect(P_(s, 'ann').cash).toBe(1400);
+        expect(P_(s, 'ben').cash).toBe(1550);
+        expect(P_(s, 'cat').cash).toBe(1550);
       }],
     ];
     for (const [id, check] of cases) {
       const s = mk();
-      top(s, id);
-      dice(1, 1);
-      act(s, 'ann', { type: 'roll' });
+      draw(s, id);
       expect(s.card?.id, id).toBe(id);
       check(s);
     }
   });
-  it('empty deck: Headlines does nothing', () => {
+  it('empty deck: the space does nothing', () => {
     const s = mk();
-    s.deck = [];
+    s.decks.hall = [];
     dice(1, 1);
     act(s, 'ann', { type: 'roll' });
     expect(s.card).toBeNull();
@@ -440,11 +518,11 @@ describe('cards', () => {
 describe('debts and bankruptcy', () => {
   it('rent queued as debt; bankruptcy hands everything to the creditor', () => {
     const s = mk();
-    s.props[31] = { owner: 'ben', level: 5, mortgaged: false };
-    s.props[30] = { owner: 'ben', level: 5, mortgaged: false };
+    s.props[39] = { owner: 'ben', level: 5, mortgaged: false };
+    s.props[37] = { owner: 'ben', level: 5, mortgaged: false };
     s.props[1] = { owner: 'ann', level: 0, mortgaged: false };
     const a = P_(s, 'ann');
-    a.pos = 28;
+    a.pos = 36;
     dice(1, 2);
     act(s, 'ann', { type: 'roll' });
     expect(s.debts, 'rent queued as debt').toHaveLength(1);
@@ -469,16 +547,21 @@ describe('debts and bankruptcy', () => {
   });
   it('a debt that can be raised is paid automatically', () => {
     const t = mk();
-    t.props[31] = { owner: 'ben', level: 1, mortgaged: false };
-    t.props[5] = { owner: 'ann', level: 0, mortgaged: false };
+    t.props[39] = { owner: 'ben', level: 1, mortgaged: false };
+    t.props[6] = { owner: 'ann', level: 0, mortgaged: false };
     const c = P_(t, 'ann');
     c.cash = 150;
-    c.pos = 28;
+    c.pos = 36;
     dice(1, 2);
     act(t, 'ann', { type: 'roll' });
     expect(t.debts, 'short by 50').toHaveLength(1);
-    act(t, 'ann', { type: 'mortgage', space: 5 });
+    expect(t.fx.at(-1)).toEqual({ t: 'debt', p: 'ann', to: 'ben', amount: 200 });
+    act(t, 'ann', { type: 'mortgage', space: 6 });
     expect(t.debts, 'paid once cash raised').toHaveLength(0);
+    expect(t.fx, 'mortgage then the payment').toEqual([
+      { t: 'mortgage', p: 'ann', space: 6, on: true, amount: 50 },
+      { t: 'pay', from: 'ann', to: 'ben', amount: 200, why: 'debt' },
+    ]);
     expect(c.cash).toBe(0);
     expect(P_(t, 'ben').cash).toBe(1700);
     good(act(t, 'ann', { type: 'end' }), 'can end after paying');
@@ -496,11 +579,11 @@ describe('debts and bankruptcy', () => {
     s.props[1] = { owner: 'ben', level: 2, mortgaged: false };
     s.props[3] = { owner: 'ben', level: 2, mortgaged: false };
     P_(s, 'ben').freeCards = 1;
-    s.deck = s.deck.filter((x) => x !== 'free');
+    s.decks.news = s.decks.news.filter((x) => x !== 'n-free');
     good(act(s, 'ben', { type: 'bankrupt' }), 'resign with no debt');
     expect(s.props[1]).toBeUndefined();
     expect(s.props[3]).toBeUndefined();
-    expect(s.deck).toContain('free');
+    expect(s.decks.news).toContain('n-free');
     expect(P_(s, 'ben')).toMatchObject({ bankrupt: true, cash: 0, freeCards: 0 });
   });
   it('a later debtor must wait for earlier debts', () => {
@@ -520,13 +603,13 @@ describe('debts and bankruptcy', () => {
     good(act(s, 'ben', { type: 'bankrupt' }), 'creditor resigns');
     expect(s.debts).toEqual([{ from: 'cat', to: null, amount: 5000, reason: 'x' }]);
     P_(s, 'cat').cash = 6000;
-    s.props[4] = { owner: 'cat', level: 0, mortgaged: false };
-    good(act(s, 'cat', { type: 'mortgage', space: 4 }), 'any successful action settles debts');
+    s.props[5] = { owner: 'cat', level: 0, mortgaged: false };
+    good(act(s, 'cat', { type: 'mortgage', space: 5 }), 'any successful action settles debts');
     expect(s.debts).toEqual([]);
     expect(P_(s, 'cat').cash).toBe(6000 + 100 - 5000);
     // A queued debt whose debtor has gone bankrupt is skipped.
     s.debts = [{ from: 'ben', to: null, amount: 5, reason: 'stale' }];
-    good(act(s, 'cat', { type: 'unmortgage', space: 4 }), 'settle again');
+    good(act(s, 'cat', { type: 'unmortgage', space: 5 }), 'settle again');
     expect(s.debts).toEqual([]);
   });
 });
@@ -594,7 +677,7 @@ describe('auctions', () => {
   });
   it('doubles before an auction → roll again after it', () => {
     const t = mk();
-    dice(2, 2); // → 4 Tram Depot
+    dice(3, 3); // → 6 Net Menders’ Wharf
     act(t, 'ann', { type: 'roll' });
     act(t, 'ann', { type: 'decline' });
     for (const p of P) act(t, p, { type: 'pass' });
@@ -603,41 +686,73 @@ describe('auctions', () => {
 });
 
 describe('trades', () => {
-  it('propose, see, accept; stale offers dropped', () => {
+  const offerOf = (s: BState, from: string, to: string, give: object, get: object = none, extra: object = {}) =>
+    act(s, from, { type: 'propose', to, give: { ...none, ...give }, get: { ...none, ...get }, ...extra });
+  it('propose, everyone sees it, accept', () => {
     const s = mk();
     s.props[1] = { owner: 'ann', level: 0, mortgaged: false };
     s.props[3] = { owner: 'ben', level: 0, mortgaged: false };
-    s.props[4] = { owner: 'ben', level: 0, mortgaged: false };
-    bad(act(s, 'ann', { type: 'propose', to: 'ben', give: { spaces: [3], cash: 0, cards: 0 }, get: none }), 'cannot offer what you don’t own', 'That trade isn’t possible');
-    bad(act(s, 'ann', { type: 'propose', to: 'ben', give: none, get: none }), 'empty offer', 'Add something to the offer');
-    bad(act(s, 'ann', { type: 'propose', to: 'ben', give: { spaces: [], cash: 9999, cards: 0 }, get: { spaces: [3], cash: 0, cards: 0 } }), 'not enough cash');
-    good(act(s, 'ann', { type: 'propose', to: 'ben', give: { spaces: [1], cash: 100, cards: 0 }, get: { spaces: [3], cash: 0, cards: 0 } }), 'ann offers');
+    bad(offerOf(s, 'ann', 'ben', { spaces: [3] }), 'cannot offer what you don’t own', 'That trade isn’t possible');
+    bad(offerOf(s, 'ann', 'ben', {}), 'empty offer', 'Add something to the offer');
+    bad(offerOf(s, 'ann', 'ben', { cash: 9999 }, { spaces: [3] }), 'not enough cash', 'Not enough cash for that offer');
+    good(offerOf(s, 'ann', 'ben', { spaces: [1], cash: 100 }, { spaces: [3] }), 'ann offers');
     const id = s.trades[0].id;
-    expect(G.view(s, 'cat').trades, 'others don’t see the offer').toEqual([]);
-    expect(G.view(s, 'cat').otherTrades).toBe(1);
-    expect(G.view(s, null).trades, 'spectators don’t see the offer').toEqual([]);
-    expect(G.view(s, 'ben').trades, 'recipient sees it').toHaveLength(1);
+    for (const who of ['ann', 'ben', 'cat', null]) {
+      expect(G.view(s, who).trades, `${who} sees the offer`).toEqual([{ ...s.trades[0], problem: null }]);
+    }
     bad(act(s, 'ann', { type: 'accept', id }), 'proposer cannot accept', 'That offer isn’t for you');
+    bad(act(s, 'cat', { type: 'accept', id }), 'onlookers cannot accept', 'That offer isn’t for you');
+    bad(act(s, 'cat', { type: 'cancel', id }), 'onlookers cannot cancel', 'Not your offer');
     good(act(s, 'ben', { type: 'accept', id }), 'ben accepts');
     expect([s.props[1].owner, s.props[3].owner, P_(s, 'ann').cash, P_(s, 'ben').cash], 'trade done').toEqual(['ben', 'ann', 1400, 1600]);
     expect(s.trades, 'trade removed').toEqual([]);
+    expect(s.fx[0]).toMatchObject({ t: 'trade', id, a: 'ann', b: 'ben' });
     bad(act(s, 'ben', { type: 'accept', id }), 'gone', 'That offer is gone');
-
-    good(act(s, 'cat', { type: 'propose', to: 'ben', give: { spaces: [], cash: 50, cards: 0 }, get: { spaces: [4], cash: 0, cards: 0 } }), 'cat offers for transit');
-    good(act(s, 'ann', { type: 'propose', to: 'ben', give: { spaces: [], cash: 60, cards: 0 }, get: { spaces: [4], cash: 0, cards: 0 } }), 'ann offers too');
-    good(act(s, 'ben', { type: 'accept', id: s.trades[1].id }), 'ben accepts ann');
-    expect(s.trades, 'cat’s now-impossible offer dropped').toEqual([]);
   });
-  it('buildings block trading in that district; cash swap and reject', () => {
+  it('an offer that can’t be accepted right now stays open, with the reason', () => {
+    const s = mk();
+    s.props[5] = { owner: 'ben', level: 0, mortgaged: false };
+    good(offerOf(s, 'cat', 'ben', { cash: 50 }, { spaces: [5] }), 'cat offers for the transit');
+    good(offerOf(s, 'ann', 'ben', { cash: 60 }, { spaces: [5] }), 'ann offers too');
+    good(act(s, 'ben', { type: 'accept', id: s.trades[1].id }), 'ben accepts ann');
+    expect(s.trades, 'cat’s offer is still open').toHaveLength(1);
+    expect(tradeProblem(s, s.trades[0])).toEqual({ who: 'ben', why: 'gone', space: 5 });
+    expect(G.view(s, 'ann').trades[0].problem, 'everyone sees why').toEqual({ who: 'ben', why: 'gone', space: 5 });
+    bad(act(s, 'ben', { type: 'accept', id: s.trades[0].id }), 'stale', 'Someone no longer owns part of that offer');
+    // It can come good again.
+    s.props[5].owner = 'ben';
+    expect(tradeProblem(s, s.trades[0])).toBeNull();
+    // Short of cash: the reason says by how much.
+    P_(s, 'cat').cash = 20;
+    expect(G.view(s, 'ben').trades[0].problem).toEqual({ who: 'cat', why: 'short', amount: 30 });
+    bad(act(s, 'ben', { type: 'accept', id: s.trades[0].id }), 'short', 'Someone can’t afford that offer right now');
+    good(act(s, 'ben', { type: 'reject', id: s.trades[0].id }), 'decline');
+    expect(s.trades).toEqual([]);
+  });
+  it('counter-offer replaces the offer it answers', () => {
+    const s = mk();
+    s.props[1] = { owner: 'ann', level: 0, mortgaged: false };
+    s.props[3] = { owner: 'ben', level: 0, mortgaged: false };
+    good(offerOf(s, 'ann', 'ben', { cash: 50 }, { spaces: [3] }), 'ann offers');
+    const first = s.trades[0].id;
+    bad(offerOf(s, 'cat', 'ann', { cash: 5 }, none, { replaces: first }), 'can only counter offers made to you', 'That offer is gone');
+    good(offerOf(s, 'ben', 'ann', { spaces: [3] }, { cash: 80 }, { replaces: first }), 'ben counters');
+    expect(s.trades.map((t) => [t.from, t.to])).toEqual([['ben', 'ann']]);
+    expect(s.log.some((e) => e.parts.join('').includes('countered'))).toBe(true);
+  });
+  it('buildings block trading in that district; cash swap, reject, withdraw', () => {
     const t = mk();
     t.props[1] = { owner: 'ann', level: 1, mortgaged: false };
     t.props[3] = { owner: 'ann', level: 0, mortgaged: false };
     expect(tradeable(t, 3)).toBe(false);
-    expect(tradeable(t, 4)).toBe(true);
-    bad(act(t, 'ann', { type: 'propose', to: 'ben', give: { spaces: [3], cash: 0, cards: 0 }, get: { spaces: [], cash: 10, cards: 0 } }), 'district with buildings can’t be traded');
-    good(act(t, 'ann', { type: 'propose', to: 'ben', give: { spaces: [], cash: 10, cards: 0 }, get: { spaces: [], cash: 20, cards: 0 } }), 'cash swap');
+    expect(tradeable(t, 5)).toBe(true);
+    bad(offerOf(t, 'ann', 'ben', { spaces: [3] }, { cash: 10 }), 'district with buildings can’t be traded', 'Sell the buildings in that district first');
+    good(offerOf(t, 'ann', 'ben', { cash: 10 }, { cash: 20 }), 'cash swap');
     good(act(t, 'ben', { type: 'reject', id: t.trades[0].id }), 'reject');
     expect(t.trades, 'rejected').toEqual([]);
+    good(offerOf(t, 'ann', 'ben', { cash: 10 }), 'again');
+    good(act(t, 'ann', { type: 'cancel', id: t.trades[0].id }), 'withdraw');
+    expect(t.log.at(-1)!.parts.join('')).toContain('withdrew');
   });
   it('cancel, recipient checks, limits and bundle validation', () => {
     const s = mk();
@@ -650,38 +765,90 @@ describe('trades', () => {
     bad(offer('ben', { spaces: [], cash: -1, cards: 0 }), 'negative cash');
     bad(offer('ben', { spaces: [], cash: 0, cards: 2 }), 'too many cards');
     bad(offer('ben', { spaces: [0], cash: 0, cards: 0 }), 'not ownable');
-    s.props[4] = { owner: 'ann', level: 0, mortgaged: false };
-    bad(offer('ben', { spaces: [4, 4], cash: 0, cards: 0 }), 'duplicate spaces');
+    s.props[5] = { owner: 'ann', level: 0, mortgaged: false };
+    bad(offer('ben', { spaces: [5, 5], cash: 0, cards: 0 }), 'duplicate spaces');
     good(offer('ben', { spaces: [], cash: 0, cards: 1 }), 'card offer');
     const id = s.trades[0].id;
     bad(act(s, 'ben', { type: 'cancel', id }), 'not yours', 'Not your offer');
     good(act(s, 'ann', { type: 'cancel', id }), 'cancel');
     expect(s.trades).toEqual([]);
     for (let k = 0; k < MAX_TRADES_PER_PLAYER; k++) good(offer('ben', { spaces: [], cash: k + 1, cards: 0 }), `offer ${k}`);
-    bad(offer('ben', { spaces: [], cash: 9, cards: 0 }), 'too many', 'Too many open offers');
+    bad(offer('ben', { spaces: [], cash: 9, cards: 0 }), 'too many', 'Too many open offers: withdraw one first');
     // Escape card trade
     s.trades = [];
-    good(offer('cat', { spaces: [4], cash: 0, cards: 1 }), 'card + transit');
+    good(offer('cat', { spaces: [5], cash: 0, cards: 1 }), 'card + transit');
     good(act(s, 'cat', { type: 'accept', id: s.trades[0].id }), 'accept');
     expect(P_(s, 'cat').freeCards).toBe(1);
-    expect(s.props[4].owner).toBe('cat');
+    expect(s.props[5].owner).toBe('cat');
   });
   it('trading cash away while in debt is refused; accept waits for auctions', () => {
     const s = mk();
     s.debts = [{ from: 'ann', to: null, amount: 5000, reason: 'x' }];
-    bad(act(s, 'ann', { type: 'propose', to: 'ben', give: { spaces: [], cash: 5, cards: 0 }, get: none }), 'debt', 'Pay your debts before trading cash away');
+    bad(offerOf(s, 'ann', 'ben', { cash: 5 }), 'debt', 'Pay your debts before trading cash away');
     const t = mk();
-    good(act(t, 'ben', { type: 'propose', to: 'cat', give: { spaces: [], cash: 5, cards: 0 }, get: none }), 'offer');
+    good(offerOf(t, 'ben', 'cat', { cash: 5 }), 'offer');
     dice(1, 2);
     act(t, 'ann', { type: 'roll' });
     act(t, 'ann', { type: 'decline' });
     bad(act(t, 'cat', { type: 'accept', id: t.trades[0].id }), 'auction', 'Wait for the auction to finish');
     expect(t.trades, 'offer kept').toHaveLength(1);
-    // An offer that became impossible is refused at accept time.
-    const u = mk();
-    good(act(u, 'ben', { type: 'propose', to: 'cat', give: { spaces: [], cash: 5, cards: 0 }, get: none }), 'offer');
-    P_(u, 'ben').cash = 0;
-    bad(act(u, 'cat', { type: 'accept', id: u.trades[0].id }), 'stale', 'That trade is no longer possible');
+  });
+  it('completing a district by trade is announced', () => {
+    const s = mk();
+    s.props[1] = { owner: 'ann', level: 0, mortgaged: false };
+    s.props[3] = { owner: 'ben', level: 0, mortgaged: false };
+    good(offerOf(s, 'ann', 'ben', { cash: 100 }, { spaces: [3] }), 'offer');
+    good(act(s, 'ben', { type: 'accept', id: s.trades[0].id }), 'accept');
+    expect(s.fx.at(-1)).toEqual({ t: 'district', p: 'ann', d: 'old' });
+  });
+});
+
+describe('fx', () => {
+  it('a roll records dice, the walk, Payday and the buy prompt; fxSeq bumps', () => {
+    const s = mk();
+    P_(s, 'ann').pos = 37;
+    dice(2, 4); // → 3 Cobbler's Row, past Payday
+    act(s, 'ann', { type: 'roll' });
+    expect(s.fx).toEqual([
+      { t: 'roll', p: 'ann', dice: [2, 4] },
+      { t: 'move', p: 'ann', from: 37, to: 3, by: 6 },
+      { t: 'pay', from: null, to: 'ann', amount: START_BONUS, why: 'payday' },
+    ]);
+    expect(s.fxSeq).toBe(1);
+    good(act(s, 'ann', { type: 'buy' }), 'buy');
+    expect(s.fx).toEqual([{ t: 'buy', p: 'ann', space: 3, price: 60 }]);
+    expect(s.fxSeq).toBe(2);
+    // An error leaves the last fx alone.
+    bad(act(s, 'ann', { type: 'buy' }), 'nothing to buy');
+    expect(s.fxSeq).toBe(2);
+    // Nothing to animate (an auction pass, say) keeps fxSeq too.
+    good(act(s, 'ann', { type: 'end' }), 'end');
+    expect(s.fxSeq).toBe(2);
+  });
+  it('rent, cards, jail and the end of the game', () => {
+    const s = mk({}, ['ann', 'ben']);
+    s.props[3] = { owner: 'ben', level: 0, mortgaged: false };
+    dice(1, 2);
+    act(s, 'ann', { type: 'roll' });
+    expect(s.fx.at(-1)).toEqual({ t: 'pay', from: 'ann', to: 'ben', amount: 4, why: 'rent' });
+    act(s, 'ann', { type: 'end' });
+    top(s, 'h-jail');
+    P_(s, 'ben').pos = 0;
+    dice(1, 1);
+    act(s, 'ben', { type: 'roll' });
+    expect(s.fx.slice(2)).toEqual([
+      { t: 'card', p: 'ben', deck: 'hall', id: 'h-jail' },
+      { t: 'jail', p: 'ben', from: 2 },
+    ]);
+    good(act(s, 'ben', { type: 'bankrupt' }), 'resign');
+    expect(s.fx).toEqual([{ t: 'bankrupt', p: 'ben', to: null }, { t: 'over' }]);
+  });
+  it('a turn-timer timeout records everything it did in one batch', () => {
+    const s = mk();
+    dice(1, 2);
+    const r = G.turnTimer!.timeout(s, 'ann', rnd);
+    expect(isError(r)).toBe(false);
+    expect(s.fx.map((f) => f.t)).toEqual(['roll', 'move', 'auction']);
   });
 });
 
@@ -751,10 +918,11 @@ describe('view', () => {
   it('deck order hidden; spectator view works', () => {
     const s = mk();
     const v = G.view(s, 'ann') as any;
-    expect(v.deck, 'deck order hidden').toBeUndefined();
-    expect(v.deckCount).toBe(CARDS.length);
+    expect(v.decks, 'deck order hidden').toBeUndefined();
+    expect(v.deckCount).toEqual({ news: 16, hall: 16 });
+    expect(v.bank).toEqual({ houses: 32, towers: 12 });
     expect(G.view(s, null).worth.ann, 'spectator view works').toBe(1500);
-    expect((G.view(s, null) as any).deck).toBeUndefined();
+    expect((G.view(s, null) as any).decks).toBeUndefined();
   });
 });
 
