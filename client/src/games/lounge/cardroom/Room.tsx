@@ -29,12 +29,12 @@ export function BackFan({ at, count, w, rot }: { at: Pt; count: number; w: numbe
 }
 
 /** What a seat has won: a small squared-up stack of backs, with a badge (points, a marker…). */
-export function WonPile({ at, count, w, children, hot }: { at: Pt; count: number; w: number; children?: ReactNode; hot?: boolean }) {
+export function WonPile({ at, count, w, children, hot, label }: { at: Pt; count: number; w: number; children?: ReactNode; hot?: boolean; label?: string }) {
   if (count <= 0) return null;
   const layers = Math.min(4, count);
   const h = Math.round(w * 1.4);
   return (
-    <div className={`cr-pile${hot ? ' hot' : ''}`} style={{ left: at.x, top: at.y }}>
+    <div className={`cr-pile${hot ? ' hot' : ''}`} style={{ left: at.x, top: at.y }} {...(label ? { role: 'img', 'aria-label': label } : {})}>
       {Array.from({ length: layers }, (_, k) => (
         <i key={k} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transform: `translate(${k * 1.5}px, ${-k * 2}px) rotate(${(k % 2 ? 1 : -1) * (4 + k)}deg)` }} />
       ))}

@@ -65,6 +65,9 @@ describe('setup', () => {
     expect(s.deadline).toBeNull();
     expect(s.roles).toBeNull();
   });
+  it('the log marks where the round starts', () => {
+    expect(s.log).toEqual([{ seq: 1, kind: 'round', round: 1 }]);
+  });
   it('bad option falls back to default', () => {
     const s5 = president.setup({ players: [A, B, C, D, 'e'], options: { rounds: 9 }, random: rnd });
     expect(s5.rounds).toBe(3);
