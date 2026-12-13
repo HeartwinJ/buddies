@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { SETS, SET_BY_ID, TEAM_NAME, litLabel, pickChoices, setOf, type LiteratureView, type SetId, type Team } from '../../../../../shared/games/literature.ts';
+import { NULL_SET, SETS, SET_BY_ID, TEAM_NAME, litLabel, pickChoices, setOf, type LiteratureView, type SetId, type SetOwner, type Team } from '../../../../../shared/games/literature.ts';
 import type { Card } from '../../../../../shared/games/cards.ts';
 import type { TurnClockView } from '../../../../../shared/games/turntimer.ts';
 import type { GameProps } from '../../types.ts';
@@ -25,14 +25,14 @@ import './literature.css';
 const BUBBLE_MS = 1400;
 const SHORT = ['Gold', 'Teal'] as const;
 
-/** One set on the felt: open, or won by a team. */
-function SetTile({ at, id, team, w, h, portrait, narrow }: { at: Pt; id: SetId; team: Team | null; w: number; h: number; portrait: boolean; narrow: boolean }) {
+/** One set on the felt: open, won by a team, or a null set (misclaimed, nobody's). */
+function SetTile({ at, id, team, w, h, portrait, narrow }: { at: Pt; id: SetId; team: SetOwner | null; w: number; h: number; portrait: boolean; narrow: boolean }) {
   const x = SET_BY_ID[id];
-  const label = `${x.name}: ${team == null ? 'open' : `won by ${TEAM_NAME[team]}`}`;
+  const label = `${x.name}: ${team == null ? 'open' : team === NULL_SET ? 'null set, nobody’s' : `won by ${TEAM_NAME[team]}`}`;
   return (
-    <div className={`lt-tile${team == null ? '' : ` t${team}`}`} style={{ left: at.x, top: at.y, width: w, height: h }} role="img" aria-label={label}>
+    <div className={`lt-tile${team == null ? '' : team === NULL_SET ? ' tnull' : ` t${team}`}`} style={{ left: at.x, top: at.y, width: w, height: h }} role="img" aria-label={label}>
       <b>{portrait ? x.short.replace('Low', 'Lo').replace('High', 'Hi').replace('8s & jokers', '8s ★') : x.short}</b>
-      <span>{team == null ? (id === 'eights' ? (narrow ? '+ ★★' : '8s + jokers') : id.startsWith('lo') ? '2 – 7' : '9 – A') : SHORT[team]}</span>
+      <span>{team == null ? (id === 'eights' ? (narrow ? '+ ★★' : '8s + jokers') : id.startsWith('lo') ? '2 – 7' : '9 – A') : team === NULL_SET ? 'Null' : SHORT[team]}</span>
     </div>
   );
 }
@@ -107,7 +107,7 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
         const m = tl.at(key, 0, 1700, e.ok ? () => (lsfx.chips(6), setTimeout(lsfx.neon, 200)) : lsfx.sting);
         banner(key, m, 1700, {
           title: `${who(e.by)} ${e.by === seat ? 'claim' : 'claims'} ${x.short}`,
-          sub: e.ok ? `Right! ${teamName(e.team)} wins the set` : `Misclaim — ${teamName(e.team)} gets it`,
+          sub: e.team == null ? 'Misclaim — null set, nobody gets it' : e.ok ? `Right! ${teamName(e.team)} wins the set` : `Misclaim — ${teamName(e.team)} gets it`,
           tone: e.ok ? 'gold' : 'pink',
         });
         if (!tl.past(m)) {
@@ -138,12 +138,15 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
   // ================= the end =================
 
   const sets = [0, 1].map((t) => v.claimed.filter((c) => c === t).length);
+  const nulls = SETS.filter((_, k) => v.claimed[k] === NULL_SET);
+  // Null sets count for nobody, so the teams can tie.
+  const tie = sets[0] === sets[1];
   const winner: Team = sets[0] > sets[1] ? 0 : 1;
   const endM = over ? tl.at('g:over', 400, 1700, lsfx.win) : null;
   if (endM)
     banner('g:over', endM, 1700, {
-      title: `${teamName(winner)} wins!`,
-      sub: `${sets[winner]} sets to ${sets[1 - winner]}`,
+      title: tie ? 'It’s a tie!' : `${teamName(winner)} wins!`,
+      sub: `${sets[winner]} sets to ${sets[1 - winner]}${nulls.length ? ` · ${nulls.length} null` : ''}`,
       tone: 'gold',
     });
   const sheet = !!endM && tl.past(tl.follow('g:sheet', endM, 1700));
@@ -154,7 +157,7 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
   const busy = tl.busy;
   const handShown = v.handCounts.map((c, i) => Math.max(0, c - pendingHand[i]));
   const claimedShown = v.claimed.map((c, k) => (pendingSets.has(k) ? null : c));
-  const shown = (c: number) => claimedShown.filter((x) => x === c).length;
+  const shown = (c: SetOwner) => claimedShown.filter((x) => x === c).length;
   const turnSeat = !over && !busy && v.phase.kind === 'play' ? v.turn : -1;
 
   // ================= your panel =================
@@ -222,8 +225,10 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
   const pickNext = (i: number) => canAct && send({ type: 'next', player: v.players[i] });
 
   let prompt: ReactNode;
-  if (over) prompt = busy || !sheet ? 'The last set…' : winner === myTeam ? 'Your team wins!' : myTeam == null ? `${TEAM_NAME[winner]} wins` : 'Your team lost this one';
-  else if (picking) prompt = busy ? '…' : myPick ? 'Your team won the set: pick who goes next' : `${TEAM_NAME[picking.team]} is picking who goes next…`;
+  const lastClaim = v.log.findLast((e) => e.kind === 'claim');
+  if (over) prompt = busy || !sheet ? 'The last set…' : tie ? 'It’s a tie!' : winner === myTeam ? 'Your team wins!' : myTeam == null ? `${TEAM_NAME[winner]} wins` : 'Your team lost this one';
+  else if (picking)
+    prompt = busy ? '…' : myPick ? (lastClaim?.team === myTeam ? 'Your team won the set: pick who goes next' : 'Your team picks who goes next') : `${TEAM_NAME[picking.team]} is picking who goes next…`;
   else if (!myTurn) prompt = `${who(v.turn)} ${v.turn === seat ? 'are' : 'is'} asking…`;
   else if (busy) prompt = 'Your turn…';
   else if (effMode === 'claim') prompt = !canAsk ? 'Nobody to ask: claim a set' : chosen ? `Who holds each card of ${chosen.short}?` : 'Pick a set to claim';
@@ -241,7 +246,8 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
       <div className="lg lt" ref={wrap}>
         <div className="lg-head">
           <span>
-            {teamTag(0)} <strong>{shown(0)}</strong> · {teamTag(1)} <strong>{shown(1)}</strong> · {9 - shown(0) - shown(1)} open
+            {teamTag(0)} <strong>{shown(0)}</strong> · {teamTag(1)} <strong>{shown(1)}</strong> · {shown(NULL_SET) > 0 && <>{shown(NULL_SET)} null · </>}
+            {9 - shown(0) - shown(1) - shown(NULL_SET)} open
           </span>
           <AmbienceToggle on={ambience} onToggle={toggleAmbience} />
         </div>
@@ -302,9 +308,9 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
                 </thead>
                 <tbody>
                   {([winner, 1 - winner] as Team[]).map((t) => (
-                    <tr key={t} className={`${t === myTeam ? 'me' : ''}${t === winner ? ' best' : ''}`}>
+                    <tr key={t} className={`${t === myTeam ? 'me' : ''}${t === winner && !tie ? ' best' : ''}`}>
                       <td>
-                        {t === winner ? '🏆 ' : ''}
+                        {t === winner && !tie ? '🏆 ' : ''}
                         {teamTag(t)}
                         <div className="lt-who">{v.players.map((_, i) => i).filter((i) => v.teams[i] === t).map(who).join(', ')}</div>
                       </td>
@@ -312,6 +318,13 @@ export default function LiteratureGame({ view: v, room, me, send, nameOf }: Game
                       <td>{sets[t]}</td>
                     </tr>
                   ))}
+                  {nulls.length > 0 && (
+                    <tr className="lt-nullrow">
+                      <td>Null sets</td>
+                      <td className="lt-won">{nulls.map((x) => x.short).join(' · ')}</td>
+                      <td>—</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

@@ -19,6 +19,9 @@
 .lg .lt-tile.t0 { background: linear-gradient(170deg, #f3cd7d, #b9862f); border-color: #ffe2a6; box-shadow: 0 0 16px rgb(233 185 92 / 55%); }
 .lg .lt-tile.t1 { background: linear-gradient(170deg, #6be8da, #1d9488); border-color: #b5fff6; box-shadow: 0 0 16px rgb(63 212 196 / 55%); }
 .lg .lt-tile.t0 b, .lg .lt-tile.t1 b { color: #10121a; }
+/* A null set: misclaimed under the null-set rule, out of the game and nobody's. */
+.lg .lt-tile.tnull { border-style: solid; border-color: rgb(255 255 255 / 14%); background: rgb(0 0 0 / 45%); opacity: 0.6; }
+.lg .lt-tile.tnull b { text-decoration: line-through; color: var(--lg-dim); }
 
 /* Your panel. */
 .lt .lt-person .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 7px; }
@@ -35,4 +38,5 @@
 
 /* The final sheet. */
 .lg .lt-sheet .lt-who { font-size: 11px; font-weight: 600; color: var(--lg-dim); }
+.lg .lt-sheet .lt-nullrow td { color: var(--lg-dim); }
 .lg .lt-sheet td.lt-won { text-align: left; max-width: 300px; white-space: normal; font-size: 13px; }
