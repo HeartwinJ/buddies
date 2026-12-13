@@ -6,6 +6,7 @@ import { blastzone } from './blastzone.ts';
 import { boomtown } from './boomtown.ts';
 import { checkers } from './checkers.ts';
 import { chess } from './chess.ts';
+import { codewords } from './codewords.ts';
 import { cornerstone } from './cornerstone.ts';
 import { crazyeights } from './crazyeights.ts';
 import { dots } from './dots.ts';
@@ -57,7 +58,7 @@ export const GAME_GROUPS: GameGroup[] = (
     {
       id: 'party',
       label: 'Party',
-      games: [jigsaw, draw, oddoneout, quiz, findmatch, mindmeld, onascale, letterdash, emojiriddle, fakeout, tierclash, nightfall, bingo],
+      games: [jigsaw, draw, codewords, oddoneout, quiz, findmatch, mindmeld, onascale, letterdash, emojiriddle, fakeout, tierclash, nightfall, bingo],
     },
     { id: 'arcade', label: 'Arcade', games: [trails, blastzone] },
     { id: 'board', label: 'Board & dice', games: [ludo, boomtown, cornerstone, snakes, yacht, liarsdice] },

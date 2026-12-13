@@ -6,6 +6,7 @@ import { BlastZone } from './BlastZone.tsx';
 import { Boomtown } from './Boomtown.tsx';
 import { Checkers } from './Checkers.tsx';
 import { Chess } from './Chess.tsx';
+import { Codewords } from './Codewords.tsx';
 import { Cornerstone } from './Cornerstone.tsx';
 import { CrazyEights } from './CrazyEights.tsx';
 import { Dots } from './Dots.tsx';
@@ -50,6 +51,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   boomtown: Boomtown,
   checkers: Checkers,
   chess: Chess,
+  codewords: Codewords,
   cornerstone: Cornerstone,
   crazyeights: CrazyEights,
   dots: Dots,

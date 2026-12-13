@@ -1,0 +1,205 @@
+/*
+ * Codewords: a dossier on the dark table. The root (.cw) is a size container filling the stage: when it's
+ * wide the card grid sits beside the teams + clue log; otherwise the log goes underneath and the root scrolls.
+ * Team colours: Copper (t-0), Teal (t-1); bystander (t-n), assassin (t-x), co-op agent (t-a).
+ */
+.cw {
+  --copper: #d27b4c;
+  --teal: #2fb3a6;
+  --bystander: #8f8676;
+  --agent: #3cbf7f;
+  --assassin: #ff5c7a;
+  container: cw / size;
+  width: 100%; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+}
+.cw .t-0 { --tc: var(--copper); }
+.cw .t-1 { --tc: var(--teal); }
+.cw .t-n { --tc: var(--bystander); }
+.cw .t-a { --tc: var(--agent); }
+.cw .t-x { --tc: #24262e; }
+
+.cw-layout {
+  --g: min(100cqw, 860px);
+  display: flex; flex-direction: column; align-items: center; gap: 16px; padding-bottom: 8px;
+}
+.cw-main { width: var(--g); display: flex; flex-direction: column; gap: 10px; }
+.cw-side { width: var(--g); display: flex; flex-direction: column; gap: 12px; }
+
+@container cw (min-width: 760px) {
+  .cw-layout {
+    --g: max(420px, min(100cqw - 290px, (100cqh - 190px) * 1.5, 860px));
+    display: grid; grid-template-columns: var(--g) minmax(220px, 260px);
+    justify-content: center; align-items: start; gap: 20px; padding: 0;
+  }
+  .cw-side { width: auto; max-height: 100cqh; overflow-y: auto; }
+}
+
+/* ---------- score + clue banner ---------- */
+.cw-score { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.cw-pill {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 4px 12px; border-radius: var(--r-full);
+  background: var(--surface-1); border: 1px solid var(--border);
+  font-size: var(--fs-sm); color: var(--text-2);
+}
+.cw-pill b { color: var(--tc, var(--text)); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.cw-pill.active { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 14%, transparent); color: var(--text); }
+.cw-pill.warn b { color: var(--warning); }
+.cw-you { color: var(--text-3); font-size: var(--fs-xs); }
+
+.cw-banner { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 28px; }
+.cw-clue {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 8px 6px 16px; border-radius: var(--r-md);
+  background: var(--surface-1); border: 1px solid var(--tc); box-shadow: 0 0 24px color-mix(in srgb, var(--tc) 22%, transparent);
+  animation: cw-clue-in 420ms var(--ease) both;
+}
+.cw-clue-word { font-size: var(--fs-xl); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.cw-clue-n {
+  display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: var(--r-sm);
+  background: var(--tc); color: #111; font-weight: 800; font-size: var(--fs-lg);
+}
+.cw-clue-meta { font-size: var(--fs-xs); color: var(--text-3); padding-right: 6px; }
+@keyframes cw-clue-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); letter-spacing: 0.3em; }
+  to { opacity: 1; transform: none; }
+}
+.cw-status { font-size: var(--fs-sm); color: var(--text-2); text-align: center; }
+.cw-status.mine { color: var(--accent-text); }
+
+/* ---------- cards ---------- */
+.cw-grid {
+  position: relative;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1cqw, 8px);
+}
+.cw-card {
+  position: relative; aspect-ratio: 1.55;
+  display: grid; place-items: center; padding: 4px;
+  background: linear-gradient(180deg, #20232b, #1a1c23);
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+  color: var(--text); font: inherit; cursor: default;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  overflow: hidden;
+}
+.cw-card:disabled { opacity: 1; }
+.cw-word {
+  max-width: 100%;
+  font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: clamp(9px, calc(var(--g) / 52), 16px);
+  overflow-wrap: anywhere; text-align: center; line-height: 1.1;
+}
+.cw-card.can { cursor: pointer; }
+.cw-card.can:hover { transform: translateY(-2px); border-color: var(--text-3); }
+.cw-card.marked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 16px var(--accent-soft); }
+
+/* The key, as the clue-giver (or your co-op side) sees it: a band and a tint. */
+.cw-card.keyed {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 22%, #20232b), color-mix(in srgb, var(--tc) 14%, #1a1c23));
+  border-color: color-mix(in srgb, var(--tc) 55%, transparent);
+}
+.cw-card.keyed::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tc); }
+.cw-card.keyed.t-x { background: #0c0d10; border-color: rgba(255, 92, 122, 0.6); }
+.cw-card.keyed.t-x::before { background: var(--assassin); }
+.cw-card.keyed.t-n::before { opacity: 0.5; }
+.cw-card.late { opacity: 0.7; }
+
+/* Turned over: the card shows what it was. */
+.cw-card.shown {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 100%, white 10%), color-mix(in srgb, var(--tc) 80%, black));
+  border-color: transparent; color: #121318;
+  animation: cw-flip 520ms var(--ease) both;
+}
+.cw-card.shown .cw-word { opacity: 0.75; font-size: clamp(8px, calc(var(--g) / 62), 13px); }
+.cw-card.shown.t-x { background: radial-gradient(circle at 50% 40%, #3a1119, #0b0b0e 70%); color: var(--assassin); border-color: var(--assassin); }
+.cw-card.shown.t-n { color: #1b1914; }
+@keyframes cw-flip {
+  0% { transform: perspective(700px) rotateY(90deg); filter: brightness(1.6); }
+  100% { transform: perspective(700px) rotateY(0); filter: none; }
+}
+.cw-skull { position: absolute; right: 5px; top: 2px; font-size: clamp(10px, calc(var(--g) / 48), 16px); color: var(--assassin); }
+.cw-card.shown .cw-skull { position: static; display: none; }
+
+.cw-marks { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
+.cw-chip {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--pc, var(--surface-3)); color: #111; font-size: 10px; font-weight: 800;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.cw-by { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 3px; }
+.cw-by span { width: 10px; height: 10px; border-radius: 2px; background: var(--tc); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3); }
+.cw-key2 { position: absolute; left: 0; bottom: 0; width: 0; height: 0; border-style: solid; border-width: 12px 0 0 12px; border-color: transparent transparent transparent var(--tc); }
+.cw-key2.t-x { border-left-color: var(--assassin); }
+
+.cw-sting {
+  position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%);
+  padding: 12px 24px; border-radius: var(--r-full);
+  background: var(--glass); border: 1px solid var(--border-strong); box-shadow: var(--sh-3); backdrop-filter: blur(6px);
+  font-size: var(--fs-xl); font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; pointer-events: none;
+  animation: cw-sting 1.8s var(--ease) both;
+}
+.cw-sting.k-x { color: var(--assassin); border-color: var(--assassin); font-size: var(--fs-2xl); text-transform: uppercase; }
+@keyframes cw-sting {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.9); }
+  12%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -58%); }
+}
+
+/* ---------- clue form + guess actions ---------- */
+.cw-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.cw-input {
+  flex: 1 1 160px; max-width: 260px; min-height: 40px; padding: 6px 12px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  color: var(--text); font: inherit; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.cw-input:focus { outline: none; border-color: var(--accent); }
+.cw-input::placeholder { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text-3); }
+.cw-counts { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+.cw-count {
+  width: 32px; height: 32px; border-radius: var(--r-sm);
+  background: var(--surface-1); border: 1px solid var(--border); color: var(--text-2);
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.cw-count.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cw-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* ---------- teams + clue log ---------- */
+.cw-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cw-team {
+  padding: 8px 10px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--tc) 8%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--tc) 35%, var(--border));
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+}
+.cw-team-name { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tc); }
+.cw-member { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); min-width: 0; }
+.cw-member .cw-chip { box-shadow: none; }
+.cw-member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.cw-role { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tc); border: 1px solid var(--tc); border-radius: var(--r-full); padding: 0 6px; }
+
+.cw-log-title { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
+.cw-log ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cw-log li { padding: 6px 8px 6px 10px; border-left: 3px solid var(--tc); background: var(--surface-1); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.cw.coop .cw-log li { border-left-color: var(--tc); }
+.cw-log-head { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-sm); }
+.cw-log-head b { text-transform: uppercase; letter-spacing: 0.05em; }
+.cw-log-by { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); }
+.cw-log-guesses { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.cw-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: var(--r-xs); background: var(--tc); color: #111; }
+.cw-tag.t-x { background: #0b0b0e; color: var(--assassin); box-shadow: inset 0 0 0 1px var(--assassin); }
+
+/* ---------- setup ---------- */
+.cw-setup-wrap { display: grid; place-items: start center; }
+.cw-setup { width: min(100%, 560px); display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
+.cw-setup-title { margin: 0; font-size: var(--fs-2xl); letter-spacing: 0.04em; }
+.cw-setup-sub { margin: 0; color: var(--text-2); font-size: var(--fs-md); }
+.cw-setup .cw-team { padding: 12px; min-height: 120px; }
+.cw-setup .cw-member { font-size: var(--fs-md); }
+.cw-setup-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cw-setup-start { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cw-setup-why { color: var(--text-3); font-size: var(--fs-sm); }
+.cw-setup-wait { color: var(--text-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-card.shown, .cw-clue, .cw-sting { animation: none; }
+}

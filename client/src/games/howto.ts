@@ -135,6 +135,23 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  codewords: {
+    goal: 'Find all your team’s agents on the grid of words before the other team does — and never touch the assassin.',
+    steps: [
+      'Before the words come out, pick your team and who gives the clues for it; the host deals the words.',
+      'Each clue-giver sees the secret key: which of the 25 words are their agents, the other team’s, bystanders, and the one assassin. The team that starts has 9 agents, the other 8.',
+      'On your team’s turn your clue-giver says one word and a number: how many cards it points to. The clue can’t be a word on the board.',
+      'The rest of the team guesses, one card at a time: tap to mark a card, tap again to turn it over. You get up to the number + 1 guesses (∞ = no limit), and can stop after the first.',
+      'Your own agent: keep going. A bystander or the other team’s agent ends your turn. The assassin loses the game on the spot.',
+    ],
+    tips: [
+      'Co-op mode (2+ players): two sides, each with its own key (9 agents and 3 assassins on each; 15 agents in all). One side clues from its key and the other side guesses, as long as they’re right. Find all 15 within 9 clues.',
+      'In co-op a bystander is marked with the colour of the key it came from; it can still be an agent on the other side’s key.',
+      'Teammates’ marks show as their initials on the cards, so you can talk it over before turning one.',
+      'People who join mid-game go onto the smaller team; a rematch keeps the teams and passes the clue-giver role on.',
+    ],
+  },
+
   cornerstone: {
     goal: 'Get as many of your 21 pieces onto the board as you can: fewest squares left in hand wins.',
     steps: [
