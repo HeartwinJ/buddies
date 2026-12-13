@@ -41,7 +41,7 @@
 .lg .cr-sheet h3 { margin: 0 0 8px; text-align: center; font: italic 800 24px Georgia, serif; color: #fff; text-shadow: 0 0 14px rgb(233 185 92 / 70%); }
 .lg .cr-sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .lg .cr-sheet th, .lg .cr-sheet td { padding: 4px 8px; text-align: right; font-weight: 700; }
-.lg .cr-sheet th:first-child, .lg .cr-sheet td:first-child { text-align: left; }
+.lg .cr-sheet th:first-child, .lg .cr-sheet td:first-child { text-align: left; white-space: nowrap; }
 .lg .cr-sheet thead th { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lg-dim); }
 .lg .cr-sheet tbody tr + tr td { border-top: 1px solid rgb(255 255 255 / 8%); }
 .lg .cr-sheet .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 7px; }
@@ -50,3 +50,24 @@
 .lg .cr-sheet .moon { color: var(--lg-gold); }
 .lg .cr-sheet .best td:last-child { color: var(--lg-gold); }
 .lg .cr-sheet tr.me td:first-child { color: var(--lg-cyan); }
+
+/* The stock: a stack of backs you tap to draw. */
+.lg .cr-stock { position: absolute; translate: -50% -50%; z-index: 6; padding: 0; border: 0; background: none; cursor: default; border-radius: 6px; }
+.lg .cr-stock i {
+  position: absolute; left: 0; top: 0; border-radius: 5px; border: 2px solid #f1ede4;
+  background:
+    repeating-linear-gradient(45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 6px),
+    linear-gradient(160deg, #5e1729, #2a0811);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+}
+.lg .cr-stock .cr-fan-n { left: 50%; top: auto; bottom: -14px; translate: -50% 0; }
+.lg .cr-stock:not(:disabled) { cursor: pointer; }
+.lg .cr-stock:not(:disabled):hover i:last-of-type { translate: 0 -4px; }
+.lg .cr-stock.hot { animation: cr-pulse 1.4s ease-in-out infinite; }
+@keyframes cr-pulse { 50% { box-shadow: 0 0 0 3px var(--lg-cyan), 0 0 22px rgb(89 242 255 / 60%); } }
+.lg .cr-stock:focus-visible { outline: 3px solid var(--lg-cyan); outline-offset: 4px; }
+.lg .cr-empty {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 5px; border: 2px dashed rgb(255 255 255 / 25%);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lg-dim);
+}

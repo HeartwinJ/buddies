@@ -2,27 +2,6 @@
 .ce2 .ce2-rule { padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--lg-gold); border: 1px solid rgb(233 185 92 / 45%); }
 .ce2 .ce2-red { color: #ff7a93; }
 
-/* The stock: a stack of backs you tap to draw. */
-.lg .ce2-stock { position: absolute; translate: -50% -50%; z-index: 6; padding: 0; border: 0; background: none; cursor: default; border-radius: 6px; }
-.lg .ce2-stock i {
-  position: absolute; left: 0; top: 0; border-radius: 5px; border: 2px solid #f1ede4;
-  background:
-    repeating-linear-gradient(45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(-45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 6px),
-    linear-gradient(160deg, #5e1729, #2a0811);
-  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
-}
-.lg .ce2-stock .cr-fan-n { left: 50%; top: auto; bottom: -14px; translate: -50% 0; }
-.lg .ce2-stock:not(:disabled) { cursor: pointer; }
-.lg .ce2-stock:not(:disabled):hover i:last-of-type { translate: 0 -4px; }
-.lg .ce2-stock.hot { animation: ce2-pulse 1.4s ease-in-out infinite; }
-@keyframes ce2-pulse { 50% { box-shadow: 0 0 0 3px var(--lg-cyan), 0 0 22px rgb(89 242 255 / 60%); } }
-.lg .ce2-stock:focus-visible { outline: 3px solid var(--lg-cyan); outline-offset: 4px; }
-.lg .ce2-empty {
-  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 5px; border: 2px dashed rgb(255 255 255 / 25%);
-  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lg-dim);
-}
-
 /* The suit to follow, beside the discard. */
 .lg .ce2-suit {
   position: absolute; translate: -50% -50%; z-index: 20; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;

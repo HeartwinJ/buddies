@@ -1,0 +1,44 @@
+/* Rummy touches on top of the lounge kit and the card room. */
+
+/* The discard pile: the edge of the cards under the top one, or an empty spot. */
+.lg .rm2-discard { position: absolute; translate: -50% -50%; z-index: 5; pointer-events: none; }
+.lg .rm2-discard i {
+  position: absolute; inset: 0; translate: 3px 3px; border-radius: 5px; background: #e9e3d6; border: 1px solid rgb(0 0 0 / 30%);
+  box-shadow: 2px 2px 0 #d8d0bf, 4px 4px 6px rgb(0 0 0 / 40%);
+}
+.lg .rm2-empty {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 5px; border: 2px dashed rgb(255 255 255 / 25%);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lg-dim);
+}
+/* Tapping the top discard to take it. */
+.lg .rm2-take {
+  position: absolute; translate: -50% -50%; z-index: 14; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  animation: cr-pulse 1.4s ease-in-out infinite;
+}
+.lg .rm2-take:focus-visible { outline: 3px solid var(--lg-cyan); outline-offset: 4px; }
+
+/* The melds, in the middle of the felt. */
+.lg .rm2-melds {
+  position: absolute; z-index: 8; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px 12px;
+}
+.lg .rm2-none { align-self: center; color: var(--lg-dim); font: italic 700 18px Georgia, serif; opacity: 0.7; }
+.lg .rm2-meld {
+  display: inline-flex; padding: 5px 6px; border-radius: 10px; font: inherit; color: inherit; cursor: default;
+  background: rgb(0 0 0 / 28%); border: 2px solid color-mix(in srgb, var(--pc) 70%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 25%, transparent);
+  transition: border-color 0.15s, box-shadow 0.15s, translate 0.12s;
+}
+.lg .rm2-meld:disabled { opacity: 1; }
+.lg .rm2-mc + .rm2-mc { margin-left: -18px; }
+.lg .rm2-melds.many .rm2-mc + .rm2-mc { margin-left: -12px; }
+.lg .rm2-mc.lit .pc { box-shadow: 0 0 0 2px var(--lg-gold), 0 0 12px rgb(233 185 92 / 70%); }
+.lg .rm2-meld.fresh { border-color: var(--lg-gold); }
+.lg .rm2-meld.fits { cursor: pointer; border-color: var(--lg-cyan); box-shadow: 0 0 0 2px var(--lg-cyan), 0 0 20px rgb(89 242 255 / 60%); }
+.lg .rm2-meld.fits:hover { translate: 0 -3px; }
+.lg .rm2-meld:focus-visible { outline: 3px solid var(--lg-cyan); outline-offset: 3px; }
+
+.rm2 .rm2-sort { flex: 0 0 auto; }
+
+/* Hands turned over at the end. */
+.lg .rm2-sheet td.rm2-left { text-align: left; }
+.lg .rm2-sheet td.rm2-left .pc-row { display: inline-flex; }
