@@ -1,5 +1,5 @@
 // Screenshots a 3-player Boomtown game after some bot turns: board + side panel at desktop and phone sizes,
-// an open deed, the trade dialog and an auction. Reports horizontal overflow.
+// an open deed, the trades / districts panels, the trade dialog and an auction. Reports horizontal overflow.
 // Usage: URL=http://localhost:3302 node scripts/screens-boomtown.mjs [outDir]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -21,7 +21,7 @@ const botOf = (id) => bots.find((b) => b.state?.you === id);
 
 const c = await ack(bots[0].sock, 'room:create', { name: NAMES[0], token: bots[0].token });
 for (const b of bots.slice(1)) await ack(b.sock, 'room:join', { code: c.code, name: b.name, token: b.token });
-await ack(bots[0].sock, 'room:select', { gameId: 'boomtown', options: { cash: 1500, limit: 't60', auctions: 'on', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
+await ack(bots[0].sock, 'room:select', { gameId: 'boomtown', options: { cash: 1500, limit: 't60', auctions: 'on', buildings: 'limited', turnTimer: Number(process.env.TURN_TIMER ?? 30) } });
 await ack(bots[0].sock, 'room:start');
 await wait(300);
 
@@ -82,9 +82,12 @@ for (const [pi, vp, width, height, mobile] of PAGES) {
 }
 
 const problems = [];
+/** Waits until the board has finished playing back what happened. */
+const settled = (page) => page.waitForFunction(() => !document.querySelector('.bt[data-playing]'), null, { timeout: 30000 }).catch(() => {});
 async function shootAll(phase) {
   await wait(700);
   for (const { page, name } of pages) {
+    await settled(page);
     await page.screenshot({ path: `${out}/boomtown-${phase}-${name}.png` });
     const h = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     if (h) problems.push(`${phase} ${name}: horizontal scroll`);
@@ -100,15 +103,36 @@ await pages[2].page.screenshot({ path: `${out}/boomtown-scrolled-p390.png` });
 // A deed on desktop and phone.
 for (const i of [0, 2]) {
   const { page, name } = pages[i];
-  await page.locator('.bt-space').nth(11).click();
+  await page.locator('.bt-sp').nth(11).click();
   await wait(300);
   await page.screenshot({ path: `${out}/boomtown-deed-${name}.png` });
   await page.keyboard.press('Escape');
 }
-// Trade dialog on phone.
+// Trades and Districts panels on desktop and phone.
+for (const i of [0, 2]) {
+  const { page, name } = pages[i];
+  for (const panel of ['Trades', 'Districts']) {
+    await page.locator('.bt-sidebtn', { hasText: panel }).click();
+    await wait(400);
+    await page.screenshot({ path: `${out}/boomtown-${panel.toLowerCase()}-${name}.png` });
+    await page.keyboard.press('Escape');
+    await wait(200);
+  }
+}
+// Trade dialog: from a player's ⇄ button on desktop, from the player strip on phone.
+{
+  const { page, name } = pages[0];
+  await page.locator('.bt-tradebtn').first().click();
+  await wait(300);
+  await page.screenshot({ path: `${out}/boomtown-trade-${name}.png` });
+  await page.keyboard.press('Escape');
+}
 {
   const { page, name } = pages[2];
-  await page.locator('.bt-player button', { hasText: 'Trade' }).first().click();
+  await page.locator('.bt-chipp').nth(0).click();
+  await wait(300);
+  await page.screenshot({ path: `${out}/boomtown-player-${name}.png` });
+  await page.locator('.bt-acts .btn', { hasText: 'Trade with' }).click();
   await wait(300);
   await page.screenshot({ path: `${out}/boomtown-trade-${name}.png` });
   await page.keyboard.press('Escape');
