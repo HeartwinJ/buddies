@@ -19,7 +19,7 @@ import { CardHand, CardRow } from '../../cards/Cards.tsx';
 import { AmbienceToggle, Banner, Bubble, LoungeStage, Plate, TableCard, useLoungeAmbience, useWidth, type BannerSpec, type Pt } from '../Kit.tsx';
 import { lsfx } from '../sfx.ts';
 import { useTimeline, type Moment } from '../timeline.ts';
-import { BackFan, FlyingBack } from '../cardroom/Room.tsx';
+import { BackFan, FlyingBack, Stock } from '../cardroom/Room.tsx';
 import { ringLayout } from '../cardroom/ring.ts';
 import './crazyeights.css';
 
@@ -39,21 +39,6 @@ export function roundEntries(log: EightsLog[], round: number): { entries: Eights
 function Secs({ deadline }: { deadline: number | null }) {
   const left = useCountdown(deadline);
   return left == null ? null : <span className="lg-secs">{Math.ceil(left / 1000)}s</span>;
-}
-
-/** The stock: a squared-up stack of backs you can tap to draw from. */
-function Stock({ at, count, w, onDraw, hot }: { at: Pt; count: number; w: number; onDraw?: () => void; hot: boolean }) {
-  const h = Math.round(w * 1.4);
-  const layers = Math.min(5, Math.ceil(count / 6));
-  return (
-    <button type="button" className={`ce2-stock${hot ? ' hot' : ''}`} style={{ left: at.x, top: at.y, width: w, height: h }} disabled={!onDraw} onClick={onDraw} aria-label={`Draw from the stock (${count} card${count === 1 ? '' : 's'})`}>
-      {Array.from({ length: layers }, (_, k) => (
-        <i key={k} style={{ width: w, height: h, transform: `translate(${k * 1.2}px, ${-k * 1.8}px)` }} />
-      ))}
-      {count === 0 && <span className="ce2-empty">empty</span>}
-      <b className="cr-fan-n">{count}</b>
-    </button>
-  );
 }
 
 export default function CrazyEightsGame({ view: v, room, me, send, nameOf }: GameProps<EightsView>) {

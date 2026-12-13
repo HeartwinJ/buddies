@@ -1,7 +1,7 @@
 /**
- * Card-room furniture for the lounge card games (Hearts, President, …), on top of the lounge kit: the other
- * players' hands as fans of backs, the pile of what a seat has won, and card backs flying between two points
- * (a deal, a pass). Your own hand is the shared CardHand under the table, dressed for the lounge (cardroom.css).
+ * Card-room furniture for the lounge card games (Hearts, President, Crazy Eights, Go Fish, Rummy), on top of the lounge kit: the other
+ * players' hands as fans of backs, the pile of what a seat has won, card backs flying between two points
+ * (a deal, a pass), and a stock you tap to draw from. Your own hand is the shared CardHand under the table, dressed for the lounge (cardroom.css).
  */
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
@@ -64,5 +64,20 @@ export function FeltNote({ at, children }: { at: Pt; children: ReactNode }) {
     <motion.div className="cr-note" style={{ left: at.x, top: at.y }} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.3 }}>
       {children}
     </motion.div>
+  );
+}
+
+/** The stock: a squared-up stack of backs you can tap to draw from. */
+export function Stock({ at, count, w, onDraw, hot }: { at: Pt; count: number; w: number; onDraw?: () => void; hot: boolean }) {
+  const h = Math.round(w * 1.4);
+  const layers = Math.min(5, Math.ceil(count / 6));
+  return (
+    <button type="button" className={`cr-stock${hot ? ' hot' : ''}`} style={{ left: at.x, top: at.y, width: w, height: h }} disabled={!onDraw} onClick={onDraw} aria-label={`Draw from the stock (${count} card${count === 1 ? '' : 's'})`}>
+      {Array.from({ length: layers }, (_, k) => (
+        <i key={k} style={{ width: w, height: h, transform: `translate(${k * 1.2}px, ${-k * 1.8}px)` }} />
+      ))}
+      {count === 0 && <span className="cr-empty">empty</span>}
+      <b className="cr-fan-n">{count}</b>
+    </button>
   );
 }
