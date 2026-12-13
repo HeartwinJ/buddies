@@ -1,0 +1,25 @@
+/* Poker-only touches on top of the lounge kit (lounge.css). */
+.pk2 .pk-slot { translate: -50% -50%; border-radius: 7px; border: 1.5px dashed rgb(255 255 255 / 16%); }
+.pk2 .pk-deck {
+  translate: -50% -50%; rotate: -8deg; border-radius: 6px; border: 3px solid #f1ede4;
+  background:
+    repeating-linear-gradient(45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, rgb(233 185 92 / 35%) 0 1px, transparent 1px 7px),
+    linear-gradient(160deg, #5e1729, #2a0811);
+  box-shadow: 2px 2px 0 #2a0811, 4px 4px 0 #1a050b, 0 8px 16px rgb(0 0 0 / 50%);
+}
+.pk2 .pk-dbtn {
+  translate: -50% -50%; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; z-index: 6;
+  background: #f1ede4; color: #111; font-weight: 900; font-size: 12px; box-shadow: 0 3px 6px rgb(0 0 0 / 50%), inset 0 0 0 2px #c9c3b6;
+  transition: left 0.8s cubic-bezier(0.3, 0.7, 0.3, 1), top 0.8s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.pk2 .pk-allin { color: var(--lg-pink); text-transform: uppercase; letter-spacing: 0.04em; }
+.pk2 .pk-raise { gap: 8px; }
+.pk2 .pk-preset { min-width: 0; padding: 8px 12px; font-size: 13px; min-height: 38px; }
+.pk2 .pk-preset.on { border-color: var(--lg-cyan); color: var(--lg-cyan); }
+.pk2 .pk-slider { width: min(220px, 60vw); accent-color: var(--lg-pink); }
+@media (max-width: 600px) {
+  .pk2 .pk-preset { flex: 1 1 25%; }
+  .pk2 .pk-slider { width: 100%; }
+}
+.pk2 .pk-potname { font-size: 11px; }

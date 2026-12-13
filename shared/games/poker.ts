@@ -23,12 +23,34 @@ import { evaluate } from './poker-eval.ts';
  * their hand beats or ties the best hand already shown in at least one contested pot they're in; otherwise
  * it's mucked automatically (there's no "always show" choice). Every pot winner therefore shows.
  *
- * Hidden information: hole cards are only in their owner's view, until a showdown reveals the hands that are
- * shown. Mucked hands and the deck are never in any other player's view.
+ * All-in runout: once the betting is closed with at most one player able to bet and two or more still in, the
+ * hands still in turn face up and the rest of the board comes out one street at a time (a pause before each,
+ * a longer one before the river), so everyone watches it happen.
+ *
+ * Hidden information: hole cards are only in their owner's view, until a runout or a showdown reveals them
+ * (the showdown only the hands that are shown). Mucked hands and the deck are never in any other player's view.
  */
 
+/** Time to read the result after the showdown has played out. */
 export const HAND_END_MS = 6_000;
 export const FOLD_END_MS = 3_000;
+/** All-in runout: the pause with the cards up before each street, and before the river. */
+export const RUNOUT_MS = 1_800;
+export const RIVER_MS = 2_600;
+/**
+ * The clients' showdown sequence (hands turned over one by one, then each pot pushed to its winners). The
+ * server adds its length to the hand-end pause, so the result is still on screen for the full HAND_END_MS.
+ */
+export const SHOW_BASE_MS = 900;
+export const SHOW_HAND_MS = 900;
+export const SHOW_POT_MS = 1_000;
+/** A pot pushed to the last player in, without a showdown. */
+export const FOLD_SHOW_MS = 1_000;
+
+/** Length of the showdown sequence for a hand result. */
+export function showMs(r: Pick<HandResult, 'uncontested' | 'shown' | 'pots'>): number {
+  return r.uncontested ? FOLD_SHOW_MS : SHOW_BASE_MS + r.shown.length * SHOW_HAND_MS + r.pots.length * SHOW_POT_MS;
+}
 
 /** Deadlines need wall-clock time inside action(); tests may replace `clock.now`. */
 export const clock = { now: () => Date.now() };
@@ -73,6 +95,8 @@ export interface HandResult {
   shown: { seat: number; hole: Card[]; name: string; best: Card[] }[];
   /** Seats that reached the showdown but mucked (cards stay hidden). */
   mucked: number[];
+  /** Length of the clients' showdown sequence (included in the hand-end deadline). */
+  showMs: number;
 }
 
 export type PokerLog =
@@ -106,6 +130,8 @@ export interface PokerState {
   deck: Card[];
   board: Card[];
   street: Street;
+  /** The board is being run out all-in (hands up, a street per tick). */
+  runout: boolean;
   turn: number;
   currentBet: number;
   /** Size of the last full bet/raise this round (the minimum raise increment). */
@@ -145,6 +171,8 @@ export interface PokerView {
   seats: SeatView[];
   board: Card[];
   street: Street;
+  /** The board is being run out all-in: the hands still in are face up. */
+  runout: boolean;
   turn: number;
   button: number;
   sbSeat: number;
@@ -242,6 +270,7 @@ function startHand(s: PokerState, random: () => number) {
     }
   }
   s.aggressor = -1;
+  s.runout = false;
   s.deck = shuffledDeck(random);
   s.board = [];
   s.result = null;
@@ -302,13 +331,28 @@ function advanceStreet(s: PokerState) {
     s.currentBet = 0;
     s.minRaise = s.bb;
     if (s.street === 'river') return showdown(s);
+    // With at most one player able to bet, the board is run out: hands up, then a street at a time (tick).
+    if (s.seats.filter(canAct).length <= 1) return startRunout(s);
     s.aggressor = -1;
     dealStreet(s);
-    // With at most one player able to bet, just run the board out.
     if (s.seats.filter(canAct).length <= 1) continue;
     s.turn = nextSeat(s, s.button, canAct);
     return;
   }
+}
+
+function startRunout(s: PokerState) {
+  s.runout = true;
+  s.turn = -1;
+  s.aggressor = -1;
+  s.deadline = clock.now() + (s.street === 'turn' ? RIVER_MS : RUNOUT_MS);
+}
+
+/** One step of the runout: the next street, or the showdown once the river is out. */
+function runoutStep(s: PokerState, now: number) {
+  if (s.street === 'river') return showdown(s);
+  dealStreet(s);
+  s.deadline = now + (s.street === 'turn' ? RIVER_MS : RUNOUT_MS);
 }
 
 /** Splits seat contributions into pots: [{amount, eligible}], returning uncalled chips to their owner. */
@@ -398,17 +442,19 @@ function showdown(s: PokerState) {
     won,
     shown: shown.map((i) => ({ seat: i, hole: s.seats[i].hole, name: values.get(i)!.name, best: values.get(i)!.best })),
     mucked,
+    showMs: 0,
   };
+  s.result.showMs = showMs(s.result);
   for (const [i, amount] of won.entries()) if (amount > 0) push(s, { kind: 'win', by: i, amount, name: values.get(i)!.name });
-  finishHand(s, HAND_END_MS);
+  finishHand(s, s.result.showMs + HAND_END_MS);
 }
 
 function foldWin(s: PokerState, winner: number) {
   const amount = s.seats.reduce((a, p) => a + p.total, 0);
   const won = s.seats.map((_, i) => (i === winner ? amount : 0));
-  s.result = { hand: s.hand, uncontested: true, pots: [{ amount, eligible: [winner], winners: [winner] }], won, shown: [], mucked: [] };
+  s.result = { hand: s.hand, uncontested: true, pots: [{ amount, eligible: [winner], winners: [winner] }], won, shown: [], mucked: [], showMs: FOLD_SHOW_MS };
   push(s, { kind: 'win', by: winner, amount, name: null });
-  finishHand(s, FOLD_END_MS);
+  finishHand(s, FOLD_SHOW_MS + FOLD_END_MS);
 }
 
 function finishHand(s: PokerState, pauseMs: number) {
@@ -430,6 +476,7 @@ function finishHand(s: PokerState, pauseMs: number) {
   }
   const left = s.seats.filter((p) => !p.out);
   s.turn = -1;
+  s.runout = false;
   if (left.length <= 1) {
     if (left[0]) left[0].place = 1;
     s.street = 'over';
@@ -542,6 +589,7 @@ export const poker: GameModule<PokerState, PokerAction, PokerView> = {
       deck: [],
       board: [],
       street: 'preflop',
+      runout: false,
       turn: -1,
       currentBet: 0,
       minRaise: 20,
@@ -612,12 +660,13 @@ export const poker: GameModule<PokerState, PokerAction, PokerView> = {
   },
 
   nextTick(s) {
-    return s.street === 'handEnd' ? s.deadline : null;
+    return s.street === 'handEnd' || s.runout ? s.deadline : null;
   },
 
   tick(s, now, random) {
-    if (s.street !== 'handEnd' || s.deadline == null || now < s.deadline - 50) return { error: 'Too early' };
-    startHand(s, random);
+    if ((s.street !== 'handEnd' && !s.runout) || s.deadline == null || now < s.deadline - 50) return { error: 'Too early' };
+    if (s.runout) runoutStep(s, now);
+    else startHand(s, random);
     return { state: s };
   },
 
@@ -634,11 +683,12 @@ export const poker: GameModule<PokerState, PokerAction, PokerView> = {
         allIn: p.allIn,
         out: p.out,
         place: p.place,
-        hole: i === me && p.hole.length ? p.hole : (shown.get(i) ?? null),
+        hole: i === me && p.hole.length ? p.hole : (shown.get(i) ?? (s.runout && live(p) ? p.hole : null)),
         inHand: live(p),
       })),
       board: s.board,
       street: s.street,
+      runout: s.runout,
       turn: s.turn,
       button: s.button,
       sbSeat: s.sbSeat,
