@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, SETS, literature as L, setOf, teamOf, type LiteratureState } from './literature.ts';
+import { ALL_CARDS, NULL_SET, SETS, literature as L, setOf, teamOf, type LiteratureState } from './literature.ts';
 import { isError, type ActionReturn } from './types.ts';
 
 let seed = 7;
@@ -14,7 +14,7 @@ const err = (r: ActionReturn<LiteratureState>) => (isError(r) ? r.error : null);
 
 /** A hand-built 6-player game: the low ♥ set split across team 0, everything else spread so all seats have cards. */
 function mk(hands: string[][], players = P6): LiteratureState {
-  return { players, hands: hands.map((h) => [...h]), claimed: SETS.map(() => null), turn: 0, phase: { kind: 'play' }, log: [], seq: 0, over: false };
+  return { players, hands: hands.map((h) => [...h]), claimed: SETS.map(() => null), misclaim: 'other', turn: 0, phase: { kind: 'play' }, log: [], seq: 0, over: false };
 }
 const HANDS = [
   ['2h', '3h', '9c'],
@@ -104,6 +104,25 @@ describe('claiming', () => {
     if (e.kind === 'claim') expect(e.where['4h']).toBe(1);
     expect(s.phase).toMatchObject({ kind: 'pick', team: 1 });
   });
+  it('a wrong claim under the null-set rule: nobody gets the set, the other team picks who goes next', () => {
+    const g = mk(HANDS);
+    g.misclaim = 'null';
+    const s = ok(act(g, 0, lowH({ '2h': 'a', '3h': 'a', '4h': 'c', '5h': 'c', '6h': 'c', '7h': 'e' })));
+    const k = SETS.findIndex((x) => x.id === 'loh');
+    expect(s.claimed[k]).toBe(NULL_SET);
+    expect(s.log.at(-1)).toMatchObject({ kind: 'claim', ok: false, team: null });
+    expect(s.hands.flat().some((c) => setOf(c) === 'loh')).toBe(false);
+    expect(s.phase).toMatchObject({ kind: 'pick', team: 1 });
+    // A right claim still goes to the claimer's team.
+    const h = mk([['2h', '3h', '4h', '9c'], ['Tc'], ['5h', '6h'], ['Jc'], ['7h'], ['Qc']]);
+    h.misclaim = 'null';
+    expect(ok(act(h, 0, lowH({ '2h': 'a', '3h': 'a', '4h': 'a', '5h': 'c', '6h': 'c', '7h': 'e' }))).claimed[k]).toBe(0);
+  });
+  it('the host option picks the rule', () => {
+    expect(L.setup({ players: P6, options: {}, random: rnd }).misclaim).toBe('other');
+    expect(L.setup({ players: P6, options: { misclaim: 'null' }, random: rnd }).misclaim).toBe('null');
+    expect(L.view(L.setup({ players: P6, options: { misclaim: 'null' }, random: rnd }), 'a').misclaim).toBe('null');
+  });
   it('you must name a teammate for every card, and only for an open set', () => {
     expect(err(act(mk(HANDS), 0, lowH({ '2h': 'a', '3h': 'a', '4h': 'b', '5h': 'c', '6h': 'c', '7h': 'e' })))).toBe('Say which of your team holds each card');
     expect(err(act(mk(HANDS), 0, lowH({ '2h': 'a' })))).toBe('Say which of your team holds each card');
@@ -143,6 +162,24 @@ describe('the end', () => {
     const res = L.result(r)!;
     expect(res.winners.sort()).toEqual(['b', 'd', 'f']);
     expect(res.summary).toBe('Team Teal: 5 sets to 4');
+  });
+});
+
+describe('null sets at the end', () => {
+  it('count for nobody; more sets still wins', () => {
+    const s = mk([['2h', '3h', '4h', '5h', '6h', '7h'], ['9h'], [], [], [], []]);
+    s.misclaim = 'null';
+    s.claimed = SETS.map((x, k) => (x.id === 'loh' ? null : k === 1 ? NULL_SET : [2, 3, 5].includes(k) ? 1 : 0));
+    const r = ok(act(s, 0, { type: 'claim', set: 'loh', holders: { '2h': 'a', '3h': 'a', '4h': 'a', '5h': 'a', '6h': 'a', '7h': 'a' } }));
+    expect(r.over).toBe(true);
+    expect(L.result(r)).toMatchObject({ winners: ['a', 'c', 'e'], summary: 'Team Gold: 5 sets to 3 (1 null)' });
+  });
+  it('a tie is a draw', () => {
+    const s = mk([['2h', '3h', '4h', '5h', '6h', '7h'], ['9h'], [], [], [], []]);
+    s.misclaim = 'null';
+    s.claimed = SETS.map((x, k) => (x.id === 'loh' ? null : [1, 2, 3, 5].includes(k) ? 1 : 0));
+    const r = ok(act(s, 0, { type: 'claim', set: 'loh', holders: { '2h': 'a', '3h': 'a', '4h': 'c', '5h': 'a', '6h': 'a', '7h': 'a' } }));
+    expect(L.result(r)).toEqual({ winners: [], draw: true, summary: 'Tied 4–4 (1 null)' });
   });
 });
 

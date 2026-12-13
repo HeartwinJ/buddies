@@ -13,12 +13,13 @@ import { JOKER_BLACK, JOKER_RED, SUITS, SUIT_SYMBOL, cardLabel, shuffle, type Ca
  * - Ask a player on the other team who has cards for one card. You must hold a card of its set, and you
  *   can't ask for a card you hold. If they have it, it's yours and you ask again. If not, it's their turn.
  * - Claim a set by saying which teammate (or you) holds each of its six cards. Right, and your team gets it;
- *   any card wrong, and the other team gets it. Either way the six cards leave the game, and the team that
- *   got the set picks which of its players (with cards) goes next.
+ *   any card wrong, and the other team gets it (or, with the host's "null set" option, nobody does). Either
+ *   way the six cards leave the game, and the team that got the set (for a null set, the other team) picks
+ *   which of its players (with cards) goes next.
  *
  * A player with no cards can't ask, claim or be asked: when the turn comes to them, they hand it to a
  * teammate with cards. If a whole team runs out, the other team claims what's left. When all nine sets are
- * claimed, the team with five or more wins.
+ * claimed, the team with more sets wins (null sets count for nobody, so a tie is a draw).
  *
  * Hidden information: view() shows only your own hand. Asks, answers and claims are public. A claim also
  * shows where the six cards really were, since they're put down on the table.
@@ -57,14 +58,22 @@ export const sortLit = (cards: Card[]) => [...cards].sort((a, b) => ALL_CARDS.in
 export const teamOf = (seat: number): Team => (seat % 2) as Team;
 export const TEAM_NAME = ['Team Gold', 'Team Teal'] as const;
 
+/** A misclaimed set under the "null set" rule: out of the game, and nobody's. */
+export const NULL_SET = 'null';
+/** What a claimed set's slot holds: the team that got it, or NULL_SET. */
+export type SetOwner = Team | typeof NULL_SET;
+/** Host option: what a wrong claim does. 'other' = the other team gets the set; 'null' = nobody does. */
+export type Misclaim = 'other' | 'null';
+
 export type LiteratureLog =
   /** by asked from for `card`; got = they had it. */
   | { seq: number; kind: 'ask'; by: number; from: number; card: Card; got: boolean }
   /**
    * by claimed `set`, saying who held each card (`said`, seats). `where` is where each card really was.
-   * `team` got the set (the claimer's team when ok, the other team when not).
+   * `team` got the set (the claimer's team when ok, the other team when not), or null when a wrong claim
+   * made it a null set.
    */
-  | { seq: number; kind: 'claim'; by: number; set: SetId; said: Record<Card, number>; where: Record<Card, number>; ok: boolean; team: Team }
+  | { seq: number; kind: 'claim'; by: number; set: SetId; said: Record<Card, number>; where: Record<Card, number>; ok: boolean; team: Team | null }
   /** The turn went to `to`: chosen by `by` (null when there was only one choice), after a claim or because the player had no cards. */
   | { seq: number; kind: 'next'; by: number | null; to: number; reason: 'claim' | 'empty' };
 
@@ -74,8 +83,9 @@ export type LitPhase = { kind: 'play' } | { kind: 'pick'; team: Team; reason: 'c
 export interface LiteratureState {
   players: PlayerId[];
   hands: Card[][];
-  /** Per set (SETS order): the team that got it, or null. */
-  claimed: (Team | null)[];
+  /** Per set (SETS order): the team that got it, NULL_SET, or null while it's still open. */
+  claimed: (SetOwner | null)[];
+  misclaim: Misclaim;
   turn: number;
   phase: LitPhase;
   log: LiteratureLog[];
@@ -95,7 +105,9 @@ export interface LiteratureView {
   /** Your hand, in set order; null for spectators. */
   hand: Card[] | null;
   handCounts: number[];
-  claimed: (Team | null)[];
+  claimed: (SetOwner | null)[];
+  /** The room's misclaim rule. */
+  misclaim: Misclaim;
   turn: number;
   phase: LitPhase;
   log: LiteratureLog[];
@@ -202,11 +214,12 @@ function apply(s: LiteratureState, me: number, a: LiteratureAction): string | nu
     const where: Record<Card, number> = {};
     for (const c of set.cards) where[c] = s.hands.findIndex((h) => h.includes(c));
     const ok = set.cards.every((c) => where[c] === said[c]);
-    const team = (ok ? teamOf(me) : 1 - teamOf(me)) as Team;
-    s.claimed[k] = team;
+    const other = (1 - teamOf(me)) as Team;
+    const team: Team | null = ok ? teamOf(me) : s.misclaim === 'null' ? null : other;
+    s.claimed[k] = team ?? NULL_SET;
     s.hands = s.hands.map((h) => h.filter((c) => !set.cards.includes(c)));
     push(s, { kind: 'claim', by: me, set: set.id, said, where, ok, team });
-    handTo(s, team, 'claim', me);
+    handTo(s, team ?? other, 'claim', me);
     return null;
   }
   return 'Unknown action';
@@ -220,9 +233,21 @@ export const literature: GameModule<LiteratureState, LiteratureAction, Literatur
     icon: '📖',
     minPlayers: 4,
     maxPlayers: 8,
+    options: [
+      {
+        key: 'misclaim',
+        label: 'Misclaimed sets',
+        type: 'select',
+        choices: [
+          { value: 'other', label: 'Go to the other team' },
+          { value: 'null', label: 'Null set (nobody gets it)' },
+        ],
+        default: 'other',
+      },
+    ],
   },
 
-  setup({ players, random }) {
+  setup({ players, options, random }) {
     const deck = shuffle([...ALL_CARDS], random);
     const hands: Card[][] = players.map(() => []);
     // Each team gets 27 cards, dealt round its own players.
@@ -230,7 +255,7 @@ export const literature: GameModule<LiteratureState, LiteratureAction, Literatur
       const seats = players.map((_, i) => i).filter((i) => teamOf(i) === t);
       for (let k = 0; k < 27; k++) hands[seats[k % seats.length]].push(deck.pop()!);
     }
-    return { players: [...players], hands, claimed: SETS.map(() => null), turn: 0, phase: { kind: 'play' }, log: [], seq: 0, over: false };
+    return { players: [...players], hands, claimed: SETS.map(() => null), misclaim: options?.misclaim === 'null' ? 'null' : 'other', turn: 0, phase: { kind: 'play' }, log: [], seq: 0, over: false };
   },
 
   action(s, playerId, a) {
@@ -251,6 +276,7 @@ export const literature: GameModule<LiteratureState, LiteratureAction, Literatur
       hand: me >= 0 ? sortLit(s.hands[me]) : null,
       handCounts: s.hands.map((h) => h.length),
       claimed: s.claimed,
+      misclaim: s.misclaim,
       turn: s.turn,
       phase: s.phase,
       log: s.log,
@@ -262,8 +288,11 @@ export const literature: GameModule<LiteratureState, LiteratureAction, Literatur
   result(s): GameResult | null {
     if (!s.over) return null;
     const sets = [0, 1].map((t) => s.claimed.filter((c) => c === t).length);
+    const nulls = s.claimed.filter((c) => c === NULL_SET).length;
+    const tail = nulls ? ` (${nulls} null)` : '';
+    if (sets[0] === sets[1]) return { winners: [], draw: true, summary: `Tied ${sets[0]}–${sets[1]}${tail}` };
     const win: Team = sets[0] > sets[1] ? 0 : 1;
-    return { winners: seatsOf(s, win).map((i) => s.players[i]), summary: `${TEAM_NAME[win]}: ${sets[win]} sets to ${sets[1 - win]}` };
+    return { winners: seatsOf(s, win).map((i) => s.players[i]), summary: `${TEAM_NAME[win]}: ${sets[win]} sets to ${sets[1 - win]}${tail}` };
   },
 
   // Optional turn timer: out of time → claim a set you hold all of, or else a random legal ask; with nobody to ask, claim the set you hold most

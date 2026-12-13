@@ -18,7 +18,7 @@ const NAMES: Record<string, string> = { p1: 'Alice', p2: 'Bob', p3: 'Cara', p4: 
 const nameOf = (id: string) => NAMES[id] ?? '?';
 
 function game(hands: string[][]): LiteratureState {
-  return { players: P, hands: hands.map((h) => [...h]), claimed: SETS.map(() => null), turn: 0, phase: { kind: 'play' }, log: [], seq: 0, over: false };
+  return { players: P, hands: hands.map((h) => [...h]), claimed: SETS.map(() => null), misclaim: 'other', turn: 0, phase: { kind: 'play' }, log: [], seq: 0, over: false };
 }
 function act_(s: LiteratureState, seat: number, a: object) {
   const r = L.action(s, s.players[seat], a as never, () => 0.3);
@@ -109,6 +109,19 @@ describe('LiteratureGame', () => {
     expect(await screen.findByText('Misclaim — Your team gets it', undefined, { timeout: 2000 })).toBeInTheDocument();
     await wait(1900);
     expect(screen.getByRole('img', { name: 'Low ♥ (2–7): won by Team Teal' })).toBeInTheDocument();
+  });
+
+  it('under the null-set rule a misclaim gives the set to nobody', async () => {
+    let s = game(HANDS);
+    s.misclaim = 'null';
+    const { update } = mount(s, 'p2');
+    await wait(200);
+    s = act_(s, 0, { type: 'claim', set: 'loh', holders: { '2h': 'p1', '3h': 'p1', '4h': 'p1', '5h': 'p3', '6h': 'p3', '7h': 'p3' } });
+    update(s);
+    expect(await screen.findByText('Misclaim — null set, nobody gets it', undefined, { timeout: 2000 })).toBeInTheDocument();
+    await wait(1900);
+    expect(screen.getByRole('img', { name: 'Low ♥ (2–7): null set, nobody’s' })).toBeInTheDocument();
+    expect(screen.getByText(/1 null ·/)).toBeInTheDocument();
   });
 
   it('spectators see the hands as backs', async () => {
