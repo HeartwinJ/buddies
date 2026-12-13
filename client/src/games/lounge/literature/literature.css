@@ -1,0 +1,38 @@
+/* Literature touches on top of the lounge kit and the card room. Gold and teal are the two teams. */
+.lt { --lt-t0: #e9b95c; --lt-t1: #3fd4c4; }
+
+/* Team labels (plates, header, sheet). */
+.lt .lt-team { font-weight: 900; letter-spacing: 0.02em; }
+.lt .lt-team.t0 { color: var(--lt-t0); }
+.lt .lt-team.t1 { color: var(--lt-t1); }
+
+/* The nine sets in the middle of the felt. */
+.lg .lt-tile {
+  position: absolute; translate: -50% -50%; z-index: 4; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 10px; border: 1.5px dashed rgb(255 255 255 / 22%); background: rgb(0 0 0 / 22%);
+  color: var(--lg-dim); pointer-events: none; transition: background 0.4s, border-color 0.4s, box-shadow 0.4s, color 0.4s;
+}
+.lg .lt-tile b { font-size: 14px; font-weight: 800; white-space: nowrap; color: var(--lg-ink); }
+.lg .lt-tile span { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.lg .lt-tile.t0, .lg .lt-tile.t1 { border-style: solid; color: #10121a; }
+.lg .lt-tile.t0 { background: linear-gradient(170deg, #f3cd7d, #b9862f); border-color: #ffe2a6; box-shadow: 0 0 16px rgb(233 185 92 / 55%); }
+.lg .lt-tile.t1 { background: linear-gradient(170deg, #6be8da, #1d9488); border-color: #b5fff6; box-shadow: 0 0 16px rgb(63 212 196 / 55%); }
+.lg .lt-tile.t0 b, .lg .lt-tile.t1 b { color: #10121a; }
+
+/* Your panel. */
+.lt .lt-person .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 7px; }
+.lt .lg-act.on { border-color: var(--lg-cyan); box-shadow: 0 0 0 2px var(--lg-cyan), 0 0 14px rgb(89 242 255 / 45%); color: #fff; }
+.lt .lt-asks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.lt .lt-setname { font-size: 12px; font-weight: 800; color: var(--lg-dim); margin-right: 4px; white-space: nowrap; }
+.lt .lt-asks .pc.sel { transform: translateY(-5px); }
+.lt .lt-sets { gap: 6px; }
+.lt .lt-sets .lg-act { padding-inline: 10px; }
+.lt .lt-claim { display: flex; flex-wrap: wrap; gap: 6px 22px; justify-content: center; max-width: 760px; }
+.lt .lt-claimrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lt .lt-claimrow .lg-act { padding: 4px 10px; font-size: 13px; }
+.lt .lt-mine-tag { font-size: 13px; font-weight: 800; color: var(--lg-cyan); }
+
+/* The final sheet. */
+.lg .lt-sheet .lt-who { font-size: 11px; font-weight: 600; color: var(--lg-dim); }
+.lg .lt-sheet td.lt-won { text-align: left; max-width: 300px; white-space: normal; font-size: 13px; }

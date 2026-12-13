@@ -141,3 +141,8 @@ button.pc:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .pc, .pc.fresh { transition: none; animation: none; }
 }
+
+/* Jokers (Literature): a star with the word under it. */
+.pc-center.pc-joker { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(var(--pc-w) * 0.5); }
+.pc-center.pc-joker small { font: 900 calc(var(--pc-w) * 0.13) / 1 Georgia, serif; letter-spacing: 0.08em; margin-top: 2px; }
+.pc-sm .pc-center.pc-joker small { display: none; }

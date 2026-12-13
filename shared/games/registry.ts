@@ -19,6 +19,7 @@ import { hearts } from './hearts.ts';
 import { jigsaw } from './jigsaw.ts';
 import { letterdash } from './letterdash.ts';
 import { liarsdice } from './liarsdice.ts';
+import { literature } from './literature.ts';
 import { ludo } from './ludo.ts';
 import { mancala } from './mancala.ts';
 import { memory } from './memory.ts';
@@ -59,7 +60,7 @@ export const GAME_GROUPS: GameGroup[] = (
     },
     { id: 'arcade', label: 'Arcade', games: [trails, blastzone] },
     { id: 'board', label: 'Board & dice', games: [ludo, boomtown, snakes, yacht, liarsdice] },
-    { id: 'cards', label: 'Cards', games: [gofish, rummy, president, poker, crazyeights, hearts, blackjack, memory] },
+    { id: 'cards', label: 'Cards', games: [gofish, literature, rummy, president, poker, crazyeights, hearts, blackjack, memory] },
     {
       id: 'classics',
       label: 'Two-player classics',
