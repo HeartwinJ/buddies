@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { startTurnClock, turnClockOf, withTurnTimer } from './turntimer.ts';
-import { buildPots, clock, FOLD_END_MS, HAND_END_MS, optionsFor, poker, showOrder, type PokerState } from './poker.ts';
+import { buildPots, clock, FOLD_END_MS, FOLD_SHOW_MS, HAND_END_MS, optionsFor, poker, RIVER_MS, RUNOUT_MS, showMs, showOrder, SHOW_BASE_MS, SHOW_HAND_MS, SHOW_POT_MS, type PokerState } from './poker.ts';
 import { isError } from './types.ts';
 
 let seed = 17;
@@ -21,6 +21,13 @@ function rig(s: PokerState, holes: string[][], board: string[]) {
   holes.forEach((h, i) => (s.seats[i].hole = h));
   const [f1, f2, f3, t, r] = board;
   s.deck = ['2c', r, '2d', t, '2h', f3, f2, f1, '2s'];
+}
+/** Plays an all-in runout through to the showdown (a street per tick). */
+function runOut(s: PokerState) {
+  for (let g = 0; g < 6 && s.runout; g++) {
+    now = s.deadline! + 1;
+    poker.tick!(s, now, rnd);
+  }
 }
 /** Ends the current hand at once with everyone folding to the big blind, then deals the next. */
 function foldRound(s: PokerState) {
@@ -85,7 +92,7 @@ describe('setup, blinds, order (3 players)', () => {
     expect(v.seats[1].hole, 'folded-out hands stay hidden').toBeNull();
     expect(v.seats[2].hole).toBeNull();
     expect(chipsTotal(s), 'chips conserved after the hand').toBe(3000);
-    expect(s.deadline).toBe(now + FOLD_END_MS);
+    expect(s.deadline).toBe(now + FOLD_SHOW_MS + FOLD_END_MS);
     now = s.deadline! + 1;
     poker.tick!(s, now, rnd);
     expect([s.hand, s.button, s.sbSeat, s.bbSeat], 'button and blinds move').toEqual([2, 0, 1, 2]);
@@ -143,8 +150,9 @@ describe('showdown, split pot with odd chip', () => {
     for (let k = 0; k < 3; k++) for (let t = 0; t < 3 && s.street !== 'handEnd'; t++) act(s, s.turn, { type: 'check' });
     expect(s.street, 'showdown after the river').toBe('handEnd');
     expect(s.board).toHaveLength(5);
-    expect(s.deadline).toBe(now + HAND_END_MS);
     const r = s.result!;
+    expect(r.showMs, 'two hands shown, one pot').toBe(SHOW_BASE_MS + 2 * SHOW_HAND_MS + SHOW_POT_MS);
+    expect(s.deadline, 'the showdown sequence is added to the pause').toBe(now + r.showMs + HAND_END_MS);
     expect(r.pots.map((p) => p.amount), 'one pot of 123').toEqual([123]);
     expect(r.pots[0].winners, 'two broadway straights split').toEqual([0, 1]);
     expect([r.won[0], r.won[1]], 'odd chip to the first winner left of the button').toEqual([62, 61]);
@@ -276,6 +284,10 @@ describe('dead button', () => {
       let lastBb = -1;
       let bad = '';
       for (let steps = 0; steps < 20000 && s.street !== 'over' && !bad; steps++) {
+        if (s.runout) {
+          runOut(s);
+          continue;
+        }
         if (s.street === 'handEnd') {
           now = s.deadline! + 1;
           poker.tick!(s, now, rnd);
@@ -366,10 +378,32 @@ describe('all-in raising rules', () => {
     must(s, 2, { type: 'allin' }, 'button all-in for 80 (a full raise of 40)');
     expect(poker.view(s, 'p0').options, 'full raise reopens; min re-raise to 120').toMatchObject({ canRaise: true, minTo: 120 });
   });
-  it('everyone all-in: board runs out', () => {
+  it('everyone all-in: hands go face up and the board runs out a street per tick', () => {
     const s = mk(2);
     must(s, 1, { type: 'allin' }, 'button shoves');
+    const before = now;
     must(s, 0, { type: 'call' }, 'big blind calls');
+    expect(s.runout).toBe(true);
+    expect(s.board, 'cards up first, no board yet').toHaveLength(0);
+    expect(s.deadline).toBe(before + RUNOUT_MS);
+    expect(poker.nextTick!(s)).toBe(s.deadline);
+    const v = poker.view(s, 'p0');
+    expect(v.runout).toBe(true);
+    expect(v.seats[1].hole, 'the other hand is face up').toEqual(s.seats[1].hole);
+    expect(poker.view(s, 'p9').seats[0].hole, 'spectators see both too').toEqual(s.seats[0].hole);
+    expect(v.options, 'nobody acts during the runout').toBeNull();
+    expect(errOf(act(s, 0, { type: 'check' }))).toBe('Not your turn');
+    expect(errOf(poker.tick!(s, s.deadline! - 100, rnd))).toBe('Too early');
+    const boards: number[] = [];
+    const pauses: number[] = [];
+    while (s.runout) {
+      now = s.deadline!;
+      poker.tick!(s, now, rnd);
+      boards.push(s.board.length);
+      if (s.runout) pauses.push(s.deadline! - now);
+    }
+    expect(boards, 'flop, turn, river, then the showdown').toEqual([3, 4, 5, 5]);
+    expect(pauses, 'a longer pause before the river').toEqual([RUNOUT_MS, RIVER_MS, RUNOUT_MS]);
     expect(s.board, 'board run out to showdown').toHaveLength(5);
     expect(['over', 'handEnd']).toContain(s.street);
     expect(s.seats[0].chips + s.seats[1].chips, 'chips conserved').toBe(2000);
@@ -384,6 +418,7 @@ describe('elimination and game end', () => {
     must(s, 2, { type: 'fold' }, 'fold');
     must(s, 0, { type: 'allin' }, 'SB all-in');
     must(s, 1, { type: 'allin' }, 'BB calls all-in');
+    runOut(s);
     expect(s.seats[1].out, 'busted player is out in 3rd').toBe(true);
     expect(s.seats[1].place).toBe(3);
     expect(s.street, 'game continues with two players').toBe('handEnd');
@@ -393,7 +428,7 @@ describe('elimination and game end', () => {
     expect(s.seats[1].hole).toHaveLength(0);
     expect(s.sbSeat, 'heads-up after elimination').toBe(s.button);
     for (let guard = 0; guard < 500 && s.street !== 'over'; guard++) {
-      if (s.street === 'handEnd') {
+      if (s.street === 'handEnd' || s.runout) {
         now = s.deadline! + 1;
         poker.tick!(s, now, rnd);
         continue;
@@ -444,7 +479,7 @@ describe('random games', () => {
       const total = 500 * count;
       let bad = '';
       for (let steps = 0; steps < 20000 && s.street !== 'over'; steps++) {
-        if (s.street === 'handEnd') {
+        if (s.street === 'handEnd' || s.runout) {
           now = s.deadline! + 1;
           poker.tick!(s, now, rnd);
           continue;
@@ -600,7 +635,7 @@ describe('action validation and timing', () => {
     expect(s.log[s.log.length - 1].seq).toBe(s.seq);
     expect(s.seq).toBeGreaterThan(60);
   });
-  it('both blinds short all-in: board runs out immediately', () => {
+  it('both blinds short all-in: the board runs out without any betting', () => {
     const s = mk(2);
     // Next hand: give both players tiny stacks so posting blinds puts them all-in.
     act(s, 1, { type: 'fold' });
@@ -608,7 +643,17 @@ describe('action validation and timing', () => {
     s.seats[1].chips = 5;
     now = s.deadline! + 1;
     poker.tick!(s, now, rnd);
+    expect(s.runout).toBe(true);
+    expect(s.turn).toBe(-1);
+    runOut(s);
     expect(['handEnd', 'over']).toContain(s.street);
     expect(s.board).toHaveLength(5);
+  });
+  it('showMs: a fold win is short; a showdown grows with hands shown and pots', () => {
+    expect(showMs({ uncontested: true, shown: [], pots: [{ amount: 1, eligible: [0], winners: [0] }] })).toBe(FOLD_SHOW_MS);
+    const hand = { seat: 0, hole: [], name: '', best: [] };
+    expect(showMs({ uncontested: false, shown: [hand, hand, hand], pots: [{ amount: 1, eligible: [], winners: [] }, { amount: 1, eligible: [], winners: [] }] })).toBe(
+      SHOW_BASE_MS + 3 * SHOW_HAND_MS + 2 * SHOW_POT_MS,
+    );
   });
 });
