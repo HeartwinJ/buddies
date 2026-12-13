@@ -1,5 +1,5 @@
 /**
- * The lounge tables' synthesized sound (Blackjack, later Poker): chips, cards, table knocks, stings, and a
+ * The lounge tables' synthesized sound (Blackjack, Poker, Liar's Dice): chips, cards, dice, table knocks, stings, and a
  * quiet lounge ambience. Generated with WebAudio on the shared bus (the global mute applies); no files.
  */
 import { audioBus, isMuted } from '../../sound.ts';
@@ -93,6 +93,36 @@ export const lsfx = {
     run((b) => {
       tone(b, 60, 0, 0.15, { to: 45, gain: 0.45, attack: 0.005, wet: 0.02 });
       tone(b, 55, 0.2, 0.17, { to: 42, gain: 0.3, attack: 0.005, wet: 0.02 });
+    }),
+  // ---- dice (Liar's Dice) ----
+  /** Dice rattling in a leather cup, then the cup slammed down. */
+  rattle: () =>
+    run((b) => {
+      for (let i = 0; i < 16; i++) {
+        const t = i * 0.032 + Math.random() * 0.012;
+        noise(b, t, 0.025, { freq: 1500 + Math.random() * 1400, q: 4, gain: 0.12, attack: 0.002, wet: 0.05 });
+        tone(b, 700 + Math.random() * 500, t, 0.03, { type: 'triangle', gain: 0.03, attack: 0.002, wet: 0.05 });
+      }
+      tone(b, 110, 0.58, 0.12, { to: 70, gain: 0.35, attack: 0.003, wet: 0.05 });
+      noise(b, 0.58, 0.07, { type: 'lowpass', freq: 700, q: 0.8, gain: 0.25, attack: 0.002, wet: 0.05 });
+    }),
+  /** A cup lifted off its dice. */
+  lift: () =>
+    run((b) => {
+      noise(b, 0, 0.18, { freq: 500, to: 1400, q: 0.7, gain: 0.09, attack: 0.03, wet: 0.15 });
+      tone(b, 260, 0, 0.12, { to: 340, type: 'triangle', gain: 0.04, attack: 0.01, wet: 0.2 });
+    }),
+  /** One more die counted (pitch climbs with the count). */
+  tick: (n = 1) =>
+    run((b) => {
+      const f = 520 * 2 ** (Math.min(n, 18) / 12);
+      tone(b, f, 0, 0.16, { type: 'triangle', gain: 0.07, attack: 0.003, wet: 0.25 });
+      tone(b, f * 2, 0, 0.08, { gain: 0.02, attack: 0.003, wet: 0.25 });
+    }),
+  /** A die rolling off the table. */
+  roll: () =>
+    run((b) => {
+      for (let i = 0; i < 6; i++) noise(b, i * 0.07 + i * i * 0.008, 0.03, { freq: 2200 - i * 180, q: 3, gain: 0.14 - i * 0.018, attack: 0.002, wet: 0.1 });
     }),
 };
 

@@ -1,0 +1,95 @@
+/* Liar's Dice touches on top of the lounge kit (lounge.css): ivory dice, leather cups, the bid plaque. */
+.ld2 .ld2-rule { padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--lg-gold); border: 1px solid rgb(233 185 92 / 45%); }
+
+/* ---------- dice ---------- */
+.ld2 .ld2-die {
+  --d: 40px;
+  display: inline-grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center; flex: none; vertical-align: middle;
+  width: var(--d); height: var(--d); padding: calc(var(--d) * 0.13); border-radius: calc(var(--d) * 0.22);
+  background: linear-gradient(150deg, #fbf8f0, #d9d3c4); color: #17141c;
+  box-shadow: inset 0 calc(var(--d) * -0.07) 0 rgb(0 0 0 / 16%), 0 2px 5px rgb(0 0 0 / 45%);
+  transition: filter 0.4s, box-shadow 0.4s, transform 0.4s;
+}
+.ld2 .ld2-die i { width: calc(var(--d) * 0.19); height: calc(var(--d) * 0.19); border-radius: 50%; }
+.ld2 .ld2-die i.on { background: currentColor; box-shadow: inset 0 1px 1px rgb(0 0 0 / 50%); }
+.ld2 .ld2-die.blank { background: linear-gradient(150deg, #8e897f, #5f5a52); }
+.ld2 .ld2-die.hit { animation: ld2-light 0.35s var(--k, 0s) both; box-shadow: 0 0 0 2px var(--lg-gold), 0 0 16px rgb(233 185 92 / 85%), 0 2px 5px rgb(0 0 0 / 45%); }
+.ld2 .ld2-die.wild { animation: ld2-light 0.35s var(--k, 0s) both; box-shadow: 0 0 0 2px var(--lg-cyan), 0 0 16px rgb(89 242 255 / 75%), 0 2px 5px rgb(0 0 0 / 45%); }
+.ld2 .ld2-die.miss { filter: brightness(0.45) saturate(0.5); }
+@keyframes ld2-light { from { transform: scale(1); } 50% { transform: scale(1.22); } to { transform: scale(1); } }
+
+.ld2 .ld2-at { left: 0; top: 0; translate: -50% -50%; z-index: 8; line-height: 0; }
+
+/* ---------- cups (seen from above: a leather cup upside down on the felt) ---------- */
+.ld2 .ld2-cup {
+  left: 0; top: 0; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #8a4a2c, #4f2414 58%, #2c120a);
+  box-shadow: 0 10px 18px rgb(0 0 0 / 55%), inset 0 0 0 4px #3a1a0d, inset 0 2px 0 6px rgb(255 220 180 / 10%);
+}
+.ld2 .ld2-cup::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 1.5px dashed rgb(233 185 92 / 45%); }
+.ld2 .ld2-cup i { position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #6d3520, #3a1a0d); box-shadow: inset 0 1px 2px rgb(0 0 0 / 60%); }
+.ld2 .ld2-cup.mine { box-shadow: 0 6px 12px rgb(0 0 0 / 50%), inset 0 0 0 4px #3a1a0d; }
+.ld2 .ld2-cup.shake { animation: ld2-shake 0.6s ease-in-out; }
+@keyframes ld2-shake {
+  0% { translate: 0 0; }
+  12% { translate: -7px -5px; }
+  25% { translate: 7px -2px; }
+  37% { translate: -6px 4px; }
+  50% { translate: 6px -4px; }
+  62% { translate: -4px 3px; }
+  75% { translate: 3px -6px; }
+  90% { translate: 0 2px; }
+  100% { translate: 0 0; }
+}
+
+/* ---------- plaque ---------- */
+.ld2 .ld2-plaque-at { translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 6; }
+.ld2 .ld2-plaque {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 170px; padding: 10px 18px 12px; border-radius: 16px;
+  background: rgb(8 6 11 / 72%); border: 1.5px solid rgb(233 185 92 / 45%); box-shadow: 0 0 24px rgb(0 0 0 / 50%), inset 0 0 18px rgb(233 185 92 / 8%);
+  transition: border-color 0.4s, box-shadow 0.4s;
+}
+.ld2 .ld2-pl-by, .ld2 .ld2-pl-label { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lg-dim); }
+.ld2 .ld2-pl-bid { display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; color: var(--lg-dim); }
+.ld2 .ld2-pl-bid b { font: italic 800 34px/1 Georgia, 'Times New Roman', serif; color: #fff; text-shadow: 0 0 12px rgb(233 185 92 / 60%); }
+.ld2 .ld2-pl-bid.big b { font-size: 52px; }
+.ld2 .ld2-pl-open { font: italic 800 26px/1.2 Georgia, 'Times New Roman', serif; color: #fff; }
+.ld2 .ld2-pl-count { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.ld2 .ld2-pl-count b { display: inline-block; font: 900 40px/1 system-ui, sans-serif; color: var(--lg-cyan); text-shadow: 0 0 14px rgb(89 242 255 / 60%); font-variant-numeric: tabular-nums; }
+.ld2 .ld2-plaque.good { border-color: var(--lg-gold); box-shadow: 0 0 30px rgb(233 185 92 / 45%); }
+.ld2 .ld2-plaque.good .ld2-pl-count b { color: var(--lg-gold); text-shadow: 0 0 14px rgb(233 185 92 / 70%); }
+.ld2 .ld2-plaque.bad { border-color: var(--lg-pink); box-shadow: 0 0 30px rgb(255 79 163 / 45%); }
+.ld2 .ld2-plaque.bad .ld2-pl-count b { color: var(--lg-pink); text-shadow: 0 0 14px rgb(255 79 163 / 70%); }
+.ld2 .ld2-history { list-style: none; margin: 0; padding: 0; display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 300px; }
+.ld2 .ld2-history li {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  background: rgb(0 0 0 / 55%); color: var(--lg-dim); font-variant-numeric: tabular-nums; opacity: 0.85;
+}
+.ld2 .ld2-history li > i { width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
+
+/* ---------- plates, bubbles ---------- */
+.ld2 .ld2-left { display: inline-flex; gap: 3px; padding-top: 2px; }
+.ld2 .ld2-left i { width: 8px; height: 8px; border-radius: 2px; background: rgb(255 255 255 / 14%); }
+.ld2 .ld2-left i.on { background: #f1ede4; box-shadow: 0 0 4px rgb(255 255 255 / 30%); }
+.ld2 .ld2-bub { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ---------- your panel ---------- */
+.ld2 .ld2-mydice { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center; }
+.ld2 .ld2-faces { gap: 6px; }
+.ld2 .ld2-face {
+  padding: 5px; border-radius: 12px; border: 1.5px solid #3e3449; background: #201a29; cursor: pointer; line-height: 0; transition: transform 0.1s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+.ld2 .ld2-face.sel { border-color: var(--lg-cyan); box-shadow: 0 0 0 3px rgb(89 242 255 / 20%), 0 0 16px rgb(89 242 255 / 35%); }
+.ld2 .ld2-face:not(:disabled):active { transform: scale(0.92); }
+.ld2 .ld2-face:disabled { opacity: 0.3; cursor: default; }
+.ld2 .ld2-step { min-width: 48px; font-size: 22px; padding: 4px 12px; }
+.ld2 .ld2-qty { display: inline-flex; align-items: center; gap: 8px; min-width: 96px; justify-content: center; font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .ld2 .ld2-faces .ld2-face { flex: 0 0 auto; }
+  .ld2 .ld2-step { flex: 0 0 auto; }
+}
+
+/* Phones: a narrower plaque so the side cups keep clear. */
+.ld2.portrait .ld2-plaque { min-width: 140px; padding: 8px 14px 10px; }
+.ld2.portrait .ld2-pl-bid.big b { font-size: 44px; }
+.ld2.portrait .ld2-history { max-width: 190px; }
