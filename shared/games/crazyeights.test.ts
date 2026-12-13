@@ -41,6 +41,10 @@ describe('setup', () => {
     const s3 = crazyeights.setup({ players: [A, B, C], options: {}, random: rnd });
     expect(s3.hands.map((h) => h.length)).toEqual([5, 5, 5]);
   });
+  it('the log marks where each round starts', () => {
+    const s = crazyeights.setup({ players: [A, B], options: {}, random: rnd });
+    expect(s.log).toEqual([{ seq: 1, kind: 'round', round: 1 }]);
+  });
   it('reads options', () => {
     const s = crazyeights.setup({ players: [A, B], options: { draw: 'one', target: 100 }, random: rnd });
     expect(s.rules).toEqual({ draw: 'one', target: 100 });
