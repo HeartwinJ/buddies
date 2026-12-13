@@ -1169,7 +1169,7 @@ export function Standings({ v, me, who, onClose, hostRef }: { v: BView; me: stri
           {order.map((p) => {
             const place = ranked.indexOf(p);
             const w = v.worth[p.id] ?? 0;
-            const h = p.bankrupt ? 26 : 32 + (w / max) * 44; // tall enough for the medal and the amount
+            const h = p.bankrupt ? 26 : 30 + (w / max) * 34; // tall enough for the medal and the amount
             return (
               <div key={p.id} className={`col${p.bankrupt ? ' out' : ''}`} style={{ ['--pc' as string]: who(p.id).color }}>
                 <Token who={who(p.id)} size="md" />
