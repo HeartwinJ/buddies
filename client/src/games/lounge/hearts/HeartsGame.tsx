@@ -195,7 +195,8 @@ export default function HeartsGame({ view: v, room, me, send, nameOf }: GameProp
       banner(`${hp}endb`, endM, 1300, { title: `Hand ${H}`, sub: low === 0 ? `Clean: ${clean.map(who).join(', ')}` : `Fewest points: ${clean.map(who).join(', ')}`, tone: 'cyan' });
     }
   }
-  const sheet = !!endM && tl.past(endM);
+  // The sheet comes up once the banner has had its moment.
+  const sheet = !!endM && tl.past(tl.follow(`${hp}end:sheet`, endM, 1300));
   const best = Math.min(...v.scores);
   const winners = v.players.map((_, i) => i).filter((i) => v.scores[i] === best);
   const gameOver = over && sheet ? tl.at('g:over', 300, 1500, lsfx.sting) : null;
@@ -285,7 +286,7 @@ export default function HeartsGame({ view: v, room, me, send, nameOf }: GameProp
           <AmbienceToggle on={ambience} onToggle={toggleAmbience} />
         </div>
 
-        <LoungeStage w={L.w} h={L.h} width={width} maxHeight={typeof window === 'undefined' ? 600 : portrait ? Math.max(400, window.innerHeight - 400) : Math.max(280, window.innerHeight - 430)} label="Hearts table">
+        <LoungeStage w={L.w} h={L.h} width={width} maxHeight={typeof window === 'undefined' ? 600 : portrait ? Math.max(400, window.innerHeight - 400) : Math.max(280, window.innerHeight - 410)} label="Hearts table">
           <div className="lg-table" style={{ ...L.table, borderRadius: '50%' }} aria-hidden>
             <div className="lg-rail" />
             <div className="lg-felt" />

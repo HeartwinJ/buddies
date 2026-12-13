@@ -37,7 +37,7 @@ export interface RingLayout {
 export function ringLayout(n: number, bottom: number, portrait: boolean, play = { rx: 1, ry: 1 }): RingLayout {
   const P = portrait
     ? { w: 600, h: 720, table: { left: 40, top: 56, width: 520, height: 608 }, rx: 282, ry: 322, cardW: 54, backW: 30, playR: { x: 84, y: 92 }, reach: { x: 92, y: 66 } }
-    : { w: 1000, h: 600, table: { left: 60, top: 70, width: 880, height: 450 }, rx: 452, ry: 252, cardW: 62, backW: 34, playR: { x: 112, y: 84 }, reach: { x: 118, y: 74 } };
+    : { w: 1000, h: 560, table: { left: 60, top: 64, width: 880, height: 420 }, rx: 452, ry: 236, cardW: 62, backW: 34, playR: { x: 112, y: 80 }, reach: { x: 118, y: 70 } };
   const centre = { x: P.table.left + P.table.width / 2, y: P.table.top + P.table.height / 2 };
   const seats: RingSeat[] = [];
   const count = Math.max(1, n);

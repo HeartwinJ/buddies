@@ -65,7 +65,9 @@ export type PresLog =
   | { seq: number; kind: 'pass'; by: number }
   /** `clear` is set when a 2 or a bomb ended the trick early. */
   | { seq: number; kind: 'trick'; by: number; clear?: 'two' | 'bomb' }
-  | { seq: number; kind: 'out'; by: number; place: number };
+  | { seq: number; kind: 'out'; by: number; place: number }
+  /** A new round was dealt (marks where its entries start). */
+  | { seq: number; kind: 'round'; round: number };
 
 /** Optional house rules. */
 export interface PresRules {
@@ -150,6 +152,7 @@ function best(hand: Card[], count: number): Card[] {
 
 function startRound(s: PresState, random: () => number, now: number) {
   s.round++;
+  push(s, { kind: 'round', round: s.round });
   const n = s.players.length;
   const deck = shuffledDeck(random);
   s.hands = deal(deck, n, 'all');
