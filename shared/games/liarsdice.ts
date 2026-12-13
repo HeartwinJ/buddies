@@ -16,12 +16,36 @@ import type { GameModule, GameResult, PlayerId } from './types.ts';
  * - "Spot on" (off by default): instead of raising or calling Liar, claim the bid is exactly right. If it is,
  *   you win back a lost die (up to 5); if not, you lose a die.
  *
+ * The reveal's deadline leaves time for the table to lift the cups one by one (revealMs).
+ *
  * Hidden information: view() shows only your own dice while bidding; everyone's dice appear only in the
  * reveal after a call.
  */
 
 export const START_DICE = 5;
-export const REVEAL_MS = 9_000;
+
+// The reveal is paced on the table (the cups come up one by one, then the verdict); the next round waits for it.
+/** The call: "Liar!" / "Spot on!" before the first cup comes up. */
+export const CALL_MS = 1400;
+/** Each cup lifted and its dice counted. */
+export const CUP_MS = 750;
+/** The count against the bid, and who was right. */
+export const VERDICT_MS = 1700;
+/** A die taken away (or given back). */
+export const LOSE_MS = 1100;
+/** Someone is out. */
+export const OUT_MS = 1400;
+/** Time to take it in before the next round starts by itself. */
+export const READ_MS = 4000;
+
+/** How long the table takes to show a reveal. */
+export function revealShowMs(r: Reveal): number {
+  const cups = r.dice.filter((d) => d.length > 0).length;
+  return CALL_MS + cups * CUP_MS + VERDICT_MS + (r.loser != null || r.gainer != null ? LOSE_MS : 0) + (r.eliminated ? OUT_MS : 0);
+}
+
+/** From the call to the next round starting by itself. */
+export const revealMs = (r: Reveal) => revealShowMs(r) + READ_MS;
 
 /** Deadlines need wall-clock time inside action(); tests may replace `clock.now`. */
 export const clock = { now: () => Date.now() };
@@ -36,6 +60,8 @@ export interface BidEntry extends Bid {
 }
 
 export interface Reveal {
+  /** The round it ended. */
+  round: number;
   kind: 'liar' | 'spot';
   /** Who called. */
   caller: number;
@@ -185,6 +211,7 @@ function call(s: LiarsState, me: number, spot: boolean) {
   } else loser = actual >= bid.qty ? me : bid.by;
   push(s, { kind: 'call', by: me, spot });
   s.reveal = {
+    round: s.round,
     kind: spot ? 'spot' : 'liar',
     caller: me,
     bidder: bid.by,
@@ -211,7 +238,7 @@ function call(s: LiarsState, me: number, spot: boolean) {
     return;
   }
   s.phase = 'reveal';
-  s.deadline = clock.now() + REVEAL_MS;
+  s.deadline = clock.now() + revealMs(s.reveal);
   s.ready = s.players.map(() => false);
 }
 

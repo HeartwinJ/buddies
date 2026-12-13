@@ -1,5 +1,5 @@
 /**
- * The lounge kit: table furniture shared by the casino games (Blackjack now, Poker next). Everything on the
+ * The lounge kit: table furniture shared by the lounge games (Blackjack, Poker, Liar's Dice). Everything on the
  * table lives in a fixed design space (e.g. 1000 × 600) that is scaled to fit, so cards and chips can fly
  * between known points: positions are Motion x/y values in design pixels.
  */

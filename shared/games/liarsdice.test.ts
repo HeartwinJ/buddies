@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { startTurnClock, turnClockOf, withTurnTimer } from './turntimer.ts';
-import { REVEAL_MS, autoMove, bidError, clock, countFor, liarsdice, minQty, type LiarsState } from './liarsdice.ts';
+import { autoMove, revealMs, bidError, clock, countFor, liarsdice, minQty, type LiarsState } from './liarsdice.ts';
 import { isError, type ActionReturn } from './types.ts';
 
 let seed = 11;
@@ -111,7 +111,9 @@ describe('actions', () => {
     expect(s.reveal).toMatchObject({ kind: 'liar', caller: 1, bidder: 0, actual: 3, loser: 1, eliminated: false });
     expect(s.dice[1]).toHaveLength(2);
     expect(s.turn).toBe(1);
-    expect(s.deadline).toBe(now + REVEAL_MS);
+    expect(s.deadline).toBe(now + revealMs(s.reveal!));
+    expect(revealMs(s.reveal!)).toBe(1400 + 2 * 750 + 1700 + 1100 + 4000);
+    expect(s.reveal!.round).toBe(1);
     expect(errOf(act(s, A, { type: 'bid', qty: 1, face: 2 }))).toMatch(/Not bidding/);
     expect(errOf(act(s, A, { type: 'liar' }))).toMatch(/Not bidding/);
   });
@@ -147,10 +149,10 @@ describe('actions', () => {
     act(s, B, { type: 'liar' });
     expect(liarsdice.nextTick!(s)).toBe(s.deadline);
     expect(isError(liarsdice.tick!(s, now, rnd))).toBe(true);
-    expect(isError(liarsdice.tick!(s, now + REVEAL_MS, rnd))).toBe(false);
+    expect(isError(liarsdice.tick!(s, s.deadline!, rnd))).toBe(false);
     expect(s.phase).toBe('bid');
     expect(liarsdice.nextTick!(s)).toBeNull();
-    expect(isError(liarsdice.tick!(s, now + 2 * REVEAL_MS, rnd))).toBe(true);
+    expect(isError(liarsdice.tick!(s, now + 60_000, rnd))).toBe(true);
   });
 
   it('an eliminated loser is skipped as the next opener', () => {
@@ -159,7 +161,7 @@ describe('actions', () => {
     act(s, B, { type: 'liar' });
     expect(s.reveal).toMatchObject({ loser: 0, eliminated: true });
     expect(s.out).toEqual([0]);
-    liarsdice.tick!(s, now + REVEAL_MS, rnd);
+    liarsdice.tick!(s, s.deadline!, rnd);
     expect(s.turn).toBe(1);
   });
 
@@ -227,7 +229,7 @@ describe('view hides dice', () => {
     act(s, A, { type: 'bid', qty: 1, face: 6 });
     act(s, B, { type: 'liar' });
     expect(liarsdice.view(s, C).reveal?.dice).toEqual([[6, 2, 4], [5, 5], [3]]);
-    liarsdice.tick!(s, now + REVEAL_MS, rnd);
+    liarsdice.tick!(s, s.deadline!, rnd);
     const v = liarsdice.view(s, C);
     // New dice for this round aren't in the old reveal.
     expect(v.reveal?.dice).toEqual([[6, 2, 4], [5, 5], [3]]);
