@@ -125,6 +125,18 @@ describe('CodewordsGame: teams', () => {
     expect(send).toHaveBeenLastCalledWith({ type: 'guess', cell: 0 });
   });
 
+  it('after a right guess, guessers can end guessing', async () => {
+    const s = started() as TeamsState;
+    act_(s, giverNow(s)!, { type: 'clue', word: 'Sea', count: 2 });
+    const guesser = guessersNow(s)[0];
+    act_(s, guesser, { type: 'guess', cell: s.key.indexOf(s.turn) });
+    const { send } = mount(s, guesser);
+    const end = screen.getByRole('button', { name: 'End guessing' });
+    expect(end).toBeEnabled();
+    fireEvent.click(end);
+    expect(send).toHaveBeenCalledWith({ type: 'pass' });
+  });
+
   it('a wrong card flips with a sting and goes in the clue log', async () => {
     const s = started() as TeamsState;
     act_(s, giverNow(s)!, { type: 'clue', word: 'Sea', count: 2 });

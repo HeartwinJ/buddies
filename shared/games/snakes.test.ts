@@ -390,6 +390,19 @@ describe('random boards', () => {
   it('different seed → different board', () => {
     expect(randomBoard('abc')).not.toEqual(randomBoard('abd'));
   });
+  it('falls back to the classic board when no fair layout can be generated', () => {
+    // With Math.imul pinned to 0 the PRNG returns 0 forever: every candidate is the same blocked
+    // 1→11 ladder, so all 500 attempts come up short.
+    // (A plain override rather than a spy: the generator calls it about a million times.)
+    const imul = Math.imul;
+    Math.imul = () => 0;
+    try {
+      expect(seededRandom('x')()).toBe(0);
+      expect(randomBoard('stuck')).toBe(CLASSIC);
+    } finally {
+      Math.imul = imul;
+    }
+  });
   it('seededRandom is deterministic and in [0, 1)', () => {
     const a = seededRandom('x'),
       b = seededRandom('x');

@@ -132,3 +132,155 @@ describe('LiteratureGame', () => {
     expect(screen.queryByRole('group', { name: 'Your hand' })).toBeNull();
   });
 });
+
+const LOH = SETS.findIndex((x) => x.id === 'loh');
+const HOLDERS = { '2h': 'p1', '3h': 'p1', '4h': 'p1', '5h': 'p3', '6h': 'p3', '7h': 'p3' };
+/** Everything claimed but Low ♥ (Alice holds 2–4♥, Cara 5–7♥); `owners` for the other eight sets. */
+function endgame(owners: (0 | 1 | 'null')[]): LiteratureState {
+  const s = game([['2h', '3h', '4h'], [], ['5h', '6h', '7h'], []]);
+  let j = 0;
+  s.claimed = SETS.map((_, k) => (k === LOH ? null : owners[j++])) as never;
+  return s;
+}
+async function until(done: () => boolean, tries = 16) {
+  for (let k = 0; k < tries && !done(); k++) {
+    const b = screen.queryByRole('button', { name: /Tap to skip/ });
+    if (b) fireEvent.click(b);
+    await wait(400);
+  }
+}
+
+describe('LiteratureGame — turns, picks and the end', () => {
+  it('walks the ask prompts: set, card, person; switches to claiming and back', async () => {
+    const { send } = mount(game(HANDS));
+    await wait(200);
+    expect(screen.getByText('Your turn — tap a card in your hand to pick its set')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'two of hearts' }));
+    expect(screen.getByText('Which card of Low ♥ do you want?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'six of hearts' }));
+    expect(screen.getByText('Who do you want to ask for the 6♥?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'six of hearts' })); // tap again: dropped
+    expect(screen.getByText('Which card of Low ♥ do you want?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'three of hearts' })); // same set again: unpicked
+    expect(screen.getByText('Your turn — tap a card in your hand to pick its set')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Claim a set' }));
+    expect(screen.getByText('Pick a set to claim')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for a card' }));
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a failed ask: “No”, and the turn passes', async () => {
+    let s = game(HANDS);
+    const { update } = mount(s, 'p3');
+    await wait(200);
+    expect(screen.getByText('Alice is asking…')).toBeInTheDocument();
+    s = act_(s, 0, { type: 'ask', target: 'p4', card: '5h' });
+    update(s);
+    expect(await screen.findByText('Dan, got the 5♥?', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(await screen.findByText('No', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('after a good ask you go again', async () => {
+    let s = game([['2h', '9s', 'Xr'], ['5h', '8c'], ['6h', '7h'], ['Js', 'Qs']]);
+    s = act_(s, 0, { type: 'ask', target: 'p2', card: '5h' });
+    mount(s);
+    await wait(200);
+    expect(screen.getByText('Got it! Ask again — tap a card in your hand to pick its set')).toBeInTheDocument();
+  });
+
+  it('after a claim the team picks; picking yourself says “I’ll go”', async () => {
+    let s = game([['2h', '3h', '4h', '5h', '9s'], ['8c', 'Tc'], ['6h', '7h', 'Ts'], ['Js', 'Qs', '8d']]);
+    s = act_(s, 0, { type: 'claim', set: 'loh', holders: { '2h': 'p1', '3h': 'p1', '4h': 'p1', '5h': 'p1', '6h': 'p3', '7h': 'p3' } });
+    const { send, update } = mount(s, 'p2');
+    await wait(200);
+    expect(screen.getByText('Team Gold is picking who goes next…')).toBeInTheDocument();
+    s = act_(s, 0, { type: 'next', player: 'p1' });
+    update(s);
+    expect(await screen.findByText('I’ll go', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('the other team picks after a misclaim', async () => {
+    let s = game(HANDS);
+    s = act_(s, 0, { type: 'claim', set: 'loh', holders: { '2h': 'p1', '3h': 'p1', '4h': 'p1', '5h': 'p3', '6h': 'p3', '7h': 'p3' } });
+    const { send } = mount(s, 'p2');
+    await wait(200);
+    expect(screen.getByText('Your team won the set: pick who goes next')).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Who goes next' });
+    fireEvent.click(group.querySelector('button')!);
+    expect(send).toHaveBeenCalledWith({ type: 'next', player: expect.stringMatching(/^p[24]$/) });
+  });
+
+  it('turns handed on: “Over to …” and “Out of cards”', async () => {
+    let s = game(HANDS);
+    const { update } = mount(s, 'p4');
+    await wait(200);
+    s = structuredClone(s);
+    s.log.push({ seq: 1, kind: 'next', by: 2, to: 0, reason: 'claim' }, { seq: 2, kind: 'next', by: null, to: 2, reason: 'empty' }, { seq: 3, kind: 'next', by: null, to: 1, reason: 'claim' });
+    s.seq = 3;
+    s.turn = 2;
+    update(s);
+    expect(await screen.findByText('Over to Alice', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(await screen.findByText('Out of cards — over to Cara', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('nobody to ask: claim the last set, win the game', async () => {
+    let s = endgame([0, 0, 0, 0, 1, 1, 1, 1]);
+    const { send, update } = mount(s);
+    await wait(200);
+    expect(screen.getByText('Nobody to ask: claim a set')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ask for a card' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Low ♥' }));
+    expect(screen.getByText('Nobody to ask: claim a set')).toBeInTheDocument(); // still: there's no asking to go back to
+    for (const c of ['5♥', '6♥', '7♥']) fireEvent.click(screen.getByRole('button', { name: `${c}: Cara` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Claim Low ♥' }));
+    expect(send).toHaveBeenCalledWith({ type: 'claim', set: 'loh', holders: HOLDERS });
+    s = act_(s, 0, { type: 'claim', set: 'loh', holders: HOLDERS });
+    update(s);
+    expect(s.over).toBe(true);
+    expect(await screen.findByRole('button', { name: /^Your team wins!\. 5 sets to 4/ }, { timeout: 4000 })).toBeInTheDocument();
+    await until(() => !!screen.queryByRole('heading', { name: 'Sets won' }));
+    expect(screen.getByText('Your team wins!')).toBeInTheDocument();
+  }, 15_000);
+
+  it('the final sheet: a loss, a spectator’s view, and a tie with null sets', async () => {
+    const won = (owners: (0 | 1 | 'null')[], last: 0 | 1 | 'null') => {
+      const s = endgame(owners);
+      s.claimed[LOH] = last as never;
+      s.over = true;
+      s.hands = [[], [], [], []];
+      return s;
+    };
+    const a = mount(won([1, 1, 1, 1, 0, 0, 0, 0], 1), 'p1');
+    await wait(100);
+    expect(screen.getByText('Your team lost this one')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sets won' })).toBeInTheDocument();
+    a.unmount();
+    const b = mount(won([1, 1, 1, 1, 0, 0, 0, 0], 1), 'zz');
+    await wait(100);
+    expect(screen.getByText('Team Teal wins')).toBeInTheDocument();
+    b.unmount();
+    mount(won([1, 1, 1, 1, 0, 0, 0, 0], 'null'), 'p1');
+    await wait(100);
+    expect(screen.getByText('It’s a tie!')).toBeInTheDocument();
+    expect(screen.getByText('Null sets')).toBeInTheDocument();
+  });
+
+  it('on a phone the tiles shorten their names', async () => {
+    const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 400 });
+    try {
+      const s = game(HANDS);
+      s.claimed[0] = 0;
+      mount(s);
+      await wait(100);
+        expect(screen.getByText('8s ★')).toBeInTheDocument();
+      expect(screen.getByText('+ ★★')).toBeInTheDocument();
+      expect(screen.getByText('Lo ♥')).toBeInTheDocument();
+    } finally {
+      if (d) Object.defineProperty(HTMLElement.prototype, 'clientWidth', d);
+    }
+  });
+});
+

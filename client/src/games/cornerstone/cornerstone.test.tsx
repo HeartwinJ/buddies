@@ -85,6 +85,22 @@ describe('CornerstoneGame', () => {
     expect(send).toHaveBeenCalledWith({ type: 'place', piece: 10, rot: 0, flip: false, row: 0, col: 0 });
   });
 
+  it('the ghost goes when the mouse leaves the board, but not when a finger does', () => {
+    const { board } = mount(fresh());
+    pick(10);
+    fireEvent.pointerMove(board, { pointerType: 'mouse', ...at(0, 1) });
+    expect(board.querySelector('.cs-ghost')).not.toBeNull();
+    fireEvent.pointerOut(board, { pointerType: 'touch', relatedTarget: document.body });
+    expect(board.querySelector('.cs-ghost')).not.toBeNull();
+    fireEvent.pointerOut(board, { pointerType: 'mouse', relatedTarget: document.body });
+    expect(board.querySelector('.cs-ghost')).toBeNull();
+    // A piece pinned by a tap stays put even if a mouse wanders off.
+    fireEvent.pointerDown(board, { pointerType: 'touch', ...at(0, 1) });
+    expect(board.querySelector('.cs-ghost')).not.toBeNull();
+    fireEvent.pointerOut(board, { pointerType: 'mouse', relatedTarget: document.body });
+    expect(board.querySelector('.cs-ghost')).not.toBeNull();
+  });
+
   it('keys turn and flip the held piece; right-click turns; Esc puts it back', () => {
     const { board } = mount(fresh());
     pick(7); // X.. / XXX

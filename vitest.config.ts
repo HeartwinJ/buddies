@@ -31,6 +31,8 @@ export default defineConfig({
       include: ['shared/**/*.ts', 'server/src/**/*.ts', 'client/src/**/*.{ts,tsx}'],
       exclude: ['**/*.test.*', 'client/src/test/**', 'client/src/main.tsx', 'server/src/index.ts'],
       reporter: ['text-summary', 'html'],
+      // `npm run coverage` (and CI) fails below these.
+      thresholds: { lines: 98, statements: 98, functions: 98, branches: 96 },
     },
   },
 });

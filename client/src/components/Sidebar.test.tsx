@@ -152,6 +152,21 @@ describe('People', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Your nickname' })).not.toBeInTheDocument());
   });
 
+  it('blurring the field saves the rename once, even while a save is in flight', async () => {
+    let resolve!: (r: { ok: true; name: string }) => void;
+    fakeNet.renameSelf.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { user } = setup();
+    await user.click(peopleTab());
+    await user.click(screen.getByTitle('Change your nickname'));
+    const input = screen.getByRole('textbox', { name: 'Your nickname' });
+    await user.type(input, 'ie{Enter}');
+    await user.click(document.body);
+    expect(fakeNet.renameSelf).toHaveBeenCalledTimes(1);
+    expect(fakeNet.renameSelf).toHaveBeenCalledWith('Aliceie');
+    await act(async () => resolve({ ok: true, name: 'Aliceie' }));
+    expect(screen.queryByRole('textbox', { name: 'Your nickname' })).not.toBeInTheDocument();
+  });
+
   it('Escape cancels the rename without saving (even though the field blurs)', async () => {
     const { user } = setup();
     await user.click(peopleTab());

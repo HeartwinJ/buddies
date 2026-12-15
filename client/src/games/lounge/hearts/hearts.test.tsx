@@ -119,3 +119,165 @@ describe('HeartsGame', () => {
     expect(screen.queryByRole('group', { name: 'Your hand' })).toBeNull();
   });
 });
+
+async function until(done: () => boolean, tries = 16) {
+  for (let k = 0; k < tries && !done(); k++) {
+    const b = screen.queryByRole('button', { name: /Tap to skip/ });
+    if (b) fireEvent.click(b);
+    await wait(400);
+  }
+}
+/** The last trick of a hand: Alice leads the Q♠, Bob sloughs the A♥ (breaking hearts). */
+function lastTrick(points = [0, 0, 0, 0], scores = [0, 0, 0, 0]) {
+  const s = inPlay([['Qs'], ['Ah'], ['2s'], ['3s']]);
+  Object.assign(s, { tricksPlayed: 12, heartsBroken: false, points: [...points], scores: [...scores] });
+  return s;
+}
+function finishTrick(s: HeartsState) {
+  for (const [seat, card] of [[0, 'Qs'], [1, 'Ah'], [2, '2s'], [3, '3s']] as const) s = act_(s, seat, { type: 'play', card });
+  return s;
+}
+
+describe('HeartsGame — passing and the end of a hand', () => {
+  it('the opening deal flies four backs to each seat, then clears', async () => {
+    mount(newGame());
+    expect(screen.getByText('Dealing…')).toBeInTheDocument();
+    await wait(400);
+    expect(document.querySelectorAll('.cr-fly')).toHaveLength(16);
+    await wait(1300);
+    expect(document.querySelectorAll('.cr-fly')).toHaveLength(0);
+  });
+
+  it('the pass: pick three (a fourth replaces the oldest), wait for the others, then the swap plays out', async () => {
+    let s = newGame();
+    const { send, update } = mount(s);
+    await wait(1500);
+    expect(screen.getByText(/pass left/)).toBeInTheDocument();
+    expect(screen.getByText('Pick 3 more')).toBeInTheDocument();
+    s = act_(s, 1, { type: 'pass', cards: s.hands[1].slice(0, 3) });
+    update(s);
+    expect(screen.getByText('1 of 4 ready')).toBeInTheDocument();
+    expect(screen.getByText('passed ✓')).toBeInTheDocument();
+    const btns = () => [...screen.getByRole('group', { name: 'Your hand' }).querySelectorAll('button')];
+    fireEvent.click(btns()[0]);
+    fireEvent.click(btns()[0]); // tap again: dropped
+    expect(screen.getByText('Pick 3 more')).toBeInTheDocument();
+    for (const k of [0, 1, 2, 3]) fireEvent.click(btns()[k]);
+    const passBtn = screen.getByRole('button', { name: /^Pass .* to Bob$/ });
+    fireEvent.click(passBtn);
+    const sent = send.mock.calls.at(-1)![0] as { cards: string[] };
+    expect(sent.cards).toHaveLength(3);
+    s = act_(s, 0, { type: 'pass', cards: sent.cards });
+    update(s);
+    expect(screen.getByText('Waiting for the others to pass…')).toBeInTheDocument();
+    s = act_(s, 2, { type: 'pass', cards: s.hands[2].slice(0, 3) });
+    s = act_(s, 3, { type: 'pass', cards: s.hands[3].slice(0, 3) });
+    update(s);
+    expect(s.phase).toBe('play');
+    await until(() => !!screen.queryByText(/to play|Your lead/));
+    const lead = s.turn;
+    expect(screen.getByText(lead === 0 ? 'Your lead — the 2♣' : `${NAMES[P[lead]]} to play`)).toBeInTheDocument();
+  }, 15_000);
+
+  it('a spectator sees players choosing', async () => {
+    mount(newGame(), 'zz');
+    await wait(1500);
+    expect(screen.getByText('Players are choosing cards to pass')).toBeInTheDocument();
+    expect(screen.getAllByText('choosing…')).toHaveLength(4);
+  });
+
+  it('the last trick: hearts break, you take the Queen, the hand ends clean for the others', async () => {
+    let s = lastTrick();
+    const { send, update } = mount(s);
+    await act(async () => {});
+    expect(screen.getByText('Your lead — hearts aren’t broken yet')).toBeInTheDocument();
+    s = finishTrick(s);
+    update(s);
+    expect(await screen.findByRole('button', { name: /^Hearts broken\. Bob plays the first heart/ }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Q♠!', {}, { timeout: 3000 })).toBeInTheDocument();
+    await until(() => !!screen.queryByText('You take the trick'));
+    expect(screen.getByText('You take the trick')).toBeInTheDocument();
+    now += TRICK_MS;
+    G.tick!(s, now, () => 0.3);
+    expect(s.phase).toBe('handEnd');
+    update(s);
+    expect(await screen.findByRole('button', { name: /^You take the Queen/ }, { timeout: 3000 })).toBeInTheDocument();
+    await until(() => !!screen.queryByRole('heading', { name: 'After hand 1' }));
+    expect(screen.getByRole('heading', { name: 'After hand 1' })).toBeInTheDocument();
+    expect(screen.getByText('+14')).toBeInTheDocument();
+    expect(screen.getByText('Hand 1 done')).toBeInTheDocument();
+    expect(screen.getByText('0s')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'ready' });
+    s = act_(s, 0, { type: 'ready' });
+    update(s);
+    expect(screen.getByRole('button', { name: 'Waiting for others…' })).toBeDisabled();
+  }, 20_000);
+
+  it('shooting the moon', async () => {
+    let s = lastTrick([12, 0, 0, 0]);
+    const { update } = mount(s, 'p3');
+    await act(async () => {});
+    s = finishTrick(s);
+    now += TRICK_MS;
+    G.tick!(s, now, () => 0.3);
+    update(s);
+    expect(await screen.findByRole('button', { name: /^Shot the moon!\. Alice takes all 26/ }, { timeout: 8000 })).toBeInTheDocument();
+    await until(() => !!screen.queryByRole('heading', { name: 'After hand 1' }));
+    expect(screen.getByText('🌙 0')).toBeInTheDocument();
+    expect(screen.getAllByText('+26')).toHaveLength(3);
+  }, 20_000);
+
+  it('reaching the target ends the game; lowest score wins', async () => {
+    let s = lastTrick([0, 0, 0, 0], [90, 0, 5, 5]);
+    const { update } = mount(s, 'p2');
+    await act(async () => {});
+    s = finishTrick(s);
+    now += TRICK_MS;
+    G.tick!(s, now, () => 0.3);
+    expect(s.phase).toBe('over');
+    update(s);
+    await until(() => !!screen.queryByText('You win — lowest score!'), 30);
+    expect(screen.getByRole('heading', { name: 'Final scores' })).toBeInTheDocument();
+    expect(screen.getAllByText(/2nd/).length).toBeGreaterThan(0);
+  }, 20_000);
+
+  it('a lost game, from Alice’s seat', async () => {
+    let s = lastTrick([0, 0, 0, 0], [90, 0, 0, 0]);
+    const { update } = mount(s);
+    await act(async () => {});
+    s = finishTrick(s);
+    now += TRICK_MS;
+    G.tick!(s, now, () => 0.3);
+    update(s);
+    await until(() => !!screen.queryByText('Game over'), 30);
+    expect(screen.getByText('Game over')).toBeInTheDocument();
+  }, 20_000);
+
+  it('following suit, and selecting then pressing Play', async () => {
+    let s = inPlay([['Kc', '3s', '4h'], ['6c', '4s', '5h'], ['5c', '5s', '6h'], ['2c', '6s', '7h']], 3);
+    s.tricksPlayed = 1;
+    const { send, update } = mount(s);
+    await act(async () => {});
+    s = act_(s, 3, { type: 'play', card: '2c' });
+    update(s);
+    await until(() => !!screen.queryByText('Follow suit'));
+    expect(screen.getByText('Follow suit')).toBeInTheDocument();
+    fireEvent.click(cardBtn('king of clubs'));
+    expect(screen.getByText(/again, or press Play/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Play K/ }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'play', card: 'Kc' });
+  });
+
+  it('can’t follow: anything allowed', async () => {
+    let s = inPlay([['3s', '4h'], ['6c', '4s'], ['5c', '5s'], ['2c', '6s']], 3);
+    s.heartsBroken = true;
+    const { update } = mount(s);
+    await act(async () => {});
+    s = act_(s, 3, { type: 'play', card: '2c' });
+    update(s);
+    expect(await screen.findByText('You can’t follow — play anything allowed', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText('♥ broken')).toBeInTheDocument();
+  });
+});
+

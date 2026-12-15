@@ -1059,3 +1059,19 @@ describe('turn timer (option)', () => {
     expect(G.turnTimer!.waiting(s)).toEqual({ player: 'ann', key: '0:roll:0' });
   });
 });
+
+describe('defensive edges', () => {
+  it('rentFor: a space that is not a property earns nothing even with an owner record', () => {
+    const s = mk();
+    const free = SPACES.findIndex((x) => x.kind !== 'street' && x.kind !== 'transit' && x.kind !== 'utility');
+    s.props[free] = { owner: 'ann', level: 0, mortgaged: false };
+    expect(rentFor(s, free, 7)).toBe(0);
+  });
+  it('turn-timer timeout stops on a phase it does not know how to finish', () => {
+    const s = mk();
+    (s as { phase: string }).phase = 'mystery';
+    const r = G.turnTimer!.timeout(s, 'ann', rnd);
+    expect(errOf(r)).toBe('Nothing to do');
+    expect(P_(s, 'ann').pos).toBe(0);
+  });
+});

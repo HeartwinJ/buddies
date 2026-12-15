@@ -1,5 +1,5 @@
 // server/src/images.ts: header sniffing, uploads, the generated fallback picture, jigsaw preparation, cleanup.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -270,6 +270,15 @@ describe('cleanupImages', () => {
     expect(readdirSync(IMAGES_DIR).sort()).toEqual(
       ['README', 'u-dir.png', 'u-live.png', 'u-new.png.abcd.tmp', 'u-snap.png', 'u-snapstate.jpg', 'u-young.png'].sort(),
     );
+  });
+
+  it('skips files that vanish, and warns about ones it cannot read', async () => {
+    mkdirSync(IMAGES_DIR, { recursive: true });
+    symlinkSync(path.join(IMAGES_DIR, 'nowhere.png'), path.join(IMAGES_DIR, 'u-gone.png'));
+    symlinkSync(path.join(IMAGES_DIR, 'u-loop.png'), path.join(IMAGES_DIR, 'u-loop.png'));
+    expect(await cleanupImages([], Date.now() + IMAGE_MAX_AGE_MS + 1000)).toEqual([]);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith('[images] could not delete u-loop.png: ELOOP');
   });
 
   it('uses the given clock', async () => {

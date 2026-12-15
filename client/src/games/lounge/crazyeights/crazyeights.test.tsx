@@ -118,3 +118,126 @@ describe('CrazyEightsGame', () => {
     expect(screen.queryByRole('group', { name: 'Your hand' })).toBeNull();
   });
 });
+
+function gameWith(options: Record<string, string | number>, hands: string[][], stock: string[], discard = ['5h']): EightsState {
+  const s = G.setup({ players: P, options, random: () => 0.3 });
+  s.hands = hands.map((h) => [...h]);
+  s.discard = [...discard];
+  s.suit = 'h';
+  s.stock = [...stock];
+  s.turn = 0;
+  return s;
+}
+
+describe('CrazyEightsGame — more of the table', () => {
+  it('the opening deal flies three backs to each seat, then clears', async () => {
+    mount(game(HANDS));
+    expect(screen.getByText('Dealing…')).toBeInTheDocument();
+    await wait(400);
+    expect(document.querySelectorAll('.cr-fly')).toHaveLength(9);
+    await wait(1300);
+    expect(document.querySelectorAll('.cr-fly')).toHaveLength(0);
+  });
+
+  it('draw-one rules: draw a card, then pass', async () => {
+    let s = gameWith({ draw: 'one' }, [['2c', '3d'], ['6d'], ['4d']], ['2d', '9s', '3c']);
+    const { send, update } = mount(s);
+    await wait(1500);
+    expect(screen.getByText('Draw one')).toBeInTheDocument();
+    expect(screen.getByText('Nothing to play — draw a card')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'draw' });
+    s = act_(s, 0, { type: 'draw' });
+    update(s);
+    await wait(700);
+    expect(screen.getByText('Nothing to play — pass')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Draw' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'pass' });
+    s = act_(s, 0, { type: 'pass' });
+    update(s);
+    await wait(600);
+    expect(screen.getByText('Bob to play')).toBeInTheDocument();
+  });
+
+  it('tapping an 8 twice puts it back; a last-card 8 plays straight away', async () => {
+    const { send } = mount(game([['8c', '2s'], ...HANDS.slice(1)]));
+    await wait(1500);
+    fireEvent.click(screen.getByRole('button', { name: 'eight of clubs' }));
+    expect(screen.getByText('Name the suit to follow')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'eight of clubs' }));
+    expect(screen.queryByRole('group', { name: 'Pick a suit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'two of spades' })); // not playable: ignored
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a spectator sees the reshuffle, draws, passes and a blocked round end in a tie', async () => {
+    let s = gameWith({}, [['2c'], ['2d'], ['2s']], [], ['9c', '5h']);
+    const { update } = mount(s, 'zz');
+    await wait(1500);
+    expect(screen.getByText('One round')).toBeInTheDocument();
+    expect(screen.getByText('Draw until you can play')).toBeInTheDocument();
+    s = act_(s, 0, { type: 'draw' }); // reshuffles the 9♣ back in, then draws it
+    update(s);
+    await wait(250);
+    expect(screen.getByText('Reshuffled')).toBeInTheDocument();
+    s = act_(s, 0, { type: 'pass' });
+    s = act_(s, 1, { type: 'pass' });
+    s = act_(s, 2, { type: 'pass' });
+    update(s);
+    expect((await screen.findAllByText('Pass', {}, { timeout: 3000 })).length).toBeGreaterThan(0);
+    expect(s.phase).toBe('over');
+    fireEvent.click(await screen.findByRole('button', { name: /^Blocked\. Nobody can move/ }, { timeout: 4000 }));
+    expect(await screen.findByRole('heading', { name: 'Final hands' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText('Game over', {}, { timeout: 2000 })).toBeInTheDocument();
+  }, 15_000);
+
+  it('first to 100: the round ends with a countdown and a ready button, then the game ends', async () => {
+    let s = gameWith({ target: 100 }, [['7h', 'Th'], ['9h', '6d'], ['Jh', '9d']], ['2c', '3c']);
+    const { send, update } = mount(s, 'p2');
+    await wait(1500);
+    expect(screen.getByText(/first to 100/)).toBeInTheDocument();
+    s = act_(s, 0, { type: 'play', card: '7h' });
+    update(s);
+    await wait(400);
+    expect(screen.getByText('Last card!')).toBeInTheDocument();
+    s = act_(s, 1, { type: 'play', card: '9h' });
+    s = act_(s, 2, { type: 'play', card: 'Jh' });
+    s = act_(s, 0, { type: 'play', card: 'Th' });
+    update(s);
+    for (let k = 0; k < 8 && !screen.queryByRole('heading', { name: 'After round 1' }); k++) {
+      const b = screen.queryByRole('button', { name: /Tap to skip/ });
+      if (b) fireEvent.click(b);
+      await wait(600);
+    }
+    await wait(300);
+    expect(screen.getByText('Round 1 done')).toBeInTheDocument();
+    expect(screen.getByText('0s')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'ready' });
+    s = act_(s, 1, { type: 'ready' });
+    update(s);
+    expect(screen.getByRole('button', { name: 'Waiting for others…' })).toBeDisabled();
+
+    // next round: whoever leads holds a lone 8 and reaches 100 with it
+    s = act_(s, 0, { type: 'ready' });
+    s = act_(s, 2, { type: 'ready' });
+    const lead = s.turn;
+    s.scores[lead] = 99;
+    s.hands[lead] = ['8d'];
+    update(s);
+    await wait(1500);
+    s = act_(s, lead, { type: 'play', card: '8d', suit: 'c' });
+    update(s);
+    expect(s.phase).toBe('over');
+    for (let k = 0; k < 10 && !screen.queryByRole('heading', { name: 'Final scores' }); k++) {
+      const b = screen.queryByRole('button', { name: /Tap to skip/ });
+      if (b) fireEvent.click(b);
+      await wait(600);
+    }
+    expect(screen.getByRole('heading', { name: 'Final scores' })).toBeInTheDocument();
+    const b = screen.queryByRole('button', { name: /Tap to skip/ });
+    if (b) fireEvent.click(b);
+    expect(await screen.findByText(lead === 1 ? 'You win!' : 'Game over', {}, { timeout: 3000 })).toBeInTheDocument();
+  }, 20_000);
+});

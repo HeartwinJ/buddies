@@ -186,6 +186,108 @@ describe('Lobby', () => {
     expect(fakeNet.selectGame).toHaveBeenCalledWith('ludo', { ...opts, turnTimer: 30 });
   });
 
+  it('toasts when the server rejects an option change', async () => {
+    fakeNet.selectGame.mockResolvedValueOnce({ ok: false, error: 'Nope' });
+    const opts = defaultOptions(GAME_BY_ID.snakes.meta);
+    const { user } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Finish/ }), 'exact');
+    expect(await screen.findByText('Nope')).toBeInTheDocument();
+  });
+
+  it('the search box clears with its button and with Escape', async () => {
+    const { user } = setup(makeRoom());
+    const search = screen.getByRole('textbox', { name: 'Search games' });
+    await user.type(search, 'chess');
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(search).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+    await user.type(search, 'chess{Escape}');
+    expect(search).toHaveValue('');
+  });
+
+  it('the "Fits" switch toggles the filter both ways, with a singular label for one player', async () => {
+    const { user } = setup(makeRoom({ players: [makePlayer(1), makePlayer(2, { connected: false })] }));
+    const sw = screen.getByRole('switch', { name: 'Fits 1 player' });
+    expect(sw).toBeChecked();
+    await user.click(sw);
+    expect(sw).not.toBeChecked();
+    expect(localStorage.getItem('buddies.lobbyFits')).toBe('0');
+    await user.click(sw);
+    expect(sw).toBeChecked();
+    expect(localStorage.getItem('buddies.lobbyFits')).toBe('1');
+  });
+
+  describe('jump bar', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("scrolls the room's game area to the section, below the sticky tools", async () => {
+      const matchMedia = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+      const user = userEvent.setup();
+      const { container } = renderWithTheme(
+        <div className="room-main">
+          <Lobby room={makeRoom()} />
+        </div>,
+      );
+      const root = container.querySelector<HTMLElement>('.room-main')!;
+      root.scrollTo = vi.fn() as typeof root.scrollTo;
+      const nav = screen.getByRole('navigation', { name: 'Jump to a kind of game' });
+      await user.click(within(nav).getAllByRole('button')[1]);
+      expect(root.scrollTo).toHaveBeenCalledWith({ top: expect.any(Number), behavior: 'auto' });
+      expect((root.scrollTo as ReturnType<typeof vi.fn>).mock.calls[0][0].top).toBeGreaterThanOrEqual(0);
+      matchMedia.mockReturnValue({ matches: false } as MediaQueryList);
+      await user.click(within(nav).getAllByRole('button')[0]);
+      expect(root.scrollTo).toHaveBeenLastCalledWith({ top: expect.any(Number), behavior: 'smooth' });
+      matchMedia.mockRestore();
+    });
+
+    it('falls back to scrollIntoView outside a room', async () => {
+      const { user } = setup(makeRoom());
+      const section = document.querySelector<HTMLElement>('.lobby-section')!;
+      const spy = vi.spyOn(section, 'scrollIntoView');
+      const nav = screen.getByRole('navigation', { name: 'Jump to a kind of game' });
+      await user.click(within(nav).getAllByRole('button')[0]);
+      expect(spy).toHaveBeenCalledWith({ block: 'start' });
+    });
+
+    it('highlights the chip of the topmost visible section', () => {
+      let fire!: (entries: { target: Element; isIntersecting: boolean }[]) => void;
+      const observed: Element[] = [];
+      const disconnect = vi.fn();
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(cb: typeof fire) {
+            fire = cb;
+          }
+          observe(el: Element) {
+            observed.push(el);
+          }
+          disconnect = disconnect;
+        },
+      );
+      const { unmount } = setup(makeRoom());
+      const chips = within(screen.getByRole('navigation')).getAllByRole('button');
+      expect(observed).toHaveLength(chips.length);
+      const chip = (i: number) => chips[i];
+      act(() => fire([{ target: observed[1], isIntersecting: true }]));
+      expect(chip(1)).toHaveAttribute('aria-current', 'true');
+      expect(chip(1)).toHaveClass('on');
+      expect(chip(0)).not.toHaveAttribute('aria-current');
+      act(() => fire([{ target: observed[0], isIntersecting: true }]));
+      expect(chip(0)).toHaveAttribute('aria-current', 'true');
+      expect(chip(1)).not.toHaveAttribute('aria-current');
+      act(() =>
+        fire([
+          { target: observed[0], isIntersecting: false },
+          { target: observed[1], isIntersecting: false },
+        ]),
+      );
+      expect(screen.getByRole('navigation').querySelector('.on')).toBeNull();
+      unmount();
+      expect(disconnect).toHaveBeenCalled();
+    });
+  });
+
   it('conditional (showIf) options appear only when their condition holds', () => {
     const opts = defaultOptions(GAME_BY_ID.snakes.meta);
     const { rerender } = setup(makeRoom({ selectedGame: 'snakes', options: opts }));

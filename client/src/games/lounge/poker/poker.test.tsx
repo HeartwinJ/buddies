@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
 
@@ -133,3 +133,243 @@ describe('PokerGame', () => {
     expect(screen.getAllByRole('img', { name: 'face-down card' })).toHaveLength(6);
   });
 });
+
+// ---------- the replayed hand, on a fake clock ----------
+
+type Step = { type: string; to?: number };
+
+/** A game driven action by action (each a fresh state, as from the server), rendered for `me`. */
+function table(players = P, me = 'p1', tweak?: (s: PokerState) => void, options: Record<string, number> = {}) {
+  let s = G.setup({ players, options, random: () => 0.3 });
+  tweak?.(s);
+  const m = mount(s, me, players);
+  const apply = (next: PokerState) => {
+    s = next;
+    m.update(s);
+  };
+  return {
+    ...m,
+    get s() {
+      return s;
+    },
+    /** The player whose turn it is does `a`. */
+    step(a: Step) {
+      apply(act_(structuredClone(s), s.turn, a));
+    },
+    as(seat: number, a: Step) {
+      apply(act_(structuredClone(s), seat, a));
+    },
+    /** The server's timer (runout streets, next hand). */
+    tick() {
+      const c = structuredClone(s);
+      const r = G.tick!(c, c.deadline!, () => 0.3);
+      if (isError(r)) throw new Error(r.error);
+      apply(r.state);
+    },
+  };
+}
+const advance = (ms: number) =>
+  act(async () => {
+    vi.advanceTimersByTime(ms);
+  });
+/** Plays the clock on until a banner matching `re` is up. */
+async function until(ok: () => boolean, what: string) {
+  for (let t = 0; t < 8000 && !ok(); t += 50) await advance(50);
+  expect(ok(), what).toBe(true);
+}
+const bannerShows = (re: RegExp) => until(() => [...document.querySelectorAll('.lg-banner')].some((b) => re.test(b.getAttribute('aria-label') ?? '')), String(re));
+const prompt = () => document.querySelector('.lg-mine .lg-prompt')!.textContent;
+const pills = () => [...document.querySelectorAll('.lg-pill')].map((e) => e.textContent);
+
+describe('PokerGame replay', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('plays a checked-down hand out street by street, then the showdown and the next hand', async () => {
+    const g = table(P, 'p1', (s) => (s.hand = 10));
+    await advance(0);
+    expect(screen.getByText(/double in 1 hand$/)).toBeInTheDocument();
+    // Pre-flop: everyone calls / checks.
+    g.step({ type: 'call' });
+    await advance(200);
+    expect(screen.getByText('Call 20')).toBeInTheDocument();
+    await advance(3000);
+    g.step({ type: 'call' });
+    g.step({ type: 'check' });
+    await advance(200);
+    expect(screen.getByText('Check')).toBeInTheDocument();
+    await advance(3000);
+    expect(g.s.street).toBe('flop');
+    expect(document.querySelectorAll('.lg-table ~ *').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('img').filter((x) => x.getAttribute('aria-label') !== 'face-down card').length).toBeGreaterThanOrEqual(5); // 2 mine + 3 board
+    // Flop: a bet and two calls.
+    g.step({ type: 'raise', to: 40 });
+    await advance(200);
+    expect(screen.getByText('Bet 40')).toBeInTheDocument();
+    g.step({ type: 'call' });
+    g.step({ type: 'call' });
+    await advance(4000);
+    // Turn and river checked down.
+    for (let k = 0; k < 6; k++) g.step({ type: 'check' });
+    expect(g.s.street).toBe('handEnd');
+    await advance(400);
+    expect(prompt()).toBe('Showdown…');
+    await advance(12000);
+    const r = g.s.result!;
+    expect(r.uncontested).toBe(false);
+    expect(pills()).toEqual(expect.arrayContaining(r.shown.map((x) => x.name)));
+    const mineWon = r.won[0];
+    expect(prompt()).toBe(mineWon > 120 ? `You won ${mineWon}` : mineWon > 0 ? 'You got your chips back' : 'Hand over');
+    expect(screen.getByText(/^\d+s$/)).toBeInTheDocument(); // next hand countdown
+    fireEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+    expect(g.send).toHaveBeenLastCalledWith({ type: 'ready' });
+    g.as(0, { type: 'ready' });
+    expect(screen.getByRole('button', { name: 'Waiting for others…' })).toBeDisabled();
+    // The next hand is the 11th: the blinds go up.
+    g.as(1, { type: 'ready' });
+    g.as(2, { type: 'ready' });
+    expect(g.s.hand).toBe(11);
+    await advance(300);
+    expect(screen.getByRole('button', { name: /^Blinds up\. 20 \/ 40/ })).toBeInTheDocument();
+    expect(screen.getByText(/double in 10 hands/)).toBeInTheDocument();
+  });
+
+  it('a hand everyone folds goes to the last player in without a showdown', async () => {
+    // 3-handed first hand: p3 has the button and acts first, p1 posts the small blind, p2 the big blind.
+    const g = table(P, 'p3');
+    await advance(0);
+    expect(prompt()).toBe('Your turn — 20 to call');
+    g.step({ type: 'fold' });
+    await advance(200);
+    expect(screen.getByText('Fold')).toBeInTheDocument();
+    await advance(2000);
+    expect(prompt()).toBe('You folded · Alice to act');
+    g.step({ type: 'fold' });
+    expect(g.s.result!.uncontested).toBe(true);
+    await advance(6000);
+    expect(prompt()).toBe('Hand over');
+    expect(pills()).toEqual([]);
+    g.unmount();
+    // The big blind collects; a spectator just sees the hand end.
+    mount(g.s, 'p2');
+    await advance(100);
+    expect(prompt()).toBe('You won 30');
+    expect(screen.getByRole('button', { name: 'Next hand' })).toBeEnabled();
+  });
+
+  it('spectators see the hand end without a next-hand button', async () => {
+    const g = table(P, 'zz');
+    g.step({ type: 'fold' });
+    g.step({ type: 'fold' });
+    await advance(6000);
+    expect(prompt()).toBe('Hand over');
+    expect(screen.queryByRole('button', { name: 'Next hand' })).toBeNull();
+    expect(prompt()).not.toMatch(/You/);
+  });
+
+  it('your own fold, check, call-all-in and all-in buttons send their actions', async () => {
+    const g = table(['p1', 'p2'], 'p2');
+    await advance(0);
+    // Heads-up: p2 has the button, posts the small blind and acts first.
+    expect(g.s.seats[g.s.turn].id).toBe('p2');
+    fireEvent.click(screen.getByRole('button', { name: 'Fold' }));
+    expect(g.send).toHaveBeenLastCalledWith({ type: 'fold' });
+    fireEvent.click(screen.getByRole('button', { name: /^All in \(/ }));
+    expect(g.send).toHaveBeenLastCalledWith({ type: 'allin' });
+    g.step({ type: 'call' });
+    g.step({ type: 'check' });
+    await advance(3000);
+    // Post-flop the big blind acts first; then it's on to you with nothing to call.
+    g.step({ type: 'check' });
+    await advance(3000);
+    expect(prompt()).toBe('Your turn — check or bet');
+    expect(screen.getByRole('button', { name: /^Bet / })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect(g.send).toHaveBeenLastCalledWith({ type: 'check' });
+    // The other player shoves: calling would put you all in.
+    g.step({ type: 'check' });
+    g.step({ type: 'allin' });
+    await advance(3000);
+    expect(screen.getByRole('button', { name: /^Call all in \(980\)$/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Raise amount')).toBeNull();
+  });
+
+  it('an all-in for side pots runs the board out with the hands up, splits the pots and knocks players out', async () => {
+    const g = table(P, 'p1', (s) => {
+      s.seats[0].chips = 90;
+      s.seats[1].chips = 290;
+    });
+    await advance(0);
+    // p3 (button) calls, p1 (small blind) shoves 100, p2 (big blind) shoves 310, p3 calls.
+    g.step({ type: 'call' });
+    await advance(2500);
+    g.step({ type: 'allin' });
+    await advance(700);
+    expect(screen.getByRole('button', { name: /^All in!\. You push 100/ })).toBeInTheDocument();
+    await advance(2500);
+    expect(prompt()).toBe('You’re all in');
+    g.step({ type: 'allin' });
+    await advance(2500);
+    g.step({ type: 'call' });
+    expect(g.s.runout).toBe(true);
+    await bannerShows(/^Cards up\. No more betting/);
+    await advance(3000);
+    while (g.s.runout) {
+      g.tick();
+      if (g.s.street === 'river' && g.s.runout) {
+        await bannerShows(/^River\. Last card/);
+      }
+      await advance(4000);
+    }
+    expect(g.s.street).not.toBe('preflop');
+    const r = g.s.result!;
+    expect(r.pots.length).toBe(2);
+    await until(() => pills().includes('Main pot') && pills().includes('Side pot 1'), 'pot names');
+    await bannerShows(/^Bob wins 300\. Flush, ace high/);
+    await bannerShows(/^You are out\. Finished 3rd/);
+    await advance(20000);
+    expect(pills()).not.toContain('Main pot');
+    // Bob's flush takes both pots; you (pair of fours, the short stack) are out in 3rd.
+    expect(r.won).toEqual([0, 720, 0]);
+    expect(prompt()).toBe('You’re out · 3rd');
+  });
+
+  it('heads-up all in: the loser is knocked out, the game ends and the final standings show', async () => {
+    const g = table(['p1', 'p2']);
+    await advance(0);
+    g.step({ type: 'allin' });
+    g.step({ type: 'call' });
+    while (g.s.runout) {
+      await advance(3000);
+      g.tick();
+    }
+    expect(g.s.street).toBe('over');
+    const winner = g.s.seats.findIndex((p) => p.place === 1);
+    // Tap a banner to skip the rest of the show: the standings are up at once.
+    await bannerShows(/wins|Split pot/);
+    expect(screen.queryByText('Final standings')).toBeNull();
+    fireEvent.click(document.querySelector('.lg-banner')!);
+    await advance(400);
+    expect(screen.getByText('Final standings')).toBeInTheDocument();
+    await advance(20000);
+    expect(prompt()).toBe(winner === 0 ? 'You won every chip!' : 'Game over');
+    expect(screen.getByText('Final standings')).toBeInTheDocument();
+    expect(screen.getByText('🏆')).toBeInTheDocument();
+    expect(screen.getByText('2nd')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next hand' })).toBeNull();
+  });
+
+  it('on a phone the table is laid out portrait', async () => {
+    const w = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    mount(newGame());
+    await advance(100);
+    const L = pkLayout(3, 0, true);
+    expect(document.querySelector('.lg-print')!.getAttribute('viewBox')).toBe(`0 0 ${L.w} ${L.h}`);
+    w.mockRestore();
+  });
+});
+

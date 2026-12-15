@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
 
 vi.mock('../../../net.ts', async () => (await import('../../../test/fakeNet.ts')).fakeNetModule);
@@ -95,3 +95,99 @@ describe('GoFishGame', () => {
     expect(screen.queryByRole('group', { name: 'Your hand' })).toBeNull();
   });
 });
+
+function ended(books: string[][]): GoFishState {
+  const s = game([[], [], []], []);
+  s.books = books.map((b) => [...b]) as never;
+  s.over = true;
+  return s;
+}
+
+describe('GoFishGame — fishing, empty hands and the end', () => {
+  it('prompts walk you through rank then person; tapping the rank again drops it', async () => {
+    mount(game(HANDS));
+    await wait(200);
+    expect(screen.getByText('Your turn — tap a card to pick a rank')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'nine of diamonds' }));
+    expect(screen.getByText('Who do you want to ask for nines?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Bob/ }));
+    expect(screen.getByText('Ask Bob for nines?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'nine of diamonds' }));
+    expect(screen.getByText('Your turn — tap a card to pick a rank')).toBeInTheDocument();
+  });
+
+  it('a lucky catch: you fish the rank you asked for and go again', async () => {
+    let s = game(HANDS, ['2c', '3c', '4c', '9c']);
+    const { update } = mount(s);
+    await wait(200);
+    s = act_(s, 0, { type: 'ask', target: 'p3', rank: '9' });
+    update(s);
+    expect(await screen.findByText('Lucky catch! 9♣', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Go again — tap a card to pick a rank', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('a dry pond: nothing to fish', async () => {
+    let s = game(HANDS, []);
+    const { update } = mount(s, 'p3');
+    await wait(200);
+    expect(screen.getByText('The pond is empty')).toBeInTheDocument();
+    s = act_(s, 0, { type: 'ask', target: 'p3', rank: '9' });
+    update(s);
+    await waitFor(() => expect(screen.getAllByText('The pond is empty')).toHaveLength(2), { timeout: 3000 });
+  });
+
+  it('a player left with no cards draws one on their turn, or is skipped when the pond is dry', async () => {
+    const hands = [['7h', '7d', 'Ks'], ['7s'], ['Kd', '4h']];
+    let s = game(hands, ['2c', '3c']);
+    let ui = mount(s, 'p3');
+    await wait(200);
+    s = act_(s, 0, { type: 'ask', target: 'p2', rank: '7' });
+    s = act_(s, 0, { type: 'ask', target: 'p3', rank: '7' });
+    ui.update(s);
+    expect(await screen.findByText('Out of cards — draws one', {}, { timeout: 5000 })).toBeInTheDocument();
+    ui.unmount();
+
+    s = game(hands, ['2c']);
+    ui = mount(s, 'p3');
+    await wait(200);
+    s = act_(s, 0, { type: 'ask', target: 'p2', rank: '7' });
+    s = act_(s, 0, { type: 'ask', target: 'p3', rank: '7' });
+    ui.update(s);
+    expect(await screen.findByText('No cards — skipped', {}, { timeout: 5000 })).toBeInTheDocument();
+  }, 15_000);
+
+  it('the end: the books sheet, from the winner, a tie and a loser', async () => {
+    const a = mount(ended([['2', '3'], ['4'], ['5']]));
+    await wait(100);
+    expect(screen.getByText('You win!')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Books' })).toBeInTheDocument();
+    a.unmount();
+    const b = mount(ended([['2', '3'], [], ['5', '6']]), 'p3');
+    await wait(100);
+    expect(screen.getByText('A tie — you’re in it!')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+    b.unmount();
+    mount(ended([['2', '3'], ['4'], ['5']]), 'p2');
+    await wait(100);
+    expect(screen.getByText('Game over')).toBeInTheDocument();
+  });
+
+  it('the game ending live gets a banner: a win, a tie, a draw', async () => {
+    for (const [books, name] of [
+      [[['2', '3'], ['4'], ['5']], /^You win\. 2 books/],
+      [[['2', '3'], [], ['5', '6']], /^A tie\. 2 books each — You & Cara/],
+      [[['2'], ['4'], ['5']], /^A draw\. 1 book/],
+    ] as [string[][], RegExp][]) {
+      const s = game(HANDS);
+      const ui = mount(s);
+      await wait(100);
+      ui.update(ended(books));
+      const banner = await screen.findByRole('button', { name }, { timeout: 2000 });
+      expect(screen.getByText('The last book…')).toBeInTheDocument();
+      fireEvent.click(banner); // skip the show: straight to the sheet
+      expect(screen.getByRole('heading', { name: 'Books' })).toBeInTheDocument();
+      ui.unmount();
+    }
+  });
+});
+

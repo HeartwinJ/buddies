@@ -243,3 +243,57 @@ describe('turn timer', () => {
     }
   });
 });
+
+describe('turn timer edge cases', () => {
+  it('waits on the first player with cards of the team that picks, or on the turn holder', () => {
+    const s = mk(HANDS.map((h) => [...h]));
+    expect(L.turnTimer!.waiting(s)).toEqual({ player: 'a', key: '0' });
+    s.phase = { kind: 'pick', team: 1, reason: 'claim', from: 0 };
+    s.hands[1] = [];
+    expect(L.turnTimer!.waiting(s)!.player).toBe('d');
+    s.hands[3] = [];
+    s.hands[5] = [];
+    expect(L.turnTimer!.waiting(s)!.player).toBe('b');
+    s.over = true;
+    expect(L.turnTimer!.waiting(s)).toBeNull();
+  });
+
+  it('a timed-out pick chooses yourself when you can go', () => {
+    const s = mk(HANDS.map((h) => [...h]));
+    s.phase = { kind: 'pick', team: 1, reason: 'claim', from: 1 };
+    const r = ok(L.turnTimer!.timeout(s, 'd', rnd));
+    expect(r.turn).toBe(3);
+    expect(r.log.at(-1)).toMatchObject({ kind: 'next', by: 3, to: 3 });
+  });
+
+  it('with nobody to ask, a timed-out turn claims its biggest set, guessing teammates for the rest', () => {
+    // Team 1 has no cards left; a must claim. a holds most of low ♥, c holds the rest.
+    const s = mk([['2h', '3h', '4h', '9c'], [], ['5h', '6h', '7h'], [], [], []]);
+    const r = ok(L.turnTimer!.timeout(s, 'a', rnd));
+    const claim = r.log.find((e) => e.kind === 'claim')!;
+    expect(claim).toMatchObject({ kind: 'claim', by: 0, set: 'loh' });
+    if (claim.kind !== 'claim') throw new Error('expected a claim');
+    expect(claim.said).toEqual({ '2h': 0, '3h': 0, '4h': 0, '5h': 2, '6h': 2, '7h': 2 });
+    expect(claim.ok).toBe(true);
+  });
+
+  it('a lone holder claims every card as their own', () => {
+    const s = mk([['2h', '3h'], [], [], [], [], []]);
+    const r = ok(L.turnTimer!.timeout(s, 'a', rnd));
+    const claim = r.log.find((e) => e.kind === 'claim');
+    expect(claim).toMatchObject({ set: 'loh', ok: false });
+    if (claim?.kind !== 'claim') throw new Error('expected a claim');
+    expect(Object.values(claim.said)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it('a player without cards has nothing to do', () => {
+    const s = mk([[], ['4h'], [], [], [], []]);
+    expect(L.turnTimer!.timeout(s, 'a', rnd)).toEqual({ error: 'Nothing to do' });
+  });
+});
+
+describe('unknown actions', () => {
+  it('are rejected', () => {
+    expect(err(act(mk(HANDS), 0, { type: 'dance' }))).toBe('Unknown action');
+  });
+});

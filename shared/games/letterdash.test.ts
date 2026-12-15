@@ -406,3 +406,17 @@ describe('joining and leaving', () => {
     expect(letterdash.result(s)).toEqual({ winners: [], draw: true, summary: 'Everyone left' });
   });
 });
+
+describe('letter and category pools', () => {
+  it('recycles the letters and categories once every one has been used', () => {
+    let s = fresh(['a', 'b'], { rounds: 5 });
+    const pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((l) => !LD_HARD_LETTERS.includes(l));
+    s.usedLetters = [...pool];
+    s.usedCats = LETTER_DASH_CATEGORIES.slice(0, LETTER_DASH_CATEGORIES.length - LD_CATS + 1);
+    while (s.round === 1) s = tick(s);
+    expect(s.round).toBe(2);
+    expect(s.usedLetters).toEqual([s.letter]);
+    expect(s.usedCats).toEqual(s.categories);
+    expect(s.categories).toHaveLength(LD_CATS);
+  });
+});
