@@ -168,3 +168,102 @@ describe('LiarsDiceGame', () => {
     expect(screen.queryByRole('radio', { name: 'Bid on fives' })).toBeNull();
   });
 });
+
+async function until(done: () => boolean, tries = 30) {
+  for (let k = 0; k < tries && !done(); k++) {
+    const b = screen.queryByRole('button', { name: /Tap to skip/ });
+    if (b) fireEvent.click(b);
+    await wait(300);
+  }
+}
+const spotGame = (dice: number[][]) => {
+  const s = G.setup({ players: P.slice(0, dice.length), options: { spotOn: 'on' }, random: () => 0.3 });
+  s.dice = dice.map((d) => [...d]);
+  return s;
+};
+
+describe('LiarsDiceGame — calls, spot on and the end', () => {
+  it('steps the quantity down and up, and calls Spot on (earlier bids listed)', async () => {
+    let s = spotGame([
+      [2, 2, 3, 5, 6],
+      [4, 4, 4, 1, 1],
+    ]);
+    const { send, update } = mount(s, 'p2');
+    await wait(1300);
+    s = act_(s, 0, { type: 'bid', qty: 1, face: 2 });
+    s = act_(s, 1, { type: 'bid', qty: 2, face: 3 });
+    s = act_(s, 0, { type: 'bid', qty: 3, face: 3 });
+    update(s);
+    await until(() => !!screen.queryByRole('button', { name: 'Spot on' }) && screen.getByRole('button', { name: 'Spot on' }).hasAttribute('disabled') === false);
+    expect(screen.getByRole('list', { name: 'Earlier bids this round' }).querySelectorAll('li')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('radio', { name: 'Bid on fours' }));
+    const label = () => (screen.getByRole('button', { name: /^Bid \d/ }).textContent ?? '');
+    const start = label();
+    fireEvent.click(screen.getByRole('button', { name: 'More dice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More dice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer dice' }));
+    expect(label()).not.toBe(start);
+    fireEvent.click(screen.getByRole('button', { name: 'Spot on' }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'spot' });
+  }, 15_000);
+
+  it('spot on, exactly right: the caller wins a die back', async () => {
+    let s = spotGame([
+      [2, 2, 3, 5],
+      [4, 4, 4, 1, 1],
+    ]);
+    const { update } = mount(s, 'p1');
+    await wait(1300);
+    s = act_(s, 0, { type: 'bid', qty: 5, face: 4 });
+    s = act_(s, 1, { type: 'spot' });
+    update(s);
+    expect(await screen.findByRole('button', { name: /^Spot on!\. Exactly 5 fours/ }, { timeout: 8000 })).toBeInTheDocument();
+  }, 15_000);
+
+  it('spot on, wrong: “Not quite”', async () => {
+    let s = spotGame([
+      [2, 2, 3, 5, 6],
+      [4, 4, 4, 1, 1],
+    ]);
+    const { update } = mount(s, 'p1');
+    await wait(1300);
+    s = act_(s, 0, { type: 'bid', qty: 4, face: 4 });
+    s = act_(s, 1, { type: 'spot' });
+    update(s);
+    expect(await screen.findByRole('button', { name: /^Not quite\. 5, not 4 — Bob loses a die/ }, { timeout: 8000 })).toBeInTheDocument();
+  }, 15_000);
+
+  it('a bid that holds: “It’s true”, and you press Next round', async () => {
+    let s = newGame([
+      [2, 2, 3, 5, 6],
+      [4, 4, 4, 1, 1],
+    ]);
+    const { send, update } = mount(s, 'p1');
+    await wait(1300);
+    s = act_(s, 0, { type: 'bid', qty: 4, face: 4 });
+    s = act_(s, 1, { type: 'liar' });
+    update(s);
+    expect(await screen.findByRole('button', { name: /^It’s true\. 5 counted — Bob loses a die/ }, { timeout: 8000 })).toBeInTheDocument();
+    await until(() => !!screen.queryByRole('button', { name: 'Next round' }) && !screen.getByRole('button', { name: 'Next round' }).hasAttribute('disabled'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
+    expect(send).toHaveBeenLastCalledWith({ type: 'ready' });
+    s = act_(s, 0, { type: 'ready' });
+    update(s);
+    expect(screen.getByRole('button', { name: 'Waiting for others…' })).toBeDisabled();
+  }, 15_000);
+
+  it('losing the last die knocks you out and ends the game', async () => {
+    let s = newGame([[2, 2, 3], [4]]);
+    const { update } = mount(s, 'p1');
+    await wait(1300);
+    s = act_(s, 0, { type: 'bid', qty: 2, face: 2 });
+    s = act_(s, 1, { type: 'liar' });
+    expect(s.phase).toBe('over');
+    update(s);
+    expect(await screen.findByRole('button', { name: /^Bob is out\. Finished 2nd/ }, { timeout: 10000 })).toBeInTheDocument();
+    await until(() => !!screen.queryByRole('heading', { name: 'Final standings' }));
+    expect(screen.getByRole('heading', { name: 'Final standings' })).toBeInTheDocument();
+    expect(screen.getByText('3 dice left')).toBeInTheDocument();
+  }, 20_000);
+});
+

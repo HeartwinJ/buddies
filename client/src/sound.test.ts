@@ -10,6 +10,7 @@ class FakeParam {
   exponentialRampToValueAtTime() {}
 }
 class FakeNode {
+  connections: unknown[] = [];
   gain = new FakeParam();
   frequency = new FakeParam();
   Q = new FakeParam();
@@ -18,6 +19,7 @@ class FakeNode {
   type = '';
   buffer: unknown = null;
   connect(n: unknown) {
+    this.connections.push(n);
     return n;
   }
   start() {
@@ -42,7 +44,11 @@ class FakeAudioContext {
   createOscillator = () => new FakeNode();
   createBiquadFilter = () => new FakeNode();
   createBufferSource = () => new FakeNode();
-  createBuffer = (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) });
+  createConvolver = () => new FakeNode();
+  createBuffer = vi.fn((channels: number, len: number) => {
+    const data = Array.from({ length: channels }, () => new Float32Array(len));
+    return { numberOfChannels: channels, length: len, getChannelData: (c: number) => data[c] };
+  });
 }
 
 type Sound = typeof import('./sound.ts');
@@ -145,5 +151,170 @@ describe('play', () => {
       gesture();
       s.play('click');
     }).not.toThrow();
+  });
+});
+
+describe('audio context creation', () => {
+  it('falls back to the prefixed webkitAudioContext', async () => {
+    vi.stubGlobal('AudioContext', undefined);
+    vi.stubGlobal('webkitAudioContext', FakeAudioContext);
+    const s = await load();
+    audio.contexts.length = 0;
+    gesture();
+    expect(audio.contexts.length).toBeGreaterThan(0);
+    s.play('click');
+    expect(audio.started).toBeGreaterThan(0);
+  });
+
+  it('stays silent when the AudioContext constructor throws', async () => {
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        constructor() {
+          throw new Error('no audio device');
+        }
+      },
+    );
+    const s = await load();
+    expect(() => gesture()).not.toThrow();
+    s.play('win');
+    expect(audio.started).toBe(0);
+    expect(s.audioBus()).toBeNull();
+  });
+
+  it('swallows a rejected resume()', async () => {
+    audio.initialState = 'suspended';
+    const resume = vi.fn(() => Promise.reject(new Error('not allowed')));
+    vi.stubGlobal(
+      'AudioContext',
+      class extends FakeAudioContext {
+        resume = resume as any;
+      },
+    );
+    const s = await load();
+    gesture();
+    s.play('click');
+    expect(s.audioBus()).toBeNull();
+    await Promise.resolve();
+    expect(resume).toHaveBeenCalled();
+    expect(audio.started).toBe(0);
+  });
+
+  it('the mute flag defaults to off when storage cannot even be read', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem() {
+        throw new Error('denied');
+      },
+      setItem() {
+        throw new Error('denied');
+      },
+    });
+    const s = await load();
+    expect(s.isMuted()).toBe(false);
+  });
+
+  it('setMuted to the current value notifies no one', () => {
+    const cb = vi.fn();
+    sound.onAudioChange(cb);
+    sound.setMuted(false);
+    expect(cb).not.toHaveBeenCalled();
+    expect(localStorage.getItem('buddies.muted')).toBeNull();
+  });
+});
+
+describe('audioBus', () => {
+  it('is null before the first gesture and while muted', () => {
+    expect(sound.audioBus()).toBeNull();
+    gesture();
+    sound.setMuted(true);
+    expect(sound.audioBus()).toBeNull();
+  });
+
+  it('returns the live graph with a decaying stereo reverb, built once', () => {
+    gesture();
+    const bus = sound.audioBus()!;
+    expect(bus).not.toBeNull();
+    const ctx = bus.ctx as unknown as FakeAudioContext;
+    const verb = bus.verb as unknown as FakeNode;
+    const ir = verb.buffer as { numberOfChannels: number; length: number; getChannelData(c: number): Float32Array };
+    expect(ir.numberOfChannels).toBe(2);
+    expect(ir.length).toBe(Math.floor(ctx.sampleRate * 2.6));
+    for (const c of [0, 1]) {
+      const d = ir.getChannelData(c);
+      expect(Math.max(...d.map(Math.abs))).toBeLessThanOrEqual(1);
+      // The tail is quieter than the head.
+      const head = d.slice(0, 500).reduce((a, x) => a + Math.abs(x), 0);
+      const tail = d.slice(-500).reduce((a, x) => a + Math.abs(x), 0);
+      expect(tail).toBeLessThan(head);
+    }
+    // verb → wet gain (0.4) → out
+    const wet = verb.connections[0] as FakeNode;
+    expect(wet.gain.value).toBe(0.4);
+    expect(wet.connections[0]).toBe(bus.out);
+    expect((bus.out as unknown as FakeNode).gain.value).toBe(0.55);
+    const again = sound.audioBus()!;
+    expect(again.verb).toBe(bus.verb);
+    expect(ctx.createBuffer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a suspended context returns null and is nudged to resume', () => {
+    gesture();
+    const ctx = sound.audioBus()!.ctx as unknown as FakeAudioContext;
+    ctx.state = 'suspended';
+    ctx.resume.mockClear();
+    expect(sound.audioBus()).toBeNull();
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    ctx.state = 'closed';
+    ctx.resume.mockClear();
+    expect(sound.audioBus()).toBeNull();
+    expect(ctx.resume).not.toHaveBeenCalled();
+  });
+});
+
+describe('onAudioChange', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('fires on mute changes, after gestures and on context state changes, until unsubscribed', () => {
+    const cb = vi.fn();
+    const off = sound.onAudioChange(cb);
+    sound.setMuted(true);
+    expect(cb).toHaveBeenCalledTimes(1);
+    sound.setMuted(false);
+    expect(cb).toHaveBeenCalledTimes(2);
+
+    gesture();
+    expect(cb).toHaveBeenCalledTimes(2);
+    vi.runAllTimers();
+    expect(cb).toHaveBeenCalledTimes(3);
+
+    const ctx = sound.audioBus()!.ctx as unknown as AudioContext;
+    expect(ctx.onstatechange).toBeTypeOf('function');
+    const handler = ctx.onstatechange!;
+    (handler as () => void)();
+    expect(cb).toHaveBeenCalledTimes(4);
+    // A second gesture keeps the same statechange handler.
+    gesture();
+    vi.runAllTimers();
+    expect(ctx.onstatechange).toBe(handler);
+    expect(cb).toHaveBeenCalledTimes(5);
+
+    off();
+    sound.setMuted(true);
+    gesture();
+    vi.runAllTimers();
+    (handler as () => void)();
+    expect(cb).toHaveBeenCalledTimes(5);
+  });
+
+  it('a gesture before any context exists still notifies listeners', async () => {
+    vi.stubGlobal('AudioContext', undefined);
+    const s = await load();
+    const cb = vi.fn();
+    s.onAudioChange(cb);
+    gesture();
+    vi.runAllTimers();
+    expect(cb).toHaveBeenCalled();
+    expect(s.audioBus()).toBeNull();
   });
 });

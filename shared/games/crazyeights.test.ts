@@ -281,3 +281,14 @@ describe('full games', () => {
     });
   }
 });
+
+describe('turn timer: endless drawing guard', () => {
+  it('stops drawing after 60 cards and tries to pass instead', () => {
+    // Drawing "until you can play" from a (test-only) stock of 70 unplayable cards.
+    const s = mk([['3d'], ['4d']], '2c', Array(70).fill('5h'));
+    const r = crazyeights.turnTimer!.timeout(s, A, rnd);
+    expect(s.hands[0]).toHaveLength(61);
+    expect(errOf(r)).toBe('Draw until you can play');
+    expect(s.turn).toBe(0);
+  });
+});

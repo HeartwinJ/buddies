@@ -118,6 +118,17 @@ describe('identity', () => {
     get.mockRestore();
     set.mockRestore();
   });
+
+  it('still gets a fresh token when storage is unavailable at load', async () => {
+    const denied = () => {
+      throw new Error('denied');
+    };
+    vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, removeItem: denied });
+    const fresh = await loadNet();
+    expect(fresh.TOKEN).toMatch(/^[0-9a-f]{48}$/);
+    expect(fresh.getName()).toBe('');
+    expect(fresh.getLastRoom()).toBeNull();
+  });
 });
 
 describe('roomExists', () => {

@@ -297,3 +297,22 @@ describe('full game', () => {
     expect(s.out).toHaveLength(2);
   });
 });
+
+describe('nextAlive guard', () => {
+  it('keeps the turn with the bidder when nobody else has dice left', () => {
+    const s = mk([[2, 3], [], []]);
+    const r = act(s, A, { type: 'bid', qty: 1, face: 2 });
+    expect(errOf(r)).toBeNull();
+    expect(s.turn).toBe(0);
+  });
+
+  it('a new round with no dice anywhere leaves the opener in place (degenerate state)', () => {
+    const s = mk([[], [], []]);
+    s.phase = 'reveal';
+    s.turn = 1;
+    s.deadline = now;
+    expect(isError(liarsdice.tick!(s, now, rnd))).toBe(false);
+    expect(s.turn).toBe(1);
+    expect(s.phase).toBe('bid');
+  });
+});

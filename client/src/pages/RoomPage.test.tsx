@@ -316,6 +316,35 @@ describe('focus mode', () => {
     }
   });
 
+  it('toggling focus off exits the browser fullscreen it entered', async () => {
+    let fsEl: Element | null = null;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      value: vi.fn(() => {
+        fsEl = document.documentElement;
+        return Promise.resolve();
+      }),
+    });
+    const exitFullscreen = vi.fn(() => {
+      fsEl = null;
+      return Promise.resolve();
+    });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen });
+    try {
+      const { user } = inRoom(playing());
+      await user.click(screen.getByRole('button', { name: 'toggle focus' }));
+      expect(screen.getByText('focus:true')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'toggle focus' }));
+      expect(screen.getByText('focus:false')).toBeInTheDocument();
+      expect(exitFullscreen).toHaveBeenCalledOnce();
+    } finally {
+      delete (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen;
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+      delete (document as { exitFullscreen?: unknown }).exitFullscreen;
+    }
+  });
+
   it('focus preference has no effect in the lobby', async () => {
     const { container } = inRoom(playing());
     await userEvent.click(screen.getByRole('button', { name: 'toggle focus' }));

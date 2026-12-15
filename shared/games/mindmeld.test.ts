@@ -334,3 +334,50 @@ describe('joining and leaving (everyone mode)', () => {
     expect(s.chains[0].members).toEqual(['ann', 'dan']);
   });
 });
+
+describe('leaving in pairs mode', () => {
+  it('a lone player joins the biggest of several open pairs', () => {
+    const s = mk({ mode: 'pairs' }, P.slice(0, 6));
+    expect(s.chains).toHaveLength(3);
+    const [a, b, c] = s.chains;
+    b.members.push('zed');
+    s.players.push('zed');
+    const lone = a.members[1];
+    good(G.playerLeft!(s, a.members[0]) as ActionReturn<MeldState>);
+    expect(b.members).toContain(lone);
+    expect(c.members).not.toContain(lone);
+  });
+
+  const meltedFirst = () => {
+    const s = mk({ mode: 'pairs' }, P.slice(0, 4));
+    const [a, b] = s.chains;
+    say(s, { [a.members[0]]: 'x', [a.members[1]]: 'x', [b.members[0]]: 'p', [b.members[1]]: 'q' });
+    fire(s);
+    expect(s.round).toBe(2);
+    return { s, a, b };
+  };
+
+  it('when the last open pair leaves, two newcomers start a fresh pair at once', () => {
+    const { s, b } = meltedFirst();
+    G.playerJoined!(s, 'eve');
+    G.playerJoined!(s, 'fay');
+    const [b1, b2] = b.members;
+    good(G.playerLeft!(s, b2) as ActionReturn<MeldState>);
+    expect(s.phase).toBe('think');
+    expect(b.members).toEqual([b1]);
+    good(G.playerLeft!(s, b1) as ActionReturn<MeldState>);
+    expect(s.phase).toBe('think');
+    expect(s.round).toBe(3);
+    expect(s.chains.at(-1)!.members).toEqual(['eve', 'fay']);
+  });
+
+  it('when the last open pair leaves and one newcomer waits, the game ends', () => {
+    const { s, b } = meltedFirst();
+    G.playerJoined!(s, 'eve');
+    const [b1, b2] = b.members;
+    good(G.playerLeft!(s, b2) as ActionReturn<MeldState>);
+    good(G.playerLeft!(s, b1) as ActionReturn<MeldState>);
+    expect(s.phase).toBe('over');
+    expect(s.endReason).toBe('left');
+  });
+});

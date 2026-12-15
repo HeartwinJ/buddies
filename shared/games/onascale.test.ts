@@ -264,3 +264,13 @@ describe('joining and leaving', () => {
     expect(s.endedEarly).toBe(true);
   });
 });
+
+describe('spectrum pool', () => {
+  it('starts over once every spectrum has been used', () => {
+    const s = mk();
+    s.usedSpectra = SPECTRA.map((_, i) => i);
+    while (s.turn === 1) fire(s);
+    expect(s.turn).toBe(2);
+    expect(s.usedSpectra).toEqual([s.t.spectrum]);
+  });
+});

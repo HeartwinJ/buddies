@@ -32,6 +32,15 @@ describe('Timeline', () => {
     expect(tl.nextIn()).toBe(170);
   });
 
+  it('shown() registers a moment and says whether it has come', () => {
+    const tl = primed(1000);
+    expect(tl.shown('a', 100)).toBe(false);
+    expect(tl.shown('b')).toBe(false);
+    tl.now = 1100;
+    expect(tl.shown('a', 9999)).toBe(true);
+    expect(tl.nextIn()).toBeNull();
+  });
+
   it('starts from now when the queue has gone idle', () => {
     const tl = primed(1000);
     tl.at('a', 100, 100);
