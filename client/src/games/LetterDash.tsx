@@ -177,7 +177,10 @@ function Fill({ view, me, send }: { view: LetterDashView; me: string; send: Game
   const change = (i: number, text: string) => {
     setAnswers((prev) => prev.map((a, j) => (j === i ? text : a)));
     clearTimeout(timers.current[i]);
-    timers.current[i] = setTimeout(() => void send({ t: 'answer', i, text }), 350);
+    timers.current[i] = setTimeout(() => {
+      delete timers.current[i];
+      void send({ t: 'answer', i, text });
+    }, 350);
   };
   const flush = (i: number) => {
     if (timers.current[i] == null) return;

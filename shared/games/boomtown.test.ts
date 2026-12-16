@@ -20,6 +20,7 @@ import {
   BID_MS,
   MAX_TRADES_PER_PLAYER,
   unmortgageCost,
+  mortgageValue,
   type BState,
 } from './boomtown.ts';
 import { isError, type ActionReturn } from './types.ts';
@@ -326,6 +327,14 @@ describe('building / selling / mortgaging', () => {
     bad(act(s, 'ann', { type: 'build', space: 3 }), 'cannot build with mortgaged street in district', 'Buy back the mortgaged streets in this district first');
     good(act(s, 'ann', { type: 'unmortgage', space: 1 }), 'unmortgage');
     expect(unmortgageCost(1), 'unmortgage costs +10%').toBe(33);
+    // Every property: mortgage value + 10%, rounded up, with no floating-point drift ($200 → $110, not $111).
+    for (let i = 0; i < SPACES.length; i++) {
+      const m = mortgageValue(i);
+      expect(unmortgageCost(i), SPACES[i].name).toBe(m + Math.ceil(m / 10));
+    }
+    const twoHundred = SPACES.flatMap((sp, i) => (sp.price === 200 ? [unmortgageCost(i)] : []));
+    expect(twoHundred.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(twoHundred)).toEqual(new Set([110]));
     expect(a.cash).toBe(1480 - 33);
     bad(act(s, 'ann', { type: 'unmortgage', space: 1 }), 'not mortgaged', 'Not mortgaged');
     for (let k = 0; k < 5; k++) {

@@ -1199,11 +1199,25 @@ describe('reconnects and locks', () => {
     engine.setView(makeView({ groups: groupsWith([0, -150, -150, 0, 0, 'p2']) }));
     expect(I(engine).drag).toBeNull();
     expect(hooks.toast).toHaveBeenCalledWith('Someone else has that piece now');
-    // Moving the mouse no longer moves it.
+    // It is drawn as theirs, where the server has it — not as ours.
     const g = I(engine).groups.get(0)!;
+    expect(g.holder).toBe('p2');
+    expect([g.x, g.y, g.tx, g.ty]).toEqual([-150, -150, -150, -150]);
+    // Moving the mouse no longer moves it.
     const x = g.x;
     ptr(canvas, engine, 'move', [0, 0]);
     expect(g.x).toBe(x);
+  });
+
+  it('a group taken from us mid-drag takes the server’s turn too', async () => {
+    const { engine, canvas } = mount();
+    ptr(canvas, engine, 'down', C0);
+    await flush();
+    engine.setView(makeView({ groups: groupsWith([0, -150, -150, 1, 0, 'p2']) }));
+    const g = I(engine).groups.get(0)!;
+    expect(g.holder).toBe('p2');
+    expect(g.rot).toBe(1);
+    expect(g.outline).toBeUndefined();
   });
 
   it('puts down groups the server says we hold but we are not dragging (once)', async () => {
