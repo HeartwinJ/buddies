@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import { IconBulb, IconEraser, IconFlag, IconPencil } from '@tabler/icons-react';
 import { fmtTime, PENALTY_S, type BoardView, type SudokuView } from '../../../../shared/games/sudoku.ts';
 import { UNITS, boxOf, clashes, colOf, rowOf } from '../../../../shared/games/sudoku-gen.ts';
-import { onGameEvent } from '../../net.ts';
+import { onGameEvent, serverNow } from '../../net.ts';
 import type { GameProps } from '../types.ts';
 import { sfx } from './sfx.ts';
 import './sudoku.css';
@@ -18,11 +18,11 @@ export function completedUnits(values: number[], cell: number): number[][] {
 
 /** Elapsed ms on a board, ticking each second until it is finished. */
 function useElapsed(startedAt: number | undefined, finishedAt: number | null | undefined, frozen: boolean) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   const running = startedAt !== undefined && finishedAt == null && !frozen;
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(t);
   }, [running]);
   if (startedAt === undefined) return 0;
