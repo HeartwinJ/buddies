@@ -152,6 +152,23 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  shortfuse: {
+    goal: 'Fuse: don’t be holding it when it pops — last one with lives left wins. Deep Dive: score the most by finding rare answers.',
+    steps: [
+      'Every round has a category, like “Fruits” or “Countries in Africa”.',
+      'Fuse: whoever holds the fuse types something in the category that nobody has said this round. A good answer passes it to the next player.',
+      'The fuse burns for a hidden time — it gets twitchier as it goes. Whoever holds it when it pops loses a life, and a new category comes up.',
+      'Deep Dive: everyone gets the same category and the clock. Type as many answers as you can; nobody sees yours until the round ends.',
+    ],
+    tips: [
+      'Answers are checked against a list. Capitals, spaces, accents, plurals and small typos don’t matter, and common alternative names count.',
+      'Every category hides one gem: a rare answer worth finding. In Fuse it wins a life back (up to your starting lives); in Deep Dive it’s worth 10.',
+      'Deep Dive scoring: common +1, uncommon +2, rare +3, and +1 more for an answer nobody else found.',
+      'Deep Dive: something real that isn’t on the list goes to a vote after the round. If most of the others accept it, it scores as uncommon.',
+      'The host picks the mode, lives and fuse length (Fuse), or rounds and time per round (Deep Dive).',
+    ],
+  },
+
   codewords: {
     goal: 'Find all your team’s agents on the grid of words before the other team does — and never touch the assassin.',
     steps: [

@@ -36,6 +36,7 @@ import { Quiz } from './Quiz.tsx';
 import { Reversi } from './Reversi.tsx';
 import { Rummy } from './Rummy.tsx';
 import { SeaBattle } from './SeaBattle.tsx';
+import { ShortFuse } from './ShortFuse.tsx';
 import { Snakes } from './Snakes.tsx';
 import { Sudoku } from './Sudoku.tsx';
 import { TicTacToe } from './TicTacToe.tsx';
@@ -82,6 +83,7 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   reversi: Reversi,
   rummy: Rummy,
   seabattle: SeaBattle,
+  shortfuse: ShortFuse,
   snakes: Snakes,
   sudoku: Sudoku,
   tictactoe: TicTacToe,
