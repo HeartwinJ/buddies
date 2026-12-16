@@ -351,9 +351,13 @@ describe('BlastZone: touch controls', () => {
     expect(bombs()).toBe(2);
     fireEvent.keyDown(bomb, { key: 'b' });
     expect(bombs()).toBe(2);
-    // Enter on the button drops a bomb (it also bubbles to the window's Enter = bomb shortcut).
+    // Enter on the button drops exactly one bomb: the window's Enter = bomb shortcut leaves it alone.
     fireEvent.keyDown(bomb, { key: 'Enter' });
-    expect(bombs()).toBeGreaterThanOrEqual(3);
+    expect(bombs()).toBe(3);
+    // Space on a d-pad button moves, and drops no bomb.
+    fireEvent.keyDown(up, { key: ' ', code: 'Space' });
+    expect(send).toHaveBeenLastCalledWith({ type: 'move', dir: 0 });
+    expect(bombs()).toBe(3);
     expect(fireEvent.contextMenu(bomb)).toBe(false);
   });
 

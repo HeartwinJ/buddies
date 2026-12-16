@@ -321,12 +321,17 @@ export class JigsawEngine {
   /** Reconcile our own locks with the server (e.g. after a reconnect in the middle of a drag). */
   private syncLocks(v: JigsawView, next: Map<number, Group>) {
     const d = this.drag;
-    for (const [id, x, y, , , holder] of v.groups) {
+    for (const [id, x, y, rot, , holder] of v.groups) {
       if (d && d.gid === id && !d.rejected) {
         if (!d.acked || holder === this.me) continue;
         if (holder) {
-          // Someone else took it while we were away.
+          // Someone else took it while we were away: show it as theirs, where the server has it.
           this.cancelDrag();
+          const g = next.get(id);
+          if (g) {
+            if (g.rot !== rot) g.outline = undefined;
+            Object.assign(g, { holder, x, y, tx: x, ty: y, rot });
+          }
           this.hooks.toast('Someone else has that piece now');
         } else if (!d.regrab) {
           // The server let go of it (our connection dropped): quietly take it again.

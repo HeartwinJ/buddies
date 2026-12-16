@@ -233,7 +233,7 @@ describe('Ludo: moving', () => {
     update(s);
     run(1200);
     // Note: "You" stays capitalised mid-sentence when you are one of several victims.
-    expect(note()).toHaveTextContent('Alice sent Bob & You back to the yard!');
+    expect(note()).toHaveTextContent('Alice sent Bob & you back to the yard!');
   });
 
   it('bringing a token home snaps and earns a roll', () => {

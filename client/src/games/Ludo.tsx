@@ -249,8 +249,8 @@ export function Ludo({ view, room, me, send, nameOf }: GameProps<LudoView>) {
     hi = true;
   } else if (anim?.rolling) note = `${who(ev!.seat)} ${ev!.seat === mySeat ? 'roll' : 'rolls'}…`;
   else if (anim && ev?.captures.length) {
-    const victims = [...new Set(ev.captures.map((c) => who(c.seat)))].join(' & ');
-    note = `${who(ev.seat)} sent ${victims === 'You' ? 'you' : victims} back to the yard!`;
+    const victims = [...new Set(ev.captures.map((c) => (c.seat === mySeat ? 'you' : who(c.seat))))].join(' & ');
+    note = `${who(ev.seat)} sent ${victims} back to the yard!`;
     hi = true;
   } else if (anim) note = `${who(ev!.seat)} ${ev!.seat === mySeat ? 'move' : 'moves'}…`;
   else if (ev?.pass === 'three-sixes' && ev.seat !== view.turn) {

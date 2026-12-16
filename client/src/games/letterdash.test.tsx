@@ -94,9 +94,10 @@ describe('LetterDash: fill', () => {
     act(() => vi.advanceTimersByTime(400));
     expect(send).toHaveBeenCalledWith({ t: 'answer', i: 0, text: word(s, 'ox') });
     expect(inputs[0].closest('label')).toHaveClass('good');
-    // Blur on an untouched field does nothing.
+    // Blur on an untouched field, or on one whose answer has already gone, does nothing.
     send.mockClear();
     fireEvent.blur(inputs[5]);
+    fireEvent.blur(inputs[0]);
     expect(send).not.toHaveBeenCalled();
     // A wrong letter warns; blur flushes immediately.
     const other = s.letter === 'Q' ? 'B' : 'Q';

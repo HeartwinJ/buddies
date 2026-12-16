@@ -182,7 +182,8 @@ export function BlastZone({ view, room, me, send }: GameProps<BzView>) {
   useEffect(() => {
     const isBombKey = (e: KeyboardEvent) => e.code === 'Space' || e.key === 'Enter' || e.code === 'KeyX' || e.code === 'KeyE';
     const down = (e: KeyboardEvent) => {
-      if (fromTextField(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // An on-screen control that already handled the key (Enter/Space on the bomb button or d-pad) wins.
+      if (e.defaultPrevented || fromTextField(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const d = keyDir(e);
       if (d != null) {
         e.preventDefault();

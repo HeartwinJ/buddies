@@ -127,7 +127,8 @@ export const isOwnable = (i: number) => {
 };
 export const districtSpaces = (d: string) => SPACES.map((s, i) => (s.district === d ? i : -1)).filter((i) => i >= 0);
 export const mortgageValue = (i: number) => Math.floor((SPACES[i].price ?? 0) / 2);
-export const unmortgageCost = (i: number) => Math.ceil(mortgageValue(i) * 1.1);
+/** Mortgage value plus 10%, rounded up. Integer maths: `100 * 1.1` is 110.00000000000001 and would round up to 111. */
+export const unmortgageCost = (i: number) => Math.ceil((mortgageValue(i) * 11) / 10);
 export const houseCost = (i: number) => (SPACES[i].district ? DISTRICTS[SPACES[i].district!].houseCost : 0);
 
 // ---------- cards: Headlines (mostly moves) and Town Hall (mostly money) ----------
