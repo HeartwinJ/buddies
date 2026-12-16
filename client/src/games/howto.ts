@@ -30,6 +30,23 @@ export const HOW_TO: Record<string, HowTo> = {
     ],
   },
 
+  sudoku: {
+    goal: 'Fill the grid so every row, column and 3×3 box holds the digits 1 to 9 once each.',
+    steps: [
+      'Pick a cell, then a digit. Grey digits were given and can’t be changed.',
+      'Co-op: everyone fills in the same grid, notes included. Each player’s selected cell shows in their colour.',
+      'Race: everyone gets the same puzzle on their own grid and sees only how far along the others are. Fastest time wins; the rest keep going for their places.',
+      'The puzzle is done when every cell is filled and nothing clashes.',
+    ],
+    tips: [
+      'Keys: arrows move, 1–9 fill in, Backspace clears, N switches to notes (or hold Shift for a note). On a phone, use the number pad.',
+      'Notes are the small candidate digits. Placing a digit removes it from the notes around it.',
+      'Checking: by default digits that repeat in a row, column or box turn red. With “Check against the solution” every wrong digit turns red and counts as a mistake, and right ones lock.',
+      'A hint fills in your selected cell, or the easiest cell if that one is already right. In a race each hint, and each mistake when checking against the solution, adds 30 seconds.',
+      'Difficulty sets how many digits are given and how much reasoning it takes. “Today’s puzzle” is the same for everyone all day.',
+    ],
+  },
+
   draw: {
     goal: 'Score the most points by guessing other people’s drawings quickly — and drawing well when it’s your turn.',
     steps: [

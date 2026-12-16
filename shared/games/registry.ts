@@ -37,6 +37,7 @@ import { reversi } from './reversi.ts';
 import { rummy } from './rummy.ts';
 import { seabattle } from './seabattle.ts';
 import { snakes } from './snakes.ts';
+import { sudoku } from './sudoku.ts';
 import { tictactoe } from './tictactoe.ts';
 import { tierclash } from './tierclash.ts';
 import { trails } from './trails.ts';
@@ -58,7 +59,7 @@ export const GAME_GROUPS: GameGroup[] = (
     {
       id: 'party',
       label: 'Party',
-      games: [jigsaw, draw, codewords, oddoneout, quiz, findmatch, mindmeld, onascale, letterdash, emojiriddle, fakeout, tierclash, nightfall, bingo],
+      games: [jigsaw, sudoku, draw, codewords, oddoneout, quiz, findmatch, mindmeld, onascale, letterdash, emojiriddle, fakeout, tierclash, nightfall, bingo],
     },
     { id: 'arcade', label: 'Arcade', games: [trails, blastzone] },
     { id: 'board', label: 'Board & dice', games: [ludo, boomtown, cornerstone, snakes, yacht, liarsdice] },

@@ -83,6 +83,7 @@ import { sfx, setAmbience } from './nightfall/sfx.ts';
 import { lsfx, setLoungeAmbience } from './lounge/sfx.ts';
 import { cwsfx } from './codewords/sfx.ts';
 import { csfx } from './cornerstone/sfx.ts';
+import { sfx as sdsfx } from './sudoku/sfx.ts';
 import type { SceneId } from './nightfall/scenes.ts';
 
 const nodes = () => rec.state.nodes;
@@ -120,6 +121,7 @@ const ONE_SHOTS: [string, Record<string, () => void>][] = [
   ['lounge', lsfx as Record<string, () => void>],
   ['codewords', cwsfx as Record<string, () => void>],
   ['cornerstone', csfx as Record<string, () => void>],
+  ['sudoku', sdsfx as Record<string, () => void>],
 ];
 
 describe.each(ONE_SHOTS)('%s effects', (_game, effects) => {

@@ -6,11 +6,11 @@ Little multiplayer games for friends, self-hosted. No accounts and no sign-up: c
 
 ## Games
 
-42 games in five groups. The lobby can filter to the games that fit everyone in the room.
+43 games in five groups. The lobby can filter to the games that fit everyone in the room.
 
 | Group | Games |
 |---|---|
-| **Party** | Jigsaw (co-op, your own photo or a random one) · Draw & Guess · Codewords · Odd One Out · Quick Quiz · Find Match · Mind Meld · On a Scale · Letter Dash · Emoji Riddles · Fake Out · Tier Clash · Shade (hidden roles, 5–12) · Bingo |
+| **Party** | Jigsaw (co-op, your own photo or a random one) · Sudoku (co-op or race) · Draw & Guess · Codewords · Odd One Out · Quick Quiz · Find Match · Mind Meld · On a Scale · Letter Dash · Emoji Riddles · Fake Out · Tier Clash · Shade (hidden roles, 5–12) · Bingo |
 | **Arcade** | Light Trails · Blast Zone |
 | **Board & dice** | Ludo · Old Quarter (property trading) · Cornerstone · Snakes and Ladders · Yacht · Liar's Dice |
 | **Cards** | Go Fish · 8s & jokers (Literature) · Rummy · President · Poker · Crazy Eights · Hearts · Blackjack · Memory |
