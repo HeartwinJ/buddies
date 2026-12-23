@@ -1,8 +1,18 @@
 import { defineConfig, devices } from '@playwright/test';
+import { OWNER } from './e2e/helpers';
 
 // Browser end-to-end tests against the built app (run `npm run build` first). The server gets its own port and a
 // throwaway data dir so it never touches ./data.
 const PORT = Number(process.env.E2E_PORT ?? 3250);
+
+/** One server without accounts (the default, used by every spec that doesn't say otherwise) and one with them. */
+const server = (port: number, env: Record<string, string>) => ({
+  command: 'node server/dist/index.js',
+  url: `http://localhost:${port}/api/health`,
+  env: { PORT: String(port), ...env },
+  reuseExistingServer: false,
+  timeout: 20_000,
+});
 
 export default defineConfig({
   testDir: 'e2e',
@@ -19,11 +29,5 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },
   ],
-  webServer: {
-    command: 'node server/dist/index.js',
-    url: `http://localhost:${PORT}/api/health`,
-    env: { PORT: String(PORT), DATA_DIR: 'data-e2e' },
-    reuseExistingServer: false,
-    timeout: 20_000,
-  },
+  webServer: [server(PORT, { DATA_DIR: 'data-e2e', ADMIN_PASSWORD: '' }), server(PORT + 1, { DATA_DIR: 'data-e2e/accounts', ADMIN_USERNAME: OWNER.username, ADMIN_PASSWORD: OWNER.password })],
 });

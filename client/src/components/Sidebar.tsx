@@ -6,6 +6,7 @@ import { LIMITS } from '../../../shared/protocol.ts';
 import { canModerate, chatRefusal, isCoHost } from '../../../shared/roles.ts';
 import { renameSelf, sendChat, useNet } from '../net.ts';
 import { toast } from '../ui.ts';
+import { AccountMenu } from './account/AccountMenu.tsx';
 import { PlayerAvatar } from './PlayerAvatar.tsx';
 import { PersonMenu } from './PersonMenu.tsx';
 
@@ -42,6 +43,7 @@ export function Sidebar({ room, onClose }: { room: RoomView; onClose: () => void
         </Tabs.Panel>
         <Tabs.Panel value="people" className="side-panel">
           <Players room={room} />
+          <AccountMenu inRoom />
         </Tabs.Panel>
       </Tabs>
     </aside>

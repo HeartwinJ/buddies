@@ -286,6 +286,34 @@
 .rs-actions { display: flex; flex: none; gap: var(--sp-2); }
 .rs-block li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 40px; }
 
+/* ---------- accounts ---------- */
+.ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.form-error, .form-note { margin: 0; font-size: var(--fs-sm); line-height: 1.45; }
+.form-error { color: var(--danger); }
+.form-note { color: var(--text-2); }
+.dialog-loading { display: grid; place-items: center; padding: var(--sp-5); }
+.acct-button {
+  display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 220px; min-height: 36px; padding: 4px 8px;
+  border-radius: var(--r-md); font-weight: 600; transition: background var(--dur-fast);
+}
+.acct-button:hover { background: var(--surface-2); }
+.acct-button > svg { flex: none; color: var(--text-3); }
+/* The menu's edge lines up with the page's, not its hover background. */
+.appbar > .acct-button { margin-right: -8px; }
+.appbar > .mantine-Button-root { margin-right: calc(-1 * var(--button-padding-x)); }
+.acct-head { display: flex; align-items: center; gap: var(--sp-3); }
+.acct-who { min-width: 0; }
+.acct-name { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-lg); }
+.acct-name > :not(.ellipsis) { flex: none; }
+.acct-password { margin-top: var(--sp-3); }
+.acct-row .mantine-Button-root { width: 140px; }
+.room-account {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 56px; margin-top: auto;
+  padding: var(--sp-2) var(--sp-2) max(var(--sp-2), var(--safe-bottom)) var(--sp-4); border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm);
+}
+.room-account > span { flex: none; }
+.room-account .acct-button { color: var(--text); }
+
 /* ---------- lobby ---------- */
 .lobby { max-width: 1040px; margin: 0 auto; padding: var(--sp-6) var(--sp-5) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-5); min-height: 100%; }
 .lobby-head { display: flex; flex-direction: column; gap: 4px; }

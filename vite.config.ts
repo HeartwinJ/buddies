@@ -35,7 +35,8 @@ export default defineConfig({
     fs: { allow: ['..'] },
     proxy: {
       '/socket.io': { target: 'http://localhost:3000', ws: true },
-      '/api': 'http://localhost:3000',
+      // Not the short form: that rewrites Host, and the server compares it with Origin.
+      '/api': { target: 'http://localhost:3000' },
     },
   },
 });

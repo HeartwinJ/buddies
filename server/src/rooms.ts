@@ -85,12 +85,15 @@ export interface RoomAccess {
   coHostIds: PlayerId[];
   /** Nicknames of the host and co-hosts, for when they aren't members any more. */
   roleNames: PersonRef[];
-  blocked: PersonRef[];
+  /** `account` is the account they were signed in to. Missing in older snapshots, like `accounts`. */
+  blocked: (PersonRef & { account?: string })[];
   locked: boolean;
   /** Who may come in while the room is locked. */
   allowed: PlayerId[];
   muted: PlayerId[];
   chatMode: ChatMode;
+  /** The accounts of the host and co-hosts, by player id. */
+  accounts?: [PlayerId, string][];
 }
 
 /** left: on purpose · timeout: their seat expired while they were away · removed: by a host. */
@@ -121,7 +124,12 @@ export class Room {
   coHostIds: PlayerId[] = [];
   locked = false;
   chatMode: ChatMode = 'everyone';
-  private blocked = new Map<PlayerId, string>();
+  private blocked = new Map<PlayerId, { name: string; account?: string }>();
+  /**
+   * The account (id) members and away role holders are signed in to, so that a block can cover it. Only for the server:
+   * it must never end up in a view, a message or a log line.
+   */
+  private accounts = new Map<PlayerId, string>();
   private allowed = new Set<PlayerId>();
   private muted = new Set<PlayerId>();
   /** Nicknames of role holders whose seat has expired. */
@@ -164,18 +172,22 @@ export class Room {
 
   // ---------- membership ----------
 
-  /** Why this person can't come in right now, or null. Members always can (another tab, a reconnect). */
-  refusal(id: PlayerId): { error: string; reason: JoinRefusal } | null {
-    if (this.players.has(id)) return null;
+  /**
+   * Why this person can't come in right now, or null. Members always can (another tab, a reconnect), unless they've
+   * signed in to a blocked account meanwhile.
+   */
+  refusal(id: PlayerId, account?: string): { error: string; reason: JoinRefusal } | null {
     const refuse = (reason: keyof typeof REFUSALS) => ({ error: REFUSALS[reason], reason });
+    if (this.accountBlocked(id, account)) return refuse('blocked');
+    if (this.players.has(id)) return null;
     if (this.blocked.has(id)) return refuse('blocked');
     if (this.locked && !this.allowed.has(id) && !canManage(this, id)) return refuse('locked');
     if (this.players.size >= LIMITS.maxPlayersPerRoom) return refuse('full');
     return null;
   }
 
-  addSocket(id: PlayerId, name: string, socketId: string): Player | { error: string; reason: JoinRefusal } {
-    const refused = this.refusal(id);
+  addSocket(id: PlayerId, name: string, socketId: string, account?: string): Player | { error: string; reason: JoinRefusal } {
+    const refused = this.refusal(id, account);
     if (refused) return refused;
     let p = this.players.get(id);
     if (!p) {
@@ -188,6 +200,8 @@ export class Room {
     } else if (p.name !== name) {
       p.name = name;
     }
+    // Without an account, but with another tab that has one: still that account.
+    if (account || !p.sockets.size) this.noteAccount(id, account);
     if (!this.hostId) this.setHost(id);
     else if (this.hostId === id) this.stopHostTimer();
     const wasAway = !p.connected;
@@ -252,6 +266,7 @@ export class Room {
     this.players.delete(id);
     this.pointers.delete(id);
     if (how === 'timeout' && canManage(this, id)) this.roleNames.set(id, p.name);
+    else this.accounts.delete(id);
     if (how !== 'timeout') this.dropCoHost(id);
     if (how === 'removed') this.allowed.delete(id);
     if (how === 'removed' || !this.muted.has(id)) this.system(reason);
@@ -275,6 +290,40 @@ export class Room {
     }
     this.checkEmpty();
     this.broadcast();
+  }
+
+  // ---------- accounts (optional; see server/src/accounts) ----------
+
+  private noteAccount(id: PlayerId, account: string | undefined) {
+    if (this.accounts.get(id) === account) return;
+    if (account) this.accounts.set(id, account);
+    else this.accounts.delete(id);
+    if (canManage(this, id)) this.settingsChanged();
+  }
+
+  /** Whether `account` is blocked here. Whoever runs the room can't lock themselves out by signing in. */
+  private accountBlocked(id: PlayerId, account: string | undefined): boolean {
+    return !!account && !canManage(this, id) && [...this.blocked.values()].some((b) => b.account === account);
+  }
+
+  /** A member signed in or out while in the room. They keep their place, unless that account is blocked here. */
+  setAccount(id: PlayerId, account: string | undefined) {
+    const p = this.players.get(id);
+    if (!p) return;
+    this.noteAccount(id, account);
+    if (!this.accountBlocked(id, account)) return;
+    this.io.to(this.personal(id)).emit('room:kicked', { blocked: true });
+    this.removePlayer(id, `${p.name} was removed`, 'removed');
+  }
+
+  /**
+   * The account a block of `id` by `actor` should cover, and the other members using it. No account if anyone using it
+   * is out of the actor's reach (themselves, the host): blocking one device must not put those out.
+   */
+  private accountToBlock(actor: PlayerId, id: PlayerId): { account?: string; others: PlayerId[] } {
+    const account = this.accounts.get(id);
+    const others = account ? [...this.accounts].filter(([p, a]) => a === account && p !== id).map(([p]) => p) : [];
+    return others.every((p) => canModerate(this, actor, p)) ? { account, others } : { others: [] };
   }
 
   /** Take a member's sockets out of the room. */
@@ -308,6 +357,7 @@ export class Room {
   private dropCoHost(id: PlayerId) {
     this.coHostIds = this.coHostIds.filter((c) => c !== id);
     this.roleNames.delete(id);
+    if (!this.players.has(id)) this.accounts.delete(id);
   }
 
   private setHost(id: PlayerId) {
@@ -367,12 +417,25 @@ export class Room {
   kick(actor: PlayerId, id: PlayerId, block = false): string | null {
     const p = this.target(actor, id, 'kick');
     if (typeof p === 'string') return p;
-    if (block) this.blocked.set(id, p.name);
+    if (block) {
+      const { account, others } = this.accountToBlock(actor, id);
+      this.blocked.set(id, { name: p.name, account });
+      // The same person on another device.
+      for (const other of others) this.putOut(other, true);
+    }
+    this.putOut(id, block);
+    return null;
+  }
+
+  /** Remove someone, member or not; when blocking, `kick` has worked out who and has checked that it's allowed. */
+  private putOut(id: PlayerId, block: boolean) {
+    const name = this.nameOf(id);
+    if (block && !this.blocked.has(id)) this.blocked.set(id, { name, account: this.accounts.get(id) });
     this.io.to(this.personal(id)).emit('room:kicked', { blocked: block });
-    const line = `${p.name} was removed${block ? ' and blocked' : ''}`;
+    const line = `${name} was removed${block ? ' and blocked' : ''}`;
     if (this.players.has(id)) {
       this.removePlayer(id, line, 'removed');
-      return null;
+      return;
     }
     // A co-host who is no longer a member: take away the role and the way back in.
     this.dropCoHost(id);
@@ -380,15 +443,16 @@ export class Room {
     this.system(line);
     this.settingsChanged();
     this.broadcast();
-    return null;
   }
 
   unblock(actor: PlayerId, id: PlayerId): string | null {
     if (!canManage(this, actor)) return NOT_ALLOWED;
-    const name = this.blocked.get(id);
-    if (name === undefined) return 'That person isn’t blocked';
+    const b = this.blocked.get(id);
+    if (!b) return 'That person isn’t blocked';
     this.blocked.delete(id);
-    this.system(`${name} was unblocked`);
+    // Their account too, wherever else it's blocked, or they'd still be refused without anyone seeing why.
+    if (b.account) for (const other of this.blocked.values()) if (other.account === b.account) other.account = undefined;
+    this.system(`${b.name} was unblocked`);
     this.settingsChanged();
     this.broadcast();
     return null;
@@ -617,11 +681,12 @@ export class Room {
         hostId: this.hostId,
         coHostIds: this.coHostIds,
         roleNames: [this.hostId, ...this.coHostIds].filter(Boolean).map((id) => ({ id, name: this.nameOf(id) })),
-        blocked: this.blockedList(),
+        blocked: [...this.blocked].map(([id, b]) => ({ id, ...b })),
         locked: this.locked,
         allowed: [...this.allowed],
         muted: [...this.muted],
         chatMode: this.chatMode,
+        accounts: [...this.accounts].filter(([id]) => canManage(this, id)),
       },
       savedAt: Date.now(),
     };
@@ -654,11 +719,12 @@ export class Room {
       this.hadHost = true;
       this.coHostIds = [...a.coHostIds];
       this.roleNames = new Map(a.roleNames.map((r) => [r.id, r.name]));
-      this.blocked = new Map(a.blocked.map((b) => [b.id, b.name]));
+      this.blocked = new Map(a.blocked.map((b) => [b.id, { name: b.name, account: b.account }]));
       this.locked = a.locked;
       this.allowed = new Set(a.allowed);
       this.muted = new Set(a.muted);
       this.chatMode = a.chatMode;
+      this.accounts = new Map(a.accounts);
       if (this.hostId) this.startHostTimer();
     }
     this.scheduleTick();
@@ -786,7 +852,7 @@ export class Room {
   // ---------- views ----------
 
   private blockedList(): PersonRef[] {
-    return [...this.blocked].map(([id, name]) => ({ id, name }));
+    return [...this.blocked].map(([id, b]) => ({ id, name: b.name }));
   }
 
   private manageView(id: PlayerId): RoomManageView {

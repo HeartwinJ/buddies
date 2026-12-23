@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { notifications } from '@mantine/notifications';
 
-// ---------- tiny router (two routes: "/" and "/r/:code") ----------
+// ---------- tiny router (the routes are in App.tsx) ----------
 
 const routeListeners = new Set<() => void>();
 window.addEventListener('popstate', () => routeListeners.forEach((l) => l()));
@@ -19,6 +19,21 @@ export function usePath(): string {
       return () => routeListeners.delete(l);
     },
     () => location.pathname,
+  );
+}
+
+/** What's after the # in the address. Browsers never send it to the server, so it can hold a secret. */
+export function useHash(): string {
+  return useSyncExternalStore(
+    (l) => {
+      routeListeners.add(l);
+      window.addEventListener('hashchange', l);
+      return () => {
+        routeListeners.delete(l);
+        window.removeEventListener('hashchange', l);
+      };
+    },
+    () => location.hash.slice(1),
   );
 }
 

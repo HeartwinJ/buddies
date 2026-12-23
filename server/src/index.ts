@@ -7,13 +7,31 @@ import type { ClientToServer, ServerToClient } from '../../shared/protocol.ts';
 import { RoomManager } from './rooms.ts';
 import { registerSockets } from './socket.ts';
 import { setupPersistence } from './persist.ts';
+import { DATA_DIR } from './paths.ts';
+import { trustProxy } from './accounts/config.ts';
+import { limitKey } from './accounts/limits.ts';
+import { accountRoutes } from './accounts/routes.ts';
+import { startAccounts } from './accounts/start.ts';
+import { securityHeaders } from './headers.ts';
 import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload, startImageCleanup } from './images.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const CLIENT_DIST = path.resolve(process.cwd(), 'client/dist');
 
+/** A setting that can't work stops the server with a plain message. */
+function orStop<T>(setUp: () => T): T {
+  try {
+    return setUp();
+  } catch (err) {
+    console.error(`[server] ${(err as Error).message}`);
+    return process.exit(1);
+  }
+}
+
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', orStop(() => trustProxy(process.env.TRUST_PROXY)));
+app.use(securityHeaders);
 const server = createServer(app);
 const io = new Server<ClientToServer, ServerToClient>(server, {
   maxHttpBufferSize: 1e6,
@@ -22,7 +40,9 @@ const io = new Server<ClientToServer, ServerToClient>(server, {
 });
 
 const rooms = new RoomManager(io);
-registerSockets(io, rooms);
+const accounts = orStop(() => startAccounts(process.env, DATA_DIR, io));
+if (accounts) setInterval(() => accounts.prune(), 60 * 60_000).unref();
+registerSockets(io, rooms, accounts);
 const persistence = setupPersistence(rooms);
 try {
   ensureImageDir();
@@ -47,6 +67,8 @@ app.get('/api/rooms/:code', (req, res) => {
   res.status(room ? 200 : 404).json({ exists: !!room });
 });
 
+app.use('/api', accountRoutes(accounts));
+
 // ---------- images (jigsaw puzzles) ----------
 
 const uploadsByIp = new Map<string, number[]>();
@@ -54,7 +76,7 @@ setInterval(() => {
   for (const [ip, times] of uploadsByIp) if (times.every((t) => Date.now() - t > 10 * 60_000)) uploadsByIp.delete(ip);
 }, 10 * 60_000).unref();
 app.post('/api/images', express.raw({ type: () => true, limit: MAX_UPLOAD_BYTES }), async (req, res) => {
-  const ip = String(req.headers['cf-connecting-ip'] ?? req.ip ?? '');
+  const ip = limitKey(req.ip ?? '');
   const recent = (uploadsByIp.get(ip) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
   if (recent.length >= 30) return void res.status(429).json({ error: 'Too many uploads, try again later' });
   uploadsByIp.set(ip, [...recent, Date.now()]);
@@ -86,7 +108,7 @@ if (existsSync(CLIENT_DIST)) {
   console.log('[server] client/dist not found — run the Vite dev server for the UI');
 }
 
-server.listen(PORT, () => console.log(`[server] listening on :${PORT}`));
+server.listen(PORT, () => console.log(`[server] listening on :${PORT}, accounts ${accounts ? 'on' : 'off'}`));
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {

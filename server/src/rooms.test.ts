@@ -569,6 +569,157 @@ it('a timer callback that throws is contained', () => {
   expect(console.error).toHaveBeenCalledWith('[ABCD] timer error', expect.any(Error));
 });
 
+describe('blocks that cover an account', () => {
+  const join = (room: Room, id: string, account?: string) => room.addSocket(id, id[0].toUpperCase() + id.slice(1), `s-${id}`, account);
+
+  it('put the same person out on every device, and one unblock lets them back', () => {
+    const room = newRoom();
+    join(room, 'alice');
+    join(room, 'bob', 'acc-b');
+    join(room, 'bobphone', 'acc-b');
+    join(room, 'carol', 'acc-c');
+    expect(room.kick('alice', 'bob', true)).toBeNull();
+    expect([...room.players.keys()]).toEqual(['alice', 'carol']);
+    expect(io.emits.filter((e) => e.ev === 'room:kicked').map((e) => [e.to, e.data.blocked]).sort()).toEqual([
+      ['p:ABCD:bob', true],
+      ['p:ABCD:bobphone', true],
+    ]);
+    expect(room.viewFor('alice').manage!.blocked).toEqual([
+      { id: 'bob', name: 'Bob' },
+      { id: 'bobphone', name: 'Bobphone' },
+    ]);
+    expect(join(room, 'newbrowser', 'acc-b')).toMatchObject({ reason: 'blocked' });
+    expect(room.refusal('newbrowser')).toBeNull();
+    room.unblock('alice', 'bob');
+    expect(room.refusal('newbrowser', 'acc-b')).toBeNull();
+    expect(room.refusal('bobphone')).toMatchObject({ reason: 'blocked' });
+  });
+
+  it('just removing someone leaves their other device alone', () => {
+    const room = newRoom();
+    join(room, 'alice');
+    join(room, 'bob', 'acc-b');
+    join(room, 'bobphone', 'acc-b');
+    room.kick('alice', 'bob');
+    expect(room.players.has('bobphone')).toBe(true);
+    expect(room.refusal('bob', 'acc-b')).toBeNull();
+  });
+
+  it('a co-host can’t reach the host by blocking the host’s other device', () => {
+    const room = newRoom();
+    join(room, 'alice', 'acc-a');
+    join(room, 'bob');
+    join(room, 'alicephone', 'acc-a');
+    room.setCoHost('alice', 'bob', true);
+    expect(room.kick('bob', 'alicephone', true)).toBeNull();
+    expect(room.players.has('alice')).toBe(true);
+    // Only that browser is blocked.
+    expect(room.refusal('alicephone', 'acc-a')).toMatchObject({ reason: 'blocked' });
+    expect(room.refusal('alicelaptop', 'acc-a')).toBeNull();
+  });
+
+  it('blocking your own other device doesn’t block you', () => {
+    const room = newRoom();
+    join(room, 'alice', 'acc-a');
+    join(room, 'alicephone', 'acc-a');
+    room.kick('alice', 'alicephone', true);
+    expect(room.refusal('alice', 'acc-a')).toBeNull();
+    expect(room.refusal('alicelaptop', 'acc-a')).toBeNull();
+  });
+
+  it('signing in to a blocked account puts a member out, but never whoever runs the room', () => {
+    const room = newRoom();
+    join(room, 'alice');
+    join(room, 'bob', 'acc-b');
+    join(room, 'carol');
+    room.kick('alice', 'bob', true);
+    room.setAccount('nobody', 'acc-b');
+    room.setAccount('alice', 'acc-b');
+    expect(room.players.has('alice')).toBe(true);
+    expect(room.refusal('alice', 'acc-b')).toBeNull();
+    room.setAccount('carol', 'acc-b');
+    expect(room.players.has('carol')).toBe(false);
+    expect(chatTexts(room).at(-1)).toBe('Carol was removed');
+  });
+
+  it('a member who dropped off and signed in to a blocked account can’t slip back in', () => {
+    const room = newRoom();
+    join(room, 'alice');
+    join(room, 'bob', 'acc-b');
+    join(room, 'carol');
+    room.kick('alice', 'bob', true);
+    room.removeSocket('carol', 's-carol');
+    expect(join(room, 'carol', 'acc-b')).toMatchObject({ reason: 'blocked' });
+    expect(join(room, 'carol')).toMatchObject({ connected: true });
+  });
+
+  it('works on someone who is away, and on a co-host whose seat has expired', () => {
+    const room = newRoom();
+    join(room, 'alice');
+    join(room, 'bob', 'acc-b');
+    join(room, 'carol', 'acc-c');
+    room.setCoHost('alice', 'carol', true);
+    room.removeSocket('bob', 's-bob');
+    room.kick('alice', 'bob', true);
+    expect(room.refusal('x', 'acc-b')).toMatchObject({ reason: 'blocked' });
+    room.removeSocket('carol', 's-carol');
+    vi.advanceTimersByTime(60_000);
+    expect(room.players.has('carol')).toBe(false);
+    room.kick('alice', 'carol', true);
+    expect(room.refusal('x', 'acc-c')).toMatchObject({ reason: 'blocked' });
+  });
+
+  it('forgets the account of whoever leaves, times out or comes back signed out', () => {
+    const room = newRoom();
+    const accounts = (room as unknown as { accounts: Map<string, string> }).accounts;
+    join(room, 'alice', 'acc-a');
+    join(room, 'bob', 'acc-b');
+    join(room, 'carol', 'acc-c');
+    join(room, 'dave', 'acc-d');
+    room.removeSocket('dave', 's-dave');
+    join(room, 'dave');
+    room.removePlayer('bob', 'Bob left');
+    room.removeSocket('carol', 's-carol');
+    vi.advanceTimersByTime(60_000);
+    expect([...accounts]).toEqual([['alice', 'acc-a']]);
+  });
+
+  it('survives a restart', async () => {
+    toy({ persistent: true });
+    const room = newRoom();
+    join(room, 'alice', 'acc-a');
+    join(room, 'bob', 'acc-b');
+    join(room, 'carol', 'acc-c');
+    join(room, 'dave', 'acc-d');
+    room.setCoHost('alice', 'carol', true);
+    room.kick('alice', 'bob', true);
+    room.select('toy', {});
+    await room.start();
+    const snap = JSON.parse(JSON.stringify({ ...room.snapshot(), code: 'WXYZ' })) as RoomSnapshot;
+    // Of the people who aren't blocked, only who runs the room.
+    expect(JSON.stringify(snap)).not.toContain('acc-d');
+    const back = new RoomManager(io.io).restore(snap)!;
+    expect(back.refusal('x', 'acc-b')).toMatchObject({ reason: 'blocked' });
+    back.addSocket('alice', 'Alice', 'a');
+    back.kick('alice', 'carol', true);
+    expect(back.refusal('x', 'acc-c')).toMatchObject({ reason: 'blocked' });
+    room.dispose();
+    back.dispose();
+  });
+
+  it('saves a block at once, and a manager’s account when they sign in', () => {
+    const onSettings = vi.fn();
+    const room = new Room('ABCD', io.io, { onEmpty, onSettings });
+    join(room, 'alice');
+    join(room, 'bob');
+    onSettings.mockClear();
+    room.setAccount('bob', 'acc-b');
+    expect(onSettings).not.toHaveBeenCalled();
+    room.setAccount('alice', 'acc-a');
+    expect(onSettings).toHaveBeenCalledOnce();
+  });
+});
+
 describe('lock', () => {
   it('keeps newcomers out; members come back even after their seat timed out or they left', () => {
     const room = roomWith('alice', 'bob', 'carol');

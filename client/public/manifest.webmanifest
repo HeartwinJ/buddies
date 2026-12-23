@@ -1,7 +1,7 @@
 {
   "name": "Buddies",
   "short_name": "Buddies",
-  "description": "Little multiplayer games for friends. No accounts: make a room, share the link, play.",
+  "description": "Little multiplayer games for friends. No sign-up: make a room, share the link, play.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

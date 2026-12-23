@@ -6,9 +6,12 @@ import { notifications } from '@mantine/notifications';
 vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetModule);
 
 import { Home } from './Home.tsx';
-import { fakeNet, resetFakeNet } from '../test/fakeNet.ts';
+import { fakeNet, fakeNetModule, resetFakeNet } from '../test/fakeNet.ts';
+import { fakeApi } from '../test/fakeApi.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import { GAME_METAS } from '../../../shared/games/registry.ts';
+
+const connect = (fakeNetModule.socket.on.mock.calls as unknown as [string, () => void][]).find(([ev]) => ev === 'connect')![1];
 
 beforeEach(() => {
   resetFakeNet();
@@ -27,6 +30,30 @@ describe('Home', () => {
     expect(document.title).toBe('Buddies');
     expect(screen.getByText(`${GAME_METAS.length} to choose from`)).toBeInTheDocument();
     for (const g of GAME_METAS) expect(screen.getByText(g.name)).toBeInTheDocument();
+  });
+
+  it('signing in fills an empty nickname, but leaves one being typed alone', async () => {
+    const session = { accounts: true, user: null as object | null };
+    fakeApi({ 'GET /session': () => ({ ...session }) });
+    const { unmount } = renderWithTheme(<Home />);
+    await act(async () => connect());
+    fakeNet.getName.mockReturnValue('sam');
+    session.user = { username: 'sam', owner: false };
+    await act(async () => connect());
+    expect(nickname()).toHaveValue('sam');
+    unmount();
+    session.user = null;
+    await act(async () => connect());
+    fakeNet.getName.mockReturnValue('');
+    renderWithTheme(<Home />);
+    await userEvent.setup().type(nickname(), 'Zed');
+    session.user = { username: 'sam', owner: false };
+    await act(async () => connect());
+    expect(nickname()).toHaveValue('Zed');
+    session.accounts = false;
+    session.user = null;
+    await act(async () => connect());
+    vi.unstubAllGlobals();
   });
 
   it('requires a nickname to create a room', async () => {
