@@ -22,7 +22,7 @@
 .ct-seat.out { opacity: 0.55; }
 .ct-seat.away .ct-av { filter: grayscale(1); opacity: 0.6; }
 .ct-av {
-  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--pc); color: #fff; font-weight: 800; font-size: 0.95rem;
 }
 .ct-seat-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }

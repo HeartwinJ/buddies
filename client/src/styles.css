@@ -183,10 +183,9 @@
 .room-title-label { font-weight: 600; font-size: var(--fs-lg); }
 .room-title .code { color: var(--text-2); font-size: var(--fs-md); }
 .room-lock { display: inline-grid; align-self: center; color: var(--warning); }
-.topbar-avatars { margin-right: var(--sp-1); }
+.topbar-avatars { display: flex; flex: none; gap: 8px; margin-right: var(--sp-1); }
+.topbar-avatars > * { display: inline-flex; }
 .topbar-avatars .stacked .mantine-Avatar-root { box-shadow: 0 0 0 2px var(--surface-1); }
-.avatar-more.mantine-Avatar-root { --avatar-bg: var(--surface-3); box-shadow: 0 0 0 2px var(--surface-1); }
-.avatar-more .mantine-Avatar-placeholder { background: var(--surface-3); color: var(--text-2); font-size: 10px; }
 .invite-label { display: grid; }
 .invite-label > * { grid-area: 1 / 1; }
 .invite-copied { color: var(--success); animation: pop var(--dur-base) var(--ease); }
@@ -195,7 +194,7 @@
 .drawer-close, .drawer-backdrop { display: none; }
 
 /* avatars */
-.pavatar { position: relative; display: inline-flex; flex: none; }
+.pavatar { position: relative; display: inline-flex; flex: none; border-radius: 50%; }
 .pavatar .mantine-Avatar-root { font-weight: 700; }
 .pavatar.away .mantine-Avatar-root { opacity: 0.5; }
 .pavatar-dot {
@@ -316,7 +315,9 @@
 
 /* ---------- lobby ---------- */
 .lobby { max-width: 1040px; margin: 0 auto; padding: var(--sp-6) var(--sp-5) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-5); min-height: 100%; }
-.lobby-head { display: flex; flex-direction: column; gap: 4px; }
+.lobby-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--sp-3); }
+.lobby-head > :not(.lobby-view) { grid-column: 1; }
+.lobby-head > .lobby-view { grid-area: 1 / 2 / 3; align-self: center; }
 .lobby-head h2 { font-size: var(--fs-2xl); letter-spacing: -0.01em; }
 .lobby-head p { margin: 0; color: var(--text-2); }
 /* Search, fit filter and the jump bar stay pinned to the top of the room's scroll area. */

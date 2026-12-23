@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ActionIcon, Badge, Button, Indicator, Paper, Tooltip } from '@mantine/core';
 import { IconArrowBackUp, IconFlag, IconMaximize, IconMessageCircle, IconMinimize, IconVolume, IconVolumeOff } from '@tabler/icons-react';
 import { confirmAction } from './Confirm.tsx';
@@ -30,6 +30,8 @@ export interface FocusControls {
   toggle: () => void;
   openChat: () => void;
   unread: number;
+  /** Room controls that go into the game's bar in full screen, as the top bar is hidden then. */
+  extra?: ReactNode;
 }
 
 export function GameView({ room, focus }: { room: RoomView; focus?: FocusControls }) {
@@ -99,6 +101,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
         )}
         <div className="spacer" />
         <TurnTimer clock={(game.view as { turnClock?: TurnClockView } | null)?.turnClock} room={room} />
+        {focus?.on && focus.extra}
         <HowToButton gameId={game.id} compact />
         {focus?.on && (
           <Tooltip label="Players and chat" withArrow>

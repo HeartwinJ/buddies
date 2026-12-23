@@ -4,6 +4,7 @@ import { play, type SoundName } from '../sound.ts';
 import { serverNow } from '../net.ts';
 import { toast } from '../ui.ts';
 import type { TurnClockView } from '../../../shared/games/turntimer.ts';
+import { VoiceMark } from '../components/call/VoiceMark.tsx';
 import './duo.css';
 
 /** Shared header for 2-player turn-based games: shows both players, their marks, and whose turn it is. */
@@ -33,6 +34,7 @@ export function TurnBanner({
         const name = p?.name ?? '?';
         return (
           <div key={id} className={`turn-player ${active ? 'active' : ''}`} style={{ ['--pc' as string]: p?.color }}>
+            <VoiceMark id={id} />
             {marks?.[i] && <span className="turn-mark">{marks[i]}</span>}
             <span className="turn-name">{name}</span>
             {id === room.you && <span className="turn-you">(you)</span>}

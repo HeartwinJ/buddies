@@ -1,8 +1,10 @@
+import type { ReactElement } from 'react';
 import { ActionIcon, Menu } from '@mantine/core';
-import { IconBan, IconCrown, IconDots, IconMessage, IconMessageOff, IconShield, IconShieldOff, IconUserMinus } from '@tabler/icons-react';
+import { IconBan, IconCrown, IconDots, IconMessage, IconMessageOff, IconMicrophoneOff, IconPhoneOff, IconShield, IconShieldOff, IconUserMinus } from '@tabler/icons-react';
 import type { Ack, PlayerPublic, RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID } from '../../../shared/games/registry.ts';
 import { canModerate, isCoHost } from '../../../shared/roles.ts';
+import { muteMember, removeFromCall, useVoice } from '../call/store.ts';
 import { kick, makeHost, muteChat, setCoHost } from '../net.ts';
 import { toast } from '../ui.ts';
 import { confirmAction } from './Confirm.tsx';
@@ -42,8 +44,12 @@ async function handOver(p: PlayerPublic) {
   if (ok) await attempt(makeHost(p.id));
 }
 
-/** The ⋯ menu on someone's row in the People tab. Renders only when you may act on them. */
-export function PersonMenu({ room, person: p }: { room: RoomView; person: PlayerPublic }) {
+/**
+ * What you can do about someone. Opens from the ⋯ on their row in the People tab, or from `target`. Renders only when
+ * you may act on them.
+ */
+export function PersonMenu({ room, person: p, target }: { room: RoomView; person: PlayerPublic; target?: ReactElement }) {
+  const voice = useVoice(p.id);
   if (!canModerate(room, room.you, p.id)) return null;
   const isHost = room.you === room.hostId;
   const coHost = isCoHost(room, p.id);
@@ -53,11 +59,29 @@ export function PersonMenu({ room, person: p }: { room: RoomView; person: Player
   return (
     <Menu position="bottom-end" width={208} shadow="md" floatingStrategy="fixed">
       <Menu.Target>
-        <ActionIcon variant="subtle" color="gray" size={32} className="person-menu" aria-label={`Options for ${p.name}`}>
-          <IconDots size={18} />
-        </ActionIcon>
+        {target ?? (
+          <ActionIcon variant="subtle" color="gray" size={32} className="person-menu" aria-label={`Options for ${p.name}`}>
+            <IconDots size={18} />
+          </ActionIcon>
+        )}
       </Menu.Target>
       <Menu.Dropdown>
+        {voice && (
+          <>
+            <Menu.Label>{p.name} in the call</Menu.Label>
+            {voice !== 'listening' && (
+              // Nobody can unmute someone else.
+              <Menu.Item leftSection={<IconMicrophoneOff size={16} />} disabled={voice === 'muted'} onClick={() => void muteMember(p.id)}>
+                {voice === 'muted' ? 'Muted' : 'Mute'}
+              </Menu.Item>
+            )}
+            <Menu.Item color="var(--danger)" leftSection={<IconPhoneOff size={16} />} onClick={() => void removeFromCall(p.id)}>
+              Remove from call
+            </Menu.Item>
+            <Menu.Divider />
+            <Menu.Label>In the room</Menu.Label>
+          </>
+        )}
         {isHost && (
           <>
             {p.connected && (

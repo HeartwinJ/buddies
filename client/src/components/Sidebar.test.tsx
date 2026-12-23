@@ -10,6 +10,8 @@ import { ConfirmHost } from './Confirm.tsx';
 import { removalWarning } from './PersonMenu.tsx';
 import { GAME_METAS } from '../../../shared/games/registry.ts';
 import { fakeNet, makeMsg, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
+import { asked, hello, member, resetCall, view } from '../test/fakeCall.ts';
+import { leftRoom } from '../call/store.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import type { RoomView } from '../../../shared/protocol.ts';
 
@@ -348,5 +350,29 @@ describe('person menu', () => {
     const views = [null, { phase: 'clues' }, { phase: 'over', roles: { p1: 'shade' } }];
     const all = views.flatMap((view) => ['p1', 'p2', 'p3'].map((p) => removalWarning(inGame(id, { game: { id, seats: ['p1', 'p2', 'p3'], view, result: null } }), p)));
     expect(new Set(all)).toEqual(new Set(['This may end the current game. ']));
+  });
+});
+
+describe('the call', () => {
+  afterEach(() => act(() => leftRoom()));
+
+  it('shows next to people, and hosts can mute or remove them from it', async () => {
+    resetCall();
+    const { user } = setup(makeRoom({ manage: { blocked: [], muted: [] }, players: [1, 2, 3, 4].map((i) => makePlayer(i)) }));
+    await user.click(peopleTab());
+    expect(document.querySelector('.call-voice')).not.toBeInTheDocument();
+    await hello({ view: view([member('p2'), member('p3', { muted: true }), member('p4', { listening: true, mic: null })]) });
+    expect(document.querySelectorAll('.call-voice')).toHaveLength(4);
+    expect(screen.getByRole('img', { name: 'In the call' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Muted in the call' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Options for Bob' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Mute' }));
+    expect(asked('call:moderate')).toMatchObject({ playerId: 'p2', action: 'mute' });
+    await user.click(screen.getByRole('button', { name: 'Options for Dan' }));
+    // Dan only listens, so there's nothing to mute.
+    const remove = await screen.findByRole('menuitem', { name: 'Remove from call' });
+    expect(screen.queryByRole('menuitem', { name: 'Mute' })).not.toBeInTheDocument();
+    await user.click(remove);
+    expect(asked('call:moderate')).toMatchObject({ playerId: 'p4', action: 'remove' });
   });
 });

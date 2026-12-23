@@ -23,7 +23,7 @@
 .fm-score-name { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .fm-score-n { font-variant-numeric: tabular-nums; min-width: 1ch; text-align: right; display: inline-block; }
 .fm-dot {
-  display: inline-grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%;
+  position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%;
   background: var(--pc); color: #fff; font-weight: 800; font-size: 0.75rem;
 }
 @keyframes fm-bump { from { transform: scale(1.9); } }

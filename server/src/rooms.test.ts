@@ -50,7 +50,7 @@ interface ToyState {
   log: string[];
 }
 
-const COLORS = ['#e8505b', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#06b6d4', '#8b5cf6', '#64748b'];
+const COLORS = ['#e8505b', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#06b6d4', '#8b5cf6', '#64748b', '#a1662f', '#d946ef', '#15803d'];
 
 /** A controllable game module; registered in GAME_BY_ID under meta.id for the duration of a test. */
 function toy(meta: Partial<GameMeta> = {}, extra: Partial<GameModule<ToyState>> = {}): GameModule<ToyState> {

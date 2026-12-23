@@ -7,6 +7,8 @@ vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetMod
 
 import { Lobby } from './Lobby.tsx';
 import { fakeNet, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
+import { hello, member, resetCall, view } from '../test/fakeCall.ts';
+import { leftRoom } from '../call/store.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import { GAME_BY_ID, GAME_GROUPS, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
 import { markPlayed, reloadMyGames } from '../myGames.ts';
@@ -28,7 +30,7 @@ const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^$
 describe('Lobby', () => {
   it('host sees every game for the group size and the host prompt', () => {
     setup(makeRoom());
-    expect(screen.getByText('You’re the host — choose a game and hit start.')).toBeInTheDocument();
+    expect(screen.getByText('You’re the host')).toHaveTextContent('You’re the host — choose a game and hit start.');
     for (const g of GAME_METAS.filter((m) => m.minPlayers <= 2 && m.maxPlayers >= 2)) expect(card(g.name)).toBeEnabled();
   });
 
@@ -340,5 +342,28 @@ describe('Lobby', () => {
       await user.tab();
       await waitFor(() => expect(fakeNet.selectGame).toHaveBeenCalledWith('snakes', { ...opts, seed: 'AZ' }));
     });
+  });
+});
+
+describe('during a call', () => {
+  it('switches between the games and everyone in the call', async () => {
+    resetCall();
+    await hello({ view: view([member('p1')]) });
+    const show = vi.fn();
+    const { rerender } = renderWithTheme(<Lobby room={makeRoom()} view={{ grid: false, show }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Large grid' }));
+    expect(show).toHaveBeenCalledWith(true);
+    rerender(<Lobby room={makeRoom()} view={{ grid: true, show }} />);
+    expect(screen.getByText('1 person')).toBeInTheDocument();
+    await hello({ view: view([member('p1'), member('p2')]) });
+    expect(screen.getByText('2 people')).toBeInTheDocument();
+    act(() => leftRoom());
+  });
+
+  it('in a room bigger than any game, the biggest games fit', () => {
+    setup(makeRoom({ players: Array.from({ length: 15 }, (_, i) => makePlayer(i + 1)) }));
+    const most = Math.max(...GAME_METAS.map((g) => g.maxPlayers));
+    expect(screen.getByRole('switch', { name: `Fits ${most} players` })).toBeChecked();
+    expect(card(GAME_METAS.find((g) => g.maxPlayers === most)!.name)).toBeInTheDocument();
   });
 });

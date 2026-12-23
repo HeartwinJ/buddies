@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionIcon, Avatar, Button, Indicator, Loader, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Button, Indicator, Loader, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconLink, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLock, IconLogout, IconMessageCircle } from '@tabler/icons-react';
 import { getName, joinRoom, leaveRoom, setName, useNet, type RoomExit } from '../net.ts';
 import { useAccount } from '../account.ts';
+import { closePanel, leftRoom, useCallFact } from '../call/store.ts';
 import { navigate, toast } from '../ui.ts';
-import { LIMITS } from '../../../shared/protocol.ts';
+import { LIMITS, type RoomView } from '../../../shared/protocol.ts';
 import { Lobby } from '../components/Lobby.tsx';
 import { RoomSettings } from '../components/RoomSettings.tsx';
 import { Sidebar } from '../components/Sidebar.tsx';
@@ -14,6 +15,9 @@ import { Brand, BrandMark } from '../components/Brand.tsx';
 import { Centered } from '../components/Centered.tsx';
 import { AccountMenu } from '../components/account/AccountMenu.tsx';
 import { PlayerAvatar } from '../components/PlayerAvatar.tsx';
+import { CallPanel } from '../components/call/CallPanel.tsx';
+import { CallKeys, CallSlot, PhoneCallBar, PhoneCallButton } from '../components/call/controls.tsx';
+import { CallRail, More } from '../components/call/people.tsx';
 import { markPlayed } from '../myGames.ts';
 
 /** What to tell someone who is out of the room (see RoomExit). */
@@ -60,6 +64,25 @@ export function RoomPage({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, hasName, attempt]);
 
+  // The call. Out of the room is out of the call.
+  const hasCalls = useCallFact((s) => s.available);
+  const inCall = useCallFact((s) => s.phase === 'in');
+  const canTalk = useCallFact((s) => s.canTalk);
+  const callPanel = useCallFact((s) => s.panel);
+  const here = room?.code === code;
+  useEffect(() => (here ? leftRoom : undefined), [here]);
+  // Phones: the panel takes the place of the game, so the drawer makes way, and the other way around.
+  useEffect(() => {
+    if (callPanel) setDrawer(false);
+  }, [callPanel]);
+  useEffect(() => {
+    if (drawer) closePanel();
+  }, [drawer]);
+  const [grid, setGrid] = useState(false);
+  useEffect(() => {
+    if (!inCall) setGrid(false);
+  }, [inCall]);
+
   // Remember games this device has played, for the lobby's "Your games" row (once per game session).
   const sessionId = room?.status === 'playing' ? room.game?.id : undefined;
   const playingGame = room?.selectedGame;
@@ -70,7 +93,7 @@ export function RoomPage({ code }: { code: string }) {
   // Unread chat badge on the panel toggle: messages from others since the panel was last visible
   // (history received on joining counts as seen). Focus mode always hides the panel behind the drawer.
   const focusOn = focusPref && !!room && room.status !== 'lobby';
-  const panelVisible = drawer || (!narrow && !collapsed && !focusOn);
+  const panelVisible = drawer || (!narrow && !collapsed && !focusOn && !callPanel);
   const lastId = chat.length ? chat[chat.length - 1].id : 0;
   const [seenId, setSeenId] = useState(lastId);
   // History received on (re)joining counts as read.
@@ -216,12 +239,26 @@ export function RoomPage({ code }: { code: string }) {
 
   const focus = focusOn;
   const toggleFocus = () => setFocusPref((f) => !f);
-  const togglePanel = () => (narrow ? setDrawer((d) => !d) : setCollapsed((c) => !c));
-  const panelLabel = `${narrow ? (drawer ? 'Hide' : 'Show') : collapsed ? 'Show' : 'Hide'} players and chat${unread ? ` (${unread} unread)` : ''}`;
-  const online = room.players.filter((p) => p.connected);
+  const togglePanel = () => {
+    if (narrow) return setDrawer((d) => !d);
+    // Behind the call's panel is the side panel, whether it was collapsed or not.
+    if (callPanel) closePanel();
+    setCollapsed(callPanel ? false : !collapsed);
+  };
+  const panelLabel = `${panelVisible ? 'Hide' : 'Show'} players and chat${unread ? ` (${unread} unread)` : ''}`;
+  const lobbyGrid = grid && room.status === 'lobby' && inCall && canTalk;
+  const rail = !narrow && !focus && collapsed && !callPanel && inCall && canTalk && !lobbyGrid;
+
+  const focusExtra = hasCalls && !narrow && (
+    <>
+      <TopAvatars room={room} />
+      <CallSlot />
+    </>
+  );
 
   return (
-    <div className={`room ${drawer ? 'drawer-open' : ''} ${focus ? 'focus' : ''} ${collapsed ? 'side-collapsed' : ''}`}>
+    <div className={`room ${drawer ? 'drawer-open' : ''} ${focus ? 'focus' : ''} ${collapsed ? 'side-collapsed' : ''} ${hasCalls ? 'with-calls' : ''} ${inCall ? 'in-call' : ''} ${callPanel ? 'with-call-panel' : ''} ${rail ? 'with-rail' : ''}`}>
+      <CallKeys />
       <BrowserFullscreen active={focus} onExit={() => setFocusPref(false)} />
       <header className="topbar">
         <UnstyledButton className="brand" onClick={leave} title="Leave room and go home" aria-label="Buddies home (leaves the room)">
@@ -239,20 +276,8 @@ export function RoomPage({ code }: { code: string }) {
           )}
         </div>
         <div className="spacer" />
-        <Avatar.Group className="topbar-avatars" spacing={6}>
-          {online.slice(0, 4).map((p) => (
-            <Tooltip key={p.id} label={p.id === room.you ? `${p.name} (you)` : p.name} withArrow>
-              <span>
-                <PlayerAvatar name={p.name} color={p.color} size={26} className="stacked" />
-              </span>
-            </Tooltip>
-          ))}
-          {online.length > 4 && (
-            <Avatar size={26} radius="xl" className="avatar-more">
-              +{online.length - 4}
-            </Avatar>
-          )}
-        </Avatar.Group>
+        <TopAvatars room={room} />
+        {narrow ? <PhoneCallButton /> : <CallSlot />}
         <InviteButton code={code} />
         <RoomSettings room={room} />
         <Tooltip label={panelLabel} withArrow>
@@ -276,9 +301,35 @@ export function RoomPage({ code }: { code: string }) {
           </ActionIcon>
         </Tooltip>
       </header>
-      <main className="room-main">{room.status === 'lobby' ? <Lobby room={room} /> : <GameView room={room} focus={{ on: focus, toggle: toggleFocus, openChat: () => setDrawer(true), unread }} />}</main>
+      {narrow && inCall && <PhoneCallBar room={room} />}
+      <main className="room-main" inert={narrow && callPanel}>
+        {room.status === 'lobby' ? (
+          <Lobby room={room} view={inCall && canTalk ? { grid, show: setGrid } : undefined} />
+        ) : (
+          <GameView room={room} focus={{ on: focus, toggle: toggleFocus, openChat: () => setDrawer(true), unread, extra: focusExtra }} />
+        )}
+      </main>
       <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden />
-      <Sidebar room={room} onClose={() => setDrawer(false)} />
+      <Sidebar room={room} onClose={() => setDrawer(false)} call={!narrow} callInGrid={lobbyGrid} />
+      {rail && <CallRail room={room} />}
+      {callPanel && <CallPanel room={room} />}
+    </div>
+  );
+}
+
+/** Who's here, at a glance. */
+function TopAvatars({ room }: { room: RoomView }) {
+  const online = room.players.filter((p) => p.connected);
+  return (
+    <div className="topbar-avatars">
+      {online.slice(0, 4).map((p) => (
+        <Tooltip key={p.id} label={p.id === room.you ? `${p.name} (you)` : p.name} withArrow>
+          <span>
+            <PlayerAvatar name={p.name} color={p.color} size={26} className="stacked" voice={p.id} />
+          </span>
+        </Tooltip>
+      ))}
+      {online.length > 4 && <More people={online.slice(4)} size={26} className="stacked" />}
     </div>
   );
 }

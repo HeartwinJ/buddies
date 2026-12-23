@@ -7,7 +7,14 @@ import type { RoomView } from '../../../shared/protocol.ts';
 
 vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetModule);
 // Lobby and GameView have their own tests; stub them so these tests focus on the room shell.
-vi.mock('../components/Lobby.tsx', () => ({ Lobby: ({ room }: { room: RoomView }) => <div>lobby:{room.code}</div> }));
+vi.mock('../components/Lobby.tsx', () => ({
+  Lobby: ({ room, view }: { room: RoomView; view?: { grid: boolean; show: (grid: boolean) => void } }) => (
+    <div>
+      <div>lobby:{room.code}</div>
+      {view && <button onClick={() => view.show(!view.grid)}>grid:{String(view.grid)}</button>}
+    </div>
+  ),
+}));
 vi.mock('../components/GameView.tsx', () => ({
   GameView: ({ focus }: { focus: FocusControls }) => (
     <div>
@@ -16,6 +23,7 @@ vi.mock('../components/GameView.tsx', () => ({
       <span>game-unread:{focus.unread}</span>
       <button onClick={focus.toggle}>toggle focus</button>
       <button onClick={focus.openChat}>open chat</button>
+      {focus.on && focus.extra}
     </div>
   ),
 }));
@@ -26,6 +34,9 @@ import { renderWithTheme } from '../test/render.tsx';
 import { reloadMyGames } from '../myGames.ts';
 import { fakeNetModule } from '../test/fakeNet.ts';
 import { fakeApi } from '../test/fakeApi.ts';
+import { answers, hello, member, resetCall, stubPlayback, tell, view } from '../test/fakeCall.ts';
+import { stubRtc } from '../test/fakeRtc.ts';
+import { openPanel } from '../call/store.ts';
 
 const connect = (fakeNetModule.socket.on.mock.calls as unknown as [string, () => void][]).find(([ev]) => ev === 'connect')![1];
 
@@ -401,5 +412,78 @@ describe('focus mode', () => {
     expect(container.querySelector('.room')).toHaveClass('focus');
     fakeNet.setState({ room: { ...playing(), status: 'lobby', game: null } });
     expect(container.querySelector('.room')).not.toHaveClass('focus');
+  });
+});
+
+describe('the call', () => {
+  beforeEach(() => {
+    resetCall();
+    stubRtc();
+    stubPlayback();
+    answers['call:publish'] = { ok: true, sdp: 'v=0\r\nm=audio 9 X 111\r\n', mic: 1 };
+    answers['call:pull'] = { ok: true, tracks: [], retry: false };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const room = () => document.querySelector('.room')!;
+  const joinButton = () => screen.getByRole('button', { name: /^Join \d/ });
+  async function enter(user: ReturnType<typeof userEvent.setup>) {
+    await hello({ view: view([member('p2')]) });
+    await user.click(screen.getByRole('button', { name: /^Join call/ }));
+    await waitFor(() => expect(joinButton()).toBeEnabled());
+    await user.click(joinButton());
+    await waitFor(() => expect(room()).toHaveClass('in-call'));
+    await tell('call:state', view([member('p1'), member('p2')]));
+  }
+
+  it('has its panel in the side panel’s place, and a rail when that’s collapsed', async () => {
+    const { user } = inRoom();
+    expect(room()).not.toHaveClass('with-calls');
+    await hello({ view: view([member('p2')]) });
+    await user.click(screen.getByRole('button', { name: /^Join call/ }));
+    expect(room()).toHaveClass('with-call-panel');
+    // The panel button goes back to the side panel.
+    await user.click(panelToggle());
+    expect(room()).not.toHaveClass('with-call-panel', 'side-collapsed');
+    await enter(user);
+    expect(screen.queryByRole('complementary', { name: 'Join the call' })).not.toBeInTheDocument();
+    await user.click(panelToggle());
+    expect(room()).toHaveClass('side-collapsed', 'with-rail');
+    // With everyone in the large grid, there's no need for the rail.
+    await user.click(screen.getByRole('button', { name: 'grid:false' }));
+    expect(room()).not.toHaveClass('with-rail');
+    await user.click(screen.getByRole('button', { name: 'Leave call' }));
+    expect(room()).not.toHaveClass('in-call');
+    await enter(user);
+    expect(screen.getByRole('button', { name: 'grid:false' })).toBeInTheDocument();
+    await user.click(panelToggle());
+  });
+
+  it('is in the game’s bar in full screen, and ends when you leave the room', async () => {
+    const { user } = inRoom(makeRoom({ status: 'playing', selectedGame: 'tictactoe', game: { id: 'g9', seats: ['p1', 'p2'], view: {}, result: null } }));
+    await enter(user);
+    expect(screen.getAllByRole('button', { name: 'Mute' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'toggle focus' }));
+    expect(screen.getAllByRole('button', { name: 'Mute' })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'toggle focus' }));
+    fakeNet.setState({ room: null, exit: { reason: 'kicked', code: 'ABCD' } as any });
+    fakeNet.setState({ room: makeRoom(), exit: null });
+    await waitFor(() => expect(room()).not.toHaveClass('in-call'));
+    expect(room()).not.toHaveClass('with-calls');
+  });
+
+  it('on phones has a bar of its own, and either the call’s panel or the drawer is open', async () => {
+    setNarrow(true);
+    const { user } = inRoom();
+    await enter(user);
+    expect(screen.getByRole('region', { name: 'Call' })).toHaveClass('call-bar');
+    await user.click(panelToggle());
+    expect(room()).toHaveClass('drawer-open');
+    await act(() => openPanel());
+    expect(room()).toHaveClass('with-call-panel');
+    expect(room()).not.toHaveClass('drawer-open');
+    expect(document.querySelector('.room-main')).toHaveAttribute('inert');
+    await user.click(panelToggle());
+    expect(room()).not.toHaveClass('with-call-panel');
   });
 });

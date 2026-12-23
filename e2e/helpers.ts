@@ -4,6 +4,14 @@ import { devices, expect, type Browser, type Page, type TestInfo } from '@playwr
 export const OWNER = { username: 'harper', password: 'owner-password' };
 export const ACCOUNTS_URL = `http://localhost:${Number(process.env.E2E_PORT ?? 3250) + 1}`;
 
+/** The one with accounts and voice calls, and the fake SFU behind it (see sfu/). The keys are made up. */
+export const CALLS_URL = `http://localhost:${Number(process.env.E2E_PORT ?? 3250) + 2}`;
+const FAKE_SFU_URL = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 3250) + 3}`;
+export const FAKE_SFU = {
+  url: FAKE_SFU_URL,
+  env: { FAKE_SFU_URL, CF_SFU_APP_ID: 'test-app', CF_SFU_APP_SECRET: 'test-app-secret', CF_TURN_KEY_ID: 'test-turn', CF_TURN_API_TOKEN: 'test-turn-token' },
+};
+
 /** Fails the test on any uncaught page error or console error (React warnings included). */
 export function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -45,7 +53,7 @@ export async function openPanel(page: Page, info: TestInfo) {
 
 /** Pick an action from someone's ⋯ menu (the People tab must be open). */
 export async function personMenu(page: Page, name: string, action: string) {
-  await page.getByRole('button', { name: `Options for ${name}` }).click();
+  await page.getByRole('button', { name: `Options for ${name}`, exact: true }).click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 

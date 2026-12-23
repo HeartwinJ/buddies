@@ -83,7 +83,7 @@
   width: calc(var(--s) * 0.3); max-width: 140px; text-align: center;
 }
 .sf-avatar {
-  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
   font-weight: 700; color: #12141a; background: var(--cc);
   box-shadow: 0 0 0 3px var(--surface-1);
   transition: box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);

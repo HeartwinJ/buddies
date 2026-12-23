@@ -99,12 +99,17 @@ function useNet(): FakeNetState {
   );
 }
 
+/** What modules under test listen for, kept when mocks are cleared. */
+export const socketHandlers: [string, (...a: unknown[]) => void][] = [];
+
 const socket = {
   timeout: vi.fn(() => ({ emit: (...a: [string, ...unknown[]]) => emitWithAck(...a) })),
   emit: vi.fn(),
   volatile: { emit: vi.fn() },
-  on: vi.fn(),
+  on: vi.fn((event: string, handler: (...a: unknown[]) => void) => void socketHandlers.push([event, handler])),
   off: vi.fn(),
+  /** The connection underneath. */
+  io: { on: vi.fn((event: string, handler: (...a: unknown[]) => void) => void socketHandlers.push([`io:${event}`, handler])) },
 };
 
 // The module object handed to vi.mock: each export delegates to the current spy on `fakeNet`, so

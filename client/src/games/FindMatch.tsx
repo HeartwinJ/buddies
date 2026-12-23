@@ -4,6 +4,7 @@ import type { RoomView } from '../../../shared/protocol.ts';
 import { play } from '../sound.ts';
 import type { GameProps } from './types.ts';
 import { useCountdown, useMoveSound } from './common.tsx';
+import { VoiceMark } from '../components/call/VoiceMark.tsx';
 import './findmatch.css';
 
 type Who = { name: string; color: string; connected: boolean };
@@ -113,6 +114,7 @@ function Scores({ view, who, me, flash }: { view: FmView; who: (id: string) => W
           >
             <span className="fm-dot" aria-hidden>
               {(w.name.trim()[0] ?? '?').toUpperCase()}
+              <VoiceMark id={s.id} />
             </span>
             <span className="fm-score-name">{w.name}</span>
             <strong className="fm-score-n">{s.score}</strong>

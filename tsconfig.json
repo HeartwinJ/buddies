@@ -24,6 +24,7 @@
     "server/src",
     "client/src",
     "e2e",
+    "scripts",
     "vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts"
