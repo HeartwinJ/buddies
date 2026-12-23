@@ -4,6 +4,7 @@ import { IconArrowBackUp, IconFlag, IconMaximize, IconMessageCircle, IconMinimiz
 import { confirmAction } from './Confirm.tsx';
 import type { Ack, RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID } from '../../../shared/games/registry.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
 import { act, backToLobby, rematch, socket } from '../net.ts';
 import { play, useMuted } from '../sound.ts';
@@ -35,7 +36,7 @@ export function GameView({ room, focus }: { room: RoomView; focus?: FocusControl
   const game = room.game!;
   const meta = GAME_BY_ID[game.id]?.meta;
   const Component = GAME_COMPONENTS[game.id];
-  const isHost = room.you === room.hostId;
+  const isHost = canManage(room, room.you);
   const seated = game.seats.includes(room.you);
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '?';
   const [muted, setMuted] = useMuted();

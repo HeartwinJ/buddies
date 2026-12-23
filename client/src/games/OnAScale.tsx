@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CLUE_MAX, MAX, MIN, closeness, type ScaleView } from '../../../shared/games/onascale.ts';
 import type { GameProps } from './types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound, useTurnAlert } from './common.tsx';
 import { play } from '../sound.ts';
 import './onascale.css';
@@ -14,7 +15,7 @@ const VALUES = Array.from({ length: MAX - MIN + 1 }, (_, i) => MIN + i);
 export function OnAScale({ view: v, room, me, send, nameOf }: Props) {
   const ms = useCountdown(v.deadline);
   const secs = ms == null ? null : Math.ceil(ms / 1000);
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const colorOf: ColorOf = (id) => room.players.find((p) => p.id === id)?.color ?? 'var(--text-3)';
   const giverName = v.giver === me ? 'You' : nameOf(v.giver);
   const myAction = (v.phase === 'clue' && v.role === 'giver') || (v.phase === 'guess' && v.role === 'guesser' && v.myGuess == null);

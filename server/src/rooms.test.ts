@@ -154,7 +154,10 @@ describe('cleanName', () => {
     expect(cleanName(undefined)).toBe('Player');
     expect(cleanName(null)).toBe('Player');
   });
-  it('stringifies non-strings', () => expect(cleanName(42)).toBe('42'));
+  it('stringifies numbers, and ignores anything else', () => {
+    expect(cleanName(42)).toBe('42');
+    expect(cleanName({ toString: 1 })).toBe('Player');
+  });
 });
 
 describe('playerIdFromToken', () => {
@@ -191,7 +194,7 @@ describe('membership', () => {
     for (let i = 0; i < LIMITS.maxPlayersPerRoom; i++) room.addSocket(`p${i}`, `P${i}`, `s${i}`);
     const colors = [...room.players.values()].map((p) => p.color);
     expect(colors).toEqual(COLORS);
-    expect(room.addSocket('late', 'Late', 'sx')).toEqual({ error: 'Room is full' });
+    expect(room.addSocket('late', 'Late', 'sx')).toEqual({ error: 'Room is full', reason: 'full' });
     // An existing member can still add another tab.
     expect('error' in room.addSocket('p3', 'P3', 's-extra')).toBe(false);
   });
@@ -226,35 +229,38 @@ describe('membership', () => {
     expect(room.players.size).toBe(1);
   });
 
-  it('host passes to a connected player when the host disconnects, and the lobby grace period removes them', () => {
+  it('a disconnected host keeps the role for the grace period, then it passes on and the lobby seat expires', () => {
     const room = roomWith('alice', 'bob');
     room.removeSocket('alice', 's-alice');
-    expect(room.hostId).toBe('bob');
-    expect(chatTexts(room)).toContain('Bob is now the host');
-    expect(room.players.has('alice')).toBe(true);
+    expect(room.hostId).toBe('alice');
     vi.advanceTimersByTime(59_999);
+    expect(room.hostId).toBe('alice');
     expect(room.players.has('alice')).toBe(true);
     vi.advanceTimersByTime(1);
+    expect(room.hostId).toBe('bob');
+    expect(chatTexts(room).filter((t) => t === 'Bob is now the host')).toHaveLength(1);
     expect(room.players.has('alice')).toBe(false);
     expect(chatTexts(room)).toContain('Alice disconnected');
+    expect(stateFor('bob').at(-1)!.hostId).toBe('bob');
   });
 
-  it('reconnecting within the grace period cancels removal (host stays with the connected player)', () => {
+  it('reconnecting within the grace period cancels removal and keeps the host role', () => {
     const room = roomWith('alice', 'bob');
     room.removeSocket('alice', 's-alice');
     vi.advanceTimersByTime(30_000);
     room.addSocket('alice', 'Alice', 's-alice-new');
     vi.advanceTimersByTime(120_000);
     expect(room.players.get('alice')!.connected).toBe(true);
-    expect(room.hostId).toBe('bob');
+    expect(room.hostId).toBe('alice');
+    expect(chatTexts(room)).not.toContain('Bob is now the host');
   });
 
-  it('a returning member becomes host if the host is offline', () => {
+  it('everyone offline: the host is still host when they come back in time', () => {
     const room = roomWith('alice', 'bob');
     room.removeSocket('alice', 's-alice');
     room.removeSocket('bob', 's-bob');
-    // Nobody connected: host stays with someone in the room.
-    expect(['alice', 'bob']).toContain(room.hostId);
+    room.addSocket('bob', 'Bob', 's-b2');
+    expect(room.hostId).toBe('alice');
     room.addSocket('alice', 'Alice', 's-a2');
     expect(room.hostId).toBe('alice');
   });
@@ -297,6 +303,313 @@ describe('membership', () => {
     expect(room.disposed).toBe(true);
     vi.advanceTimersByTime(10 * 60_000);
     expect(room.players.has('alice')).toBe(true);
+  });
+});
+
+// ---------- roles + moderation ----------
+
+const NOT_ALLOWED = 'Only the host or a co-host can do that';
+const HOST_ONLY = 'Only the host can do that';
+
+describe('host succession', () => {
+  it('a connected co-host takes over before longer-standing members; the old host is a co-host when back', () => {
+    const room = roomWith('alice', 'bob', 'carol', 'dave');
+    room.setCoHost('alice', 'dave', true);
+    room.removeSocket('alice', 's-alice');
+    vi.advanceTimersByTime(60_000);
+    expect(room.hostId).toBe('dave');
+    room.addSocket('alice', 'Alice', 's-a2');
+    expect(room.hostId).toBe('dave');
+    expect(room.viewFor('alice')).toMatchObject({ hostId: 'dave', coHostIds: ['alice'] });
+  });
+
+  it('skips co-hosts who are away', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    room.setCoHost('alice', 'carol', true);
+    room.removeSocket('carol', 's-carol');
+    room.removePlayer('alice', 'Alice left');
+    expect(room.hostId).toBe('bob');
+  });
+
+  it('leaving on purpose hands over at once and gives up the role', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    room.setCoHost('alice', 'carol', true);
+    room.removePlayer('alice', 'Alice left');
+    expect(room.hostId).toBe('carol');
+    room.addSocket('alice', 'Alice', 's-a2');
+    expect(room.coHostIds).toEqual([]);
+  });
+
+  it('with nobody connected, the next person in after the grace takes over', async () => {
+    toy({ id: 'toy' });
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start(); // seats are kept for 5 minutes during a game
+    room.removeSocket('bob', 's-bob');
+    room.removeSocket('alice', 's-alice');
+    vi.advanceTimersByTime(60_000);
+    room.addSocket('bob', 'Bob', 's-b2');
+    expect(room.hostId).toBe('bob');
+    expect(chatTexts(room)).toContain('Bob is now the host');
+  });
+
+  it('a host in a game loses the role after the grace but keeps the seat', async () => {
+    toy({ id: 'toy' });
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    room.removeSocket('alice', 's-alice');
+    vi.advanceTimersByTime(60_000);
+    expect(room.hostId).toBe('bob');
+    expect(room.game!.seats).toContain('alice');
+  });
+
+  it('dispose stops the host timer', () => {
+    const room = roomWith('alice', 'bob');
+    room.removeSocket('alice', 's-alice');
+    room.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('co-hosts and transfer', () => {
+  it('only the host adds and removes co-hosts; repeats are no-ops', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    expect(room.setCoHost('bob', 'carol', true)).toBe(HOST_ONLY);
+    expect(room.setCoHost('alice', 'alice', true)).toBe('Cannot change that player');
+    expect(room.setCoHost('alice', 'ghost', true)).toBe('Cannot change that player');
+    expect(room.setCoHost('alice', 'bob', true)).toBeNull();
+    expect(room.setCoHost('alice', 'bob', true)).toBeNull();
+    expect(room.setCoHost('bob', 'carol', true)).toBe(HOST_ONLY);
+    expect(room.coHostIds).toEqual(['bob']);
+    expect(room.setCoHost('alice', 'bob', false)).toBeNull();
+    expect(room.coHostIds).toEqual([]);
+    expect(chatTexts(room).slice(-2)).toEqual(['Bob is now a co-host', 'Bob is no longer a co-host']);
+  });
+
+  it('transfer: host only, to someone who is here; the old host becomes a co-host', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    room.setCoHost('alice', 'bob', true);
+    expect(room.transferHost('bob', 'bob')).toBe(HOST_ONLY);
+    expect(room.transferHost('alice', 'alice')).toBe('Cannot promote that player');
+    room.removeSocket('carol', 's-carol');
+    expect(room.transferHost('alice', 'carol')).toBe('Carol is away right now');
+    expect(room.transferHost('alice', 'bob')).toBeNull();
+    expect(room.hostId).toBe('bob');
+    expect(room.coHostIds).toEqual(['alice']);
+    expect(chatTexts(room)).toContain('Bob is now the host');
+  });
+
+  it('becoming host lifts a chat mute (nobody could undo it)', () => {
+    const room = roomWith('alice', 'bob');
+    room.mute('alice', 'bob', true);
+    room.transferHost('alice', 'bob');
+    expect(room.viewFor('bob').chatMuted).toBe(false);
+  });
+});
+
+describe('removing, blocking and muting', () => {
+  it('co-hosts act on members only; the host on anyone but themselves', () => {
+    const room = roomWith('alice', 'bob', 'carol', 'dave');
+    room.setCoHost('alice', 'bob', true);
+    room.setCoHost('alice', 'carol', true);
+    for (const id of ['alice', 'carol']) {
+      expect(room.kick('bob', id)).toBe(NOT_ALLOWED);
+      expect(room.kick('bob', id, true)).toBe(NOT_ALLOWED);
+      expect(room.mute('bob', id, true)).toBe(NOT_ALLOWED);
+    }
+    expect(room.kick('bob', 'bob')).toBe('Cannot kick that player');
+    expect(room.kick('dave', 'bob')).toBe(NOT_ALLOWED);
+    expect(room.unblock('dave', 'x')).toBe(NOT_ALLOWED);
+    expect(room.kick('bob', 'dave')).toBeNull();
+    expect(room.kick('alice', 'carol')).toBeNull();
+    expect([...room.players.keys()]).toEqual(['alice', 'bob']);
+  });
+
+  it('a removed person can rejoin, without their co-host role', () => {
+    const room = roomWith('alice', 'bob');
+    room.setCoHost('alice', 'bob', true);
+    room.kick('alice', 'bob');
+    expect(io.emits).toContainEqual(expect.objectContaining({ to: 'p:ABCD:bob', ev: 'room:kicked', data: { blocked: false } }));
+    expect('error' in room.addSocket('bob', 'Bob', 's-b2')).toBe(false);
+    expect(room.coHostIds).toEqual([]);
+  });
+
+  it('a blocked person stays out until unblocked', () => {
+    const room = roomWith('alice', 'bob');
+    room.kick('alice', 'bob', true);
+    expect(chatTexts(room)).toContain('Bob was removed and blocked');
+    expect(room.addSocket('bob', 'Bob', 's-b2')).toMatchObject({ reason: 'blocked' });
+    expect(room.viewFor('alice').manage!.blocked).toEqual([{ id: 'bob', name: 'Bob' }]);
+    expect(room.unblock('alice', 'nobody')).toBe('That person isn’t blocked');
+    expect(room.unblock('alice', 'bob')).toBeNull();
+    expect('error' in room.addSocket('bob', 'Bob', 's-b2')).toBe(false);
+  });
+
+  it('a muted person can’t write, even after rejoining, until unmuted', () => {
+    const room = roomWith('alice', 'bob');
+    expect(room.mute('alice', 'bob', true)).toBeNull();
+    expect(room.mute('alice', 'bob', true)).toBeNull();
+    room.say('bob', 'one');
+    room.removePlayer('bob', 'Bob left');
+    room.addSocket('bob', 'Bob', 's-b2');
+    room.say('bob', 'two');
+    expect(room.viewFor('alice').manage!.muted).toEqual(['bob']);
+    expect(room.mute('alice', 'bob', false)).toBeNull();
+    room.say('bob', 'three');
+    expect(room.chat.filter((m) => m.from === 'bob').map((m) => m.text)).toEqual(['three']);
+    expect(chatTexts(room)).toEqual(expect.arrayContaining(['Bob was muted in chat', 'Bob can chat again']));
+  });
+
+  it('hosts-only chat lets the host and co-hosts write', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    room.setCoHost('alice', 'bob', true);
+    expect(room.updateSettings('carol', { chatMode: 'hosts' })).toBe(NOT_ALLOWED);
+    expect(room.updateSettings('bob', { chatMode: 'hosts' })).toBeNull();
+    for (const id of ['alice', 'bob', 'carol']) room.say(id, `from ${id}`);
+    expect(room.chat.filter((m) => m.from).map((m) => m.from)).toEqual(['alice', 'bob']);
+    room.updateSettings('alice', { chatMode: 'everyone' });
+    room.updateSettings('alice', { chatMode: 'nonsense' });
+    room.say('carol', 'hi');
+    expect(chatTexts(room).slice(-3)).toEqual(['from bob', 'Alice opened chat to everyone', 'hi']);
+  });
+
+  it('a muted person can’t write through their nickname: no rename, join or leave lines', () => {
+    const room = roomWith('alice', 'bob');
+    room.mute('alice', 'bob', true);
+    room.chat.length = 0;
+    expect(room.rename('bob', 'you stink')).toBeNull();
+    expect(room.players.get('bob')!.name).toBe('you stink');
+    room.removePlayer('bob', 'you stink left');
+    room.addSocket('bob', 'really badly', 's-b2');
+    room.removeSocket('bob', 's-b2');
+    vi.advanceTimersByTime(60_000);
+    expect(room.players.has('bob')).toBe(false);
+    expect(room.chat).toEqual([]);
+    // A host's own action is still announced.
+    room.addSocket('bob', 'Bob', 's-b3');
+    room.kick('alice', 'bob');
+    expect(chatTexts(room)).toEqual(['Bob was removed']);
+  });
+
+  it('nor through the line about a stopped game', async () => {
+    toy({ id: 'toy' });
+    const room = roomWith('alice', 'bob');
+    room.select('toy', {});
+    await room.start();
+    room.mute('alice', 'bob', true);
+    room.rename('bob', 'rude words');
+    room.removePlayer('bob', 'rude words left');
+    expect(chatTexts(room).at(-1)).toBe('Game stopped — a player left');
+    expect(chatTexts(room).join()).not.toContain('rude');
+  });
+
+  it('in hosts-only chat, members’ renames are silent and hosts’ are announced', () => {
+    const room = roomWith('alice', 'bob');
+    room.updateSettings('alice', { chatMode: 'hosts' });
+    room.rename('bob', 'psst');
+    room.rename('alice', 'Ally');
+    expect(chatTexts(room).at(-1)).toBe('Alice is now Ally');
+    expect(chatTexts(room).join()).not.toContain('psst');
+  });
+});
+
+describe('co-hosts whose seat has expired', () => {
+  /** alice hosts; bob and carol are co-hosts, and bob's seat has expired. */
+  const away = () => {
+    const room = roomWith('alice', 'bob', 'carol', 'dave');
+    room.setCoHost('alice', 'bob', true);
+    room.setCoHost('alice', 'carol', true);
+    room.removeSocket('bob', 's-bob');
+    expect(room.viewFor('alice').manage!.awayCoHosts).toEqual([]); // still a member: in the People tab
+    vi.advanceTimersByTime(60_000);
+    return room;
+  };
+
+  it('are listed for the host only', () => {
+    const room = away();
+    expect(room.viewFor('alice').manage!.awayCoHosts).toEqual([{ id: 'bob', name: 'Bob' }]);
+    expect(room.viewFor('alice').coHostIds).toEqual(['carol']);
+    expect(room.viewFor('carol').manage).not.toHaveProperty('awayCoHosts');
+    expect(room.viewFor('dave')).not.toHaveProperty('manage');
+  });
+
+  it('can lose the role while away', () => {
+    const room = away();
+    expect(room.setCoHost('carol', 'bob', false)).toBe(HOST_ONLY);
+    expect(room.setCoHost('alice', 'bob', false)).toBeNull();
+    expect(chatTexts(room).at(-1)).toBe('Bob is no longer a co-host');
+    room.addSocket('bob', 'Bob', 's-b2');
+    expect(room.viewFor('bob').coHostIds).toEqual(['carol']);
+    expect(room.viewFor('bob')).not.toHaveProperty('manage');
+  });
+
+  it('can be blocked, or removed from a locked room, while away', () => {
+    const room = away();
+    room.updateSettings('alice', { locked: true });
+    expect(room.kick('carol', 'bob', true)).toBe(NOT_ALLOWED);
+    expect(room.transferHost('alice', 'bob')).toBe('Bob is away right now');
+    expect(room.kick('alice', 'bob')).toBeNull();
+    expect(room.addSocket('bob', 'Bob', 's-b2')).toMatchObject({ reason: 'locked' });
+    const other = away();
+    expect(other.kick('alice', 'bob', true)).toBeNull();
+    expect(other.coHostIds).toEqual(['carol']);
+    expect(other.addSocket('bob', 'Bob', 's-b2')).toMatchObject({ reason: 'blocked' });
+    expect(other.viewFor('alice').manage).toMatchObject({ blocked: [{ id: 'bob', name: 'Bob' }], awayCoHosts: [] });
+  });
+});
+
+it('a timer callback that throws is contained', () => {
+  const room = roomWith('alice', 'bob');
+  room.removeSocket('bob', 's-bob');
+  vi.spyOn(room, 'removePlayer').mockImplementation(() => {
+    throw new Error('boom');
+  });
+  expect(() => vi.advanceTimersByTime(60_000)).not.toThrow();
+  expect(console.error).toHaveBeenCalledWith('[ABCD] timer error', expect.any(Error));
+});
+
+describe('lock', () => {
+  it('keeps newcomers out; members come back even after their seat timed out or they left', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    expect(room.updateSettings('bob', { locked: true })).toBe(NOT_ALLOWED);
+    expect(room.updateSettings('alice', { locked: true })).toBeNull();
+    expect(room.addSocket('dave', 'Dave', 's-d')).toEqual({ error: 'This room is locked', reason: 'locked' });
+    room.removeSocket('bob', 's-bob');
+    vi.advanceTimersByTime(60_000);
+    room.removePlayer('carol', 'Carol left');
+    expect([...room.players.keys()]).toEqual(['alice']);
+    expect('error' in room.addSocket('bob', 'Bob', 's-b2')).toBe(false);
+    expect('error' in room.addSocket('carol', 'Carol', 's-c2')).toBe(false);
+    room.updateSettings('alice', { locked: false });
+    expect('error' in room.addSocket('dave', 'Dave', 's-d')).toBe(false);
+    expect(chatTexts(room)).toEqual(expect.arrayContaining(['Alice locked the room', 'Alice unlocked the room']));
+  });
+
+  it('someone removed while it is locked waits for the unlock, even if unblocked', () => {
+    const room = roomWith('alice', 'bob', 'carol');
+    room.updateSettings('alice', { locked: true });
+    room.kick('alice', 'bob');
+    room.kick('alice', 'carol', true);
+    room.unblock('alice', 'carol');
+    expect(room.addSocket('bob', 'Bob', 's-b2')).toMatchObject({ reason: 'locked' });
+    expect(room.addSocket('carol', 'Carol', 's-c2')).toMatchObject({ reason: 'locked' });
+    room.updateSettings('alice', { locked: false });
+    expect('error' in room.addSocket('bob', 'Bob', 's-b2')).toBe(false);
+  });
+});
+
+describe('close', () => {
+  it('only for people who manage the room; tells everyone and deletes it', () => {
+    const room = roomWith('alice', 'bob');
+    const sock = { leave: vi.fn(), data: { code: 'ABCD' as string | undefined } };
+    io.sockets.set('s-bob', sock);
+    expect(room.close('bob')).toBe(NOT_ALLOWED);
+    expect(onEmpty).not.toHaveBeenCalled();
+    expect(room.close('alice')).toBeNull();
+    expect(io.emits).toContainEqual(expect.objectContaining({ to: 'room:ABCD', ev: 'room:closed' }));
+    expect(sock.data.code).toBeUndefined();
+    expect(onEmpty).toHaveBeenCalledWith(room);
   });
 });
 
@@ -583,7 +896,7 @@ describe('action', () => {
     ]);
   });
 
-  it('passes the host id to the module', async () => {
+  it('passes the room roles to the module', async () => {
     const seen: unknown[] = [];
     const room = await playing({}, {
       action: (s, _id, _a, _r, ctx) => {
@@ -592,7 +905,9 @@ describe('action', () => {
       },
     });
     room.action('bob', {});
-    expect(seen).toEqual([{ hostId: 'alice' }]);
+    room.setCoHost('alice', 'bob', true);
+    room.action('bob', {});
+    expect(seen).toEqual([{ hostId: 'alice', coHostIds: [] }, { hostId: 'alice', coHostIds: ['bob'] }]);
   });
 
   it('a win ends the game, tallies the score and stops actions', async () => {
@@ -947,6 +1262,51 @@ describe('snapshot / restore', () => {
     expect(room.status).toBe('ended');
     expect(room.options).toEqual({});
     expect(room.scores).toEqual({});
+  });
+
+  it('keeps roles and moderation, and gives the host time to come back', async () => {
+    toy({ id: 'toy', joinMidGame: true });
+    const room = roomWith('alice', 'bob', 'carol', 'dave');
+    room.select('toy', {});
+    await room.start();
+    room.setCoHost('alice', 'bob', true);
+    room.kick('alice', 'dave', true);
+    room.mute('alice', 'carol', true);
+    room.updateSettings('alice', { locked: true, chatMode: 'hosts' });
+    const snap = JSON.parse(JSON.stringify({ ...room.snapshot(), code: 'WXYZ' })) as RoomSnapshot;
+
+    const back = new RoomManager(io.io).restore(snap)!;
+    expect(back.snapshot()!.access).toEqual(room.snapshot()!.access);
+    expect(back.addSocket('dave', 'Dave', 'd')).toMatchObject({ reason: 'blocked' });
+    expect(back.addSocket('eve', 'Eve', 'e')).toMatchObject({ reason: 'locked' });
+    back.addSocket('carol', 'Carol', 'c');
+    back.addSocket('bob', 'Bob', 'b');
+    expect(back.hostId).toBe('alice');
+    expect(back.viewFor('bob').manage).not.toHaveProperty('awayCoHosts');
+    expect(back.viewFor('bob')).toMatchObject({ coHostIds: ['bob'], locked: true, chatMode: 'hosts', manage: { blocked: [{ id: 'dave', name: 'Dave' }], muted: ['carol'] } });
+    vi.advanceTimersByTime(60_000);
+    expect(back.hostId).toBe('bob');
+    // The old host never came back after the restart, but the new one still sees who it is.
+    expect(back.viewFor('bob').manage!.awayCoHosts).toEqual([{ id: 'alice', name: 'Alice' }]);
+    back.addSocket('alice', 'Alice', 'a');
+    expect(back.viewFor('alice').coHostIds).toEqual(['alice']);
+    back.dispose();
+    room.dispose();
+  });
+
+  it('a snapshot without a host: the first person in takes over', () => {
+    toy();
+    const room = new RoomManager(io.io).restore(snapOf({ access: { hostId: '', coHostIds: [], roleNames: [], blocked: [], locked: false, allowed: [], muted: [], chatMode: 'everyone' } }))!;
+    room.addSocket('bob', 'Bob', 'b');
+    expect(room.hostId).toBe('bob');
+  });
+
+  it('snapshots from before host controls load as an open room whose first joiner is host', () => {
+    toy();
+    const room = new RoomManager(io.io).restore(snapOf())!;
+    room.addSocket('bob', 'Bob', 'b');
+    expect(room.viewFor('bob')).toMatchObject({ hostId: 'bob', coHostIds: [], locked: false, chatMode: 'everyone', chatMuted: false, manage: { blocked: [], muted: [] } });
+    expect(chatTexts(room)).toEqual(['Bob joined']);
   });
 
   it('rejects bad codes, duplicates, unknown games and versions', () => {

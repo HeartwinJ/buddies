@@ -4,6 +4,7 @@ import { IconPlayerPlayFilled, IconSearch, IconStar, IconStarFilled, IconUsers }
 import type { RoomView } from '../../../shared/protocol.ts';
 import { GAME_BY_ID, GAME_GROUPS, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
 import { optionShown, validOptionValue, type GameMeta, type TextOption } from '../../../shared/games/types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { selectGame, startGame } from '../net.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
 import { setFits, togglePinned, useMyGames } from '../myGames.ts';
@@ -19,7 +20,7 @@ const firstSentence = (d: string) => d.split(/(?<=[.!?])\s/)[0];
 const range = (g: GameMeta) => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`);
 
 export function Lobby({ room }: { room: RoomView }) {
-  const isHost = room.you === room.hostId;
+  const isHost = canManage(room, room.you);
   const [starting, setStarting] = useState(false);
   const [query, setQuery] = useState('');
   const [section, setSection] = useState<string | null>(null);
@@ -136,7 +137,7 @@ export function Lobby({ room }: { room: RoomView }) {
       <div className="lobby-head">
         <h2>Pick a game</h2>
         <p className="muted">
-          {isHost ? 'You’re the host — choose a game and hit start.' : `Waiting for ${host?.name ?? 'the host'} to pick a game…`}
+          {isHost ? `You’re ${room.you === room.hostId ? 'the host' : 'a co-host'} — choose a game and hit start.` : `Waiting for ${host?.name ?? 'the host'} to pick a game…`}
         </p>
       </div>
 

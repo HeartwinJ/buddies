@@ -1,5 +1,6 @@
 import { CENTER, FREE, LETTERS, ballLabel, letterOf, type BingoView, type Pattern } from '../../../shared/games/bingo.ts';
 import type { GameProps } from './types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound } from './common.tsx';
 import { play } from '../sound.ts';
 import './bingo.css';
@@ -25,7 +26,7 @@ function Ball({ n, size = 'lg', fresh }: { n: number; size?: 'lg' | 'sm'; fresh?
 }
 
 export function Bingo({ view: v, room, me, send, nameOf }: Props) {
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const ms = useCountdown(v.deadline);
   const lockMs = useCountdown(v.lockedUntil);
   const locked = lockMs != null && lockMs > 0;

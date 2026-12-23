@@ -99,6 +99,30 @@ describe('setupPersistence', () => {
     expect(existsSync(file(room.code))).toBe(false);
   });
 
+  it('saves a block or lock at once, restores it, and closing the room deletes the snapshot for good', async () => {
+    const mgr = new RoomManager(io);
+    setupPersistence(mgr);
+    const room = await startRoom(mgr, 'ptoy');
+    room.addSocket('bob', 'Bob', 's2');
+    room.kick('alice', 'bob', true);
+    expect(read(room.code).access.blocked).toEqual([{ id: 'bob', name: 'Bob' }]);
+    room.updateSettings('alice', { locked: true });
+    expect(read(room.code).access.locked).toBe(true);
+    room.dispose();
+
+    const mgr2 = new RoomManager(io);
+    setupPersistence(mgr2);
+    const back = mgr2.get(room.code)!;
+    expect(back.addSocket('bob', 'Bob', 's2')).toMatchObject({ reason: 'blocked' });
+    back.addSocket('alice', 'Alice', 's1');
+    expect(back.close('alice')).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(readdirSync(ROOMS_DIR)).toEqual([]);
+    const mgr3 = new RoomManager(io);
+    setupPersistence(mgr3);
+    expect(mgr3.rooms.size).toBe(0);
+  });
+
   it('saveAll and the periodic timer write only changed rooms', async () => {
     const mgr = new RoomManager(io);
     const p = setupPersistence(mgr);

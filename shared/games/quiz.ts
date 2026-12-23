@@ -1,4 +1,5 @@
 import type { ActionReturn, GameModule, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 
 /**
  * Quick Quiz: multiple-choice trivia for 1–12 players, timed by the server (nextTick/tick).
@@ -392,7 +393,7 @@ export const quiz: GameModule<QuizState, QuizAction, QuizView> = {
       if (!state.nextVotes.includes(playerId)) state.nextVotes.push(playerId);
       updateHurry(state);
       // The host can skip ahead on their own; everyone else votes (all present players → skip).
-      if (ctx?.hostId === playerId) state.hurry = true;
+      if (canManage(ctx, playerId)) state.hurry = true;
       return { state };
     }
     return { error: 'Unknown action' };

@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 import { CATEGORIES } from './tierclash-categories.ts';
 
 /**
@@ -308,7 +309,7 @@ export const tierclash: GameModule<TierState, TierAction, TierView> = {
         return { state: s };
       }
       case 'skip': {
-        if (!ctx || ctx.hostId !== pid) return { error: 'Only the host can skip' };
+        if (!canManage(ctx, pid)) return { error: 'Only the host can skip' };
         if (s.phase === 'rank') finishRound(s, now);
         else nextRound(s, random, now);
         return { state: s };

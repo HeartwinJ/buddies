@@ -7,6 +7,8 @@ vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetMod
 
 import { Sidebar } from './Sidebar.tsx';
 import { ConfirmHost } from './Confirm.tsx';
+import { removalWarning } from './PersonMenu.tsx';
+import { GAME_METAS } from '../../../shared/games/registry.ts';
 import { fakeNet, makeMsg, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import type { RoomView } from '../../../shared/protocol.ts';
@@ -199,30 +201,152 @@ describe('People', () => {
     expect(screen.getByRole('textbox', { name: 'Your nickname' })).toBeInTheDocument();
   });
 
-  it('guests see no kick buttons', async () => {
+  it('marks co-hosts and muted people', async () => {
+    const { user } = setup(makeRoom({ coHostIds: ['p2'], manage: { blocked: [], muted: ['p2'] } }));
+    await user.click(peopleTab());
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]).getByLabelText('Host')).toBeInTheDocument();
+    expect(within(rows[0]).queryByLabelText('Chat muted')).not.toBeInTheDocument();
+    expect(within(rows[1]).getByLabelText('Co-host')).toBeInTheDocument();
+    expect(within(rows[1]).getByLabelText('Chat muted')).toBeInTheDocument();
+  });
+
+  it('you see your own mute', async () => {
+    const { user } = setup(makeRoom({ you: 'p2', chatMuted: true }));
+    await user.click(peopleTab());
+    expect(within(screen.getAllByRole('listitem')[1]).getByLabelText('Chat muted')).toBeInTheDocument();
+  });
+});
+
+describe('composer when you can’t write', () => {
+  it.each([
+    [{ chatMuted: true }, 'A host muted your chat'],
+    [{ chatMode: 'hosts' as const }, 'Only hosts can chat right now'],
+  ])('%o disables it with a reason, keeping the draft', async (patch, reason) => {
+    const { user } = setup(makeRoom({ you: 'p2' }));
+    const input = screen.getByRole('textbox', { name: 'Chat message' });
+    await user.type(input, 'draft');
+    fakeNet.setState({ room: makeRoom({ you: 'p2', ...patch }) });
+    expect(input).toBeDisabled();
+    expect(input).toHaveValue('');
+    expect(input).toHaveAttribute('placeholder', reason);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    fakeNet.setState({ room: makeRoom({ you: 'p2' }) });
+    expect(input).toHaveValue('draft');
+  });
+
+  it('a co-host can write in hosts-only chat', () => {
+    setup(makeRoom({ you: 'p2', coHostIds: ['p2'], chatMode: 'hosts' }));
+    expect(screen.getByRole('textbox', { name: 'Chat message' })).toBeEnabled();
+  });
+});
+
+describe('person menu', () => {
+  const manage = { blocked: [], muted: [] };
+  const three = [makePlayer(1), makePlayer(2), makePlayer(3)];
+  const open = async (room: RoomView, name: string) => {
+    const r = setup(room);
+    await r.user.click(peopleTab());
+    await r.user.click(screen.getByRole('button', { name: `Options for ${name}` }));
+    await screen.findByRole('menu');
+    return r;
+  };
+  const items = () => screen.getAllByRole('menuitem').map((i) => i.textContent);
+  const item = (name: string) => screen.getByRole('menuitem', { name });
+
+  it('members get no menus', async () => {
     const { user } = setup(makeRoom({ you: 'p2' }));
     await user.click(peopleTab());
-    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Options for/ })).not.toBeInTheDocument();
   });
 
-  it('host kick asks for confirmation; Cancel does nothing', async () => {
-    const { user } = setup();
-    await user.click(peopleTab());
-    expect(screen.queryByRole('button', { name: 'Remove Alice' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Remove Bob' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove Bob?' });
+  it('the host gets everything, but not on their own row', async () => {
+    await open(makeRoom({ manage }), 'Bob');
+    expect(items()).toEqual(['Make host', 'Make co-host', 'Mute chat', 'Remove', 'Remove and block']);
+    expect(screen.queryByRole('button', { name: 'Options for Alice' })).not.toBeInTheDocument();
+  });
+
+  it('a co-host can only moderate members', async () => {
+    await open(makeRoom({ you: 'p2', coHostIds: ['p2'], players: three, manage }), 'Cara');
+    expect(items()).toEqual(['Mute chat', 'Remove', 'Remove and block']);
+    expect(screen.queryByRole('button', { name: 'Options for Alice' })).not.toBeInTheDocument();
+  });
+
+  it('someone who is away can’t be made host', async () => {
+    await open(makeRoom({ players: [makePlayer(1), makePlayer(2, { connected: false })], manage }), 'Bob');
+    expect(screen.queryByRole('menuitem', { name: 'Make host' })).not.toBeInTheDocument();
+  });
+
+  it('co-host and mute act at once and flip', async () => {
+    const { user } = await open(makeRoom({ manage }), 'Bob');
+    await user.click(item('Make co-host'));
+    expect(fakeNet.setCoHost).toHaveBeenCalledWith('p2', true);
+    await user.click(screen.getByRole('button', { name: 'Options for Bob' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Mute chat' }));
+    expect(fakeNet.muteChat).toHaveBeenCalledWith('p2', true);
+  });
+
+  it('offers the way back for a muted co-host', async () => {
+    const { user } = await open(makeRoom({ coHostIds: ['p2'], manage: { blocked: [], muted: ['p2'] } }), 'Bob');
+    await user.click(item('Remove as co-host'));
+    expect(fakeNet.setCoHost).toHaveBeenCalledWith('p2', false);
+    await user.click(screen.getByRole('button', { name: 'Options for Bob' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Unmute chat' }));
+    expect(fakeNet.muteChat).toHaveBeenCalledWith('p2', false);
+  });
+
+  it('Make host asks first', async () => {
+    const { user } = await open(makeRoom({ manage }), 'Bob');
+    await user.click(item('Make host'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Make Bob the host?' })).getByRole('button', { name: 'Cancel' }));
+    expect(fakeNet.makeHost).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Options for Bob' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make host' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Make Bob the host?' })).getByRole('button', { name: 'Make host' }));
+    expect(fakeNet.makeHost).toHaveBeenCalledWith('p2');
+  });
+
+  it('Remove asks first; Cancel does nothing; errors are toasted', async () => {
+    fakeNet.kick.mockResolvedValue({ ok: false, error: 'Player already left' });
+    const { user } = await open(makeRoom({ manage }), 'Bob');
+    await user.click(item('Remove'));
+    let dialog = await screen.findByRole('dialog', { name: 'Remove Bob?' });
+    expect(dialog).not.toHaveTextContent('ends the current game');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(fakeNet.kick).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Options for Bob' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    dialog = await screen.findByRole('dialog', { name: 'Remove Bob?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(fakeNet.kick).toHaveBeenCalledWith('p2', false);
+    expect(await screen.findByText('Player already left')).toBeInTheDocument();
   });
 
-  it('host kick: confirming calls kick and toasts errors', async () => {
-    fakeNet.kick.mockResolvedValue({ ok: false, error: 'Player already left' });
-    const { user } = setup();
-    await user.click(peopleTab());
-    await user.click(screen.getByRole('button', { name: 'Remove Bob' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove Bob?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
-    expect(fakeNet.kick).toHaveBeenCalledWith('p2');
-    expect(await screen.findByText('Player already left')).toBeInTheDocument();
+  const inGame = (id: string, patch: Partial<RoomView> = {}) =>
+    makeRoom({ players: three, manage, status: 'playing', game: { id, seats: ['p1', 'p2'], view: null, result: null }, ...patch });
+
+  it('Remove and block warns when it ends the game', async () => {
+    const { user } = await open(inGame('tictactoe'), 'Bob');
+    await user.click(item('Remove and block'));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove and block Bob?' });
+    expect(dialog).toHaveTextContent('this ends the current game');
+    await user.click(within(dialog).getByRole('button', { name: 'Remove and block' }));
+    expect(fakeNet.kick).toHaveBeenCalledWith('p2', true);
+  });
+
+  it('warns only about players in a running game, and not in a game that outlives them', () => {
+    expect(removalWarning(makeRoom(), 'p2')).toBe('');
+    expect(removalWarning(inGame('tictactoe', { status: 'ended' }), 'p2')).toBe('');
+    expect(removalWarning(inGame('tictactoe'), 'p3')).toBe('');
+    expect(removalWarning(inGame('jigsaw'), 'p2')).toBe('');
+    expect(removalWarning(inGame('gone'), 'p2')).toBe('This may end the current game. ');
+  });
+
+  // Whose exit would end a game can give away a hidden role, so the wording must be the same for every player,
+  // whatever the state, and only games that always stop may say so.
+  it.each(GAME_METAS.filter((m) => m.joinMidGame && !m.outlivesPlayers).map((m) => m.id))('%s: the warning reveals nothing', (id) => {
+    const views = [null, { phase: 'clues' }, { phase: 'over', roles: { p1: 'shade' } }];
+    const all = views.flatMap((view) => ['p1', 'p2', 'p3'].map((p) => removalWarning(inGame(id, { game: { id, seats: ['p1', 'p2', 'p3'], view, result: null } }), p)));
+    expect(new Set(all)).toEqual(new Set(['This may end the current game. ']));
   });
 });

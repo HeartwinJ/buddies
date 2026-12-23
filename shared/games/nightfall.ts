@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 
 /**
  * Nightfall: a hidden-role village game (the traditional "mafia" genre) for 5–12 players.
@@ -473,7 +474,7 @@ export const nightfall: GameModule<NfState, NfAction, NfView> = {
         return { state: s };
       }
       case 'skip': {
-        if (!ctx || ctx.hostId !== pid) return { error: 'Only the host can skip' };
+        if (!canManage(ctx, pid)) return { error: 'Only the host can skip' };
         if (s.phase !== 'roles' && s.phase !== 'day' && s.phase !== 'verdict') return { error: 'Can’t skip now' };
         advanceEarly(s, now);
         return { state: s };

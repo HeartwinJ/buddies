@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRoom, expectNoHorizontalScroll, isPhone, joinRoom, openPanel, watchErrors } from './helpers';
+import { createRoom, expectNoHorizontalScroll, isPhone, joinRoom, openPanel, personMenu, watchErrors } from './helpers';
 
 test('two players chat, see each other, rename and kick', async ({ page, browser }, info) => {
   const check = watchErrors(page);
@@ -26,11 +26,11 @@ test('two players chat, see each other, rename and kick', async ({ page, browser
   await expect(bob.page.getByText('Alicia', { exact: true })).toBeVisible();
 
   // Kick goes through the themed confirm dialog; cancel first, then confirm.
-  await page.getByRole('button', { name: 'Remove Bob' }).click();
+  await personMenu(page, 'Bob', 'Remove');
   const dialog = page.getByRole('dialog', { name: 'Remove Bob?' });
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Remove Bob' }).click();
+  await personMenu(page, 'Bob', 'Remove');
   await page.getByRole('dialog', { name: 'Remove Bob?' }).getByRole('button', { name: 'Remove' }).click();
   await expect(bob.page.getByRole('heading', { name: 'You were removed from the room' })).toBeVisible();
   await bob.ctx.close();

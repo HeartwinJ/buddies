@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { CardView, Clue, CodewordsView } from '../../../../shared/games/codewords.ts';
 import type { GameProps } from '../types.ts';
+import { canManage } from '../../../../shared/roles.ts';
 import { useTurnAlert } from '../common.tsx';
 import { cwsfx } from './sfx.ts';
 import './codewords.css';
@@ -21,7 +22,7 @@ function Initial({ name, color }: { name: string; color?: string }) {
 
 export default function CodewordsGame({ view, room, me, send, nameOf }: GameProps<CodewordsView>) {
   const colorOf = (id: string) => room.players.find((p) => p.id === id)?.color;
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const coop = view.mode === 'coop';
   const { you } = view;
   useTurnAlert(you.canClue || you.canGuess);

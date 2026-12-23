@@ -4,6 +4,8 @@
  * Modules must be deterministic given their inputs (use ctx.random, never Math.random).
  */
 
+import type { RoomRoles } from '../roles.ts';
+
 export type PlayerId = string;
 
 interface GameOptionBase {
@@ -68,6 +70,8 @@ export interface GameMeta {
    * dropped via playerLeft instead of stopping the game, e.g. Boomtown).
    */
   lateJoiners?: 'play' | 'watch';
+  /** With joinMidGame: the game goes on however many players leave, so removing someone needs no warning. */
+  outlivesPlayers?: boolean;
   /** Ended games of this type keep their room alive longer and may be snapshotted to disk. */
   persistent?: boolean;
 }
@@ -105,10 +109,8 @@ export interface ActionOutcome<S> {
 
 export type ActionReturn<S> = ActionOutcome<S> | { error: string };
 
-/** Room facts an action may need (e.g. host-only controls such as "skip the timer"). */
-export interface ActionContext {
-  hostId: PlayerId;
-}
+/** Room facts an action may need. For host-only controls such as "skip the timer", check `canManage(ctx, playerId)`. */
+export interface ActionContext extends RoomRoles {}
 
 export interface GameModule<S = any, A = any, V = any> {
   meta: GameMeta;

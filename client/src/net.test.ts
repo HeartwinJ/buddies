@@ -58,6 +58,7 @@ async function loadNet(): Promise<Net> {
 const room = (patch: Partial<RoomView> = {}): RoomView => ({
   code: 'ABCD',
   hostId: 'me',
+  coHostIds: [],
   you: 'me',
   players: [],
   status: 'lobby',
@@ -66,6 +67,9 @@ const room = (patch: Partial<RoomView> = {}): RoomView => ({
   game: null,
   now: Date.now(),
   scores: {},
+  locked: false,
+  chatMode: 'everyone',
+  chatMuted: false,
   ...patch,
 });
 const msg = (id: number, from: string | null, text = 'hi'): ChatMessage => ({ id, from, name: from ?? '', text, at: 0 });
@@ -154,7 +158,7 @@ describe('store', () => {
 
   it('starts disconnected and empty; connect/disconnect toggle `connected`', () => {
     const { result } = useStore();
-    expect(result.current).toEqual({ connected: false, room: null, chat: [], kicked: false, historyRev: 0 });
+    expect(result.current).toEqual({ connected: false, room: null, chat: [], exit: null, historyRev: 0 });
     act(() => sock.fire('connect'));
     expect(result.current.connected).toBe(true);
     act(() => sock.fire('disconnect'));
@@ -195,16 +199,21 @@ describe('store', () => {
     expect(playSpy).toHaveBeenCalledWith('chat');
   });
 
-  it('room:kicked clears the room, chat and last room and sets kicked', async () => {
+  it.each([
+    ['room:kicked', undefined, 'removed'],
+    ['room:kicked', { blocked: false }, 'removed'],
+    ['room:kicked', { blocked: true }, 'removed-blocked'],
+    ['room:closed', undefined, 'closed'],
+  ])('%s %o clears the room, chat and last room and says why', async (event, payload, exit) => {
     const { result } = useStore();
     await act(() => net.joinRoom('ABCD'));
     expect(localStorage.getItem('buddies.lastRoom')).toBe('ABCD');
     act(() => {
       sock.fire('room:state', room());
       sock.fire('chat:history', [msg(1, 'x')]);
-      sock.fire('room:kicked');
+      sock.fire(event, payload);
     });
-    expect(result.current).toMatchObject({ room: null, chat: [], kicked: true });
+    expect(result.current).toMatchObject({ room: null, chat: [], exit });
     expect(localStorage.getItem('buddies.lastRoom')).toBeNull();
     // ...and it does not auto-rejoin on reconnect.
     sock.emitted.length = 0;
@@ -227,17 +236,17 @@ describe('store', () => {
 });
 
 describe('actions', () => {
-  it('joinRoom uppercases, sends name+token, stores the last room and clears kicked', async () => {
+  it('joinRoom uppercases, sends name+token, stores the last room and clears the exit reason', async () => {
     const { result } = renderHook(() => net.useNet());
     act(() => sock.fire('room:kicked'));
-    expect(result.current.kicked).toBe(true);
+    expect(result.current.exit).toBe('removed');
     net.setName('Sam');
     let r: unknown;
     await act(async () => {
       r = await net.joinRoom('wxyz');
     });
     expect(r).toEqual({ ok: true });
-    expect(result.current.kicked).toBe(false);
+    expect(result.current.exit).toBeNull();
     expect(lastEmit()).toMatchObject({ event: 'room:join', timeout: 8000 });
     expect(lastEmit().args[0]).toEqual({ code: 'WXYZ', name: 'Sam', token: net.TOKEN });
     expect(net.getLastRoom()).toBe('WXYZ');
@@ -260,6 +269,60 @@ describe('actions', () => {
     act(() => sock.fire('connect'));
     expect(sock.emitted.map((e) => e.event)).toEqual(['room:join']);
     expect((sock.emitted[0].args[0] as { code: string }).code).toBe('ABCD');
+  });
+
+  it.each([
+    ['blocked', null],
+    ['not-found', null],
+    ['locked', 'ABCD'],
+    ['full', 'ABCD'],
+  ] as const)('a refused re-join (%s) leaves the room once instead of retrying', async (reason, lastRoom) => {
+    const { result } = renderHook(() => net.useNet());
+    await act(() => net.joinRoom('ABCD'));
+    act(() => sock.fire('room:state', room()));
+    sock.replies.push({ err: null, r: { ok: false, error: 'No', reason } });
+    await act(async () => sock.fire('connect'));
+    expect(result.current).toMatchObject({ room: null, exit: reason });
+    expect(net.getLastRoom()).toBe(lastRoom);
+    sock.emitted.length = 0;
+    act(() => sock.fire('connect'));
+    expect(sock.emitted).toEqual([]);
+  });
+
+  it('being refused by another room keeps "Rejoin" for the last one', async () => {
+    await net.joinRoom('ABCD');
+    net.leaveRoom();
+    sock.replies.push({ err: null, r: { ok: false, error: 'Room not found', reason: 'not-found' } });
+    await net.joinRoom('ABCE');
+    expect(net.getLastRoom()).toBe('ABCD');
+  });
+
+  it('creating a room clears why you left the last one', async () => {
+    const { result } = renderHook(() => net.useNet());
+    act(() => sock.fire('room:closed'));
+    expect(result.current.exit).toBe('closed');
+    sock.replies.push({ err: null, r: { ok: true, code: 'NEWR' } });
+    await act(() => net.createRoom());
+    expect(result.current.exit).toBeNull();
+  });
+
+  it('host controls send their events and map timeouts', async () => {
+    const calls: [() => Promise<unknown>, string, unknown[]][] = [
+      [() => net.kick('p2', true), 'room:kick', [{ playerId: 'p2', block: true }]],
+      [() => net.unblock('p2'), 'room:unblock', [{ playerId: 'p2' }]],
+      [() => net.muteChat('p2', true), 'room:mute', [{ playerId: 'p2', on: true }]],
+      [() => net.setCoHost('p2', false), 'room:cohost', [{ playerId: 'p2', on: false }]],
+      [() => net.makeHost('p2'), 'room:transfer', [{ playerId: 'p2' }]],
+      [() => net.updateRoom({ locked: true }), 'room:settings', [{ locked: true }]],
+      [() => net.closeRoom(), 'room:close', []],
+    ];
+    for (const [run, event, args] of calls) {
+      await expect(run()).resolves.toEqual({ ok: true });
+      expect(lastEmit()).toMatchObject({ event, timeout: 8000 });
+      expect(lastEmit().args.slice(0, -1)).toEqual(args);
+      sock.replies.push({ err: new Error('t') });
+      await expect(run()).resolves.toEqual({ ok: false, error: 'Server did not respond' });
+    }
   });
 
   it('createRoom resolves the code and remembers it', async () => {
@@ -309,7 +372,7 @@ describe('actions', () => {
     expect(lastEmit()).toMatchObject({ event: 'room:select', timeout: 8000 });
     expect(lastEmit().args[0]).toEqual({ gameId: 'tictactoe', options: { a: 1 } });
     await net.kick('p2');
-    expect(lastEmit().args[0]).toEqual({ playerId: 'p2' });
+    expect(lastEmit().args[0]).toEqual({ playerId: 'p2', block: false });
     await net.act({ cell: 3 });
     expect(lastEmit()).toMatchObject({ event: 'game:action', timeout: 8000 });
     expect(lastEmit().args[0]).toEqual({ cell: 3 });

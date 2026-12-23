@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionIcon, Badge, Tabs, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconCrown, IconInfoCircle, IconMessage, IconPencil, IconSend2, IconUserMinus, IconUsers, IconX } from '@tabler/icons-react';
+import { IconCrown, IconInfoCircle, IconMessage, IconMessageOff, IconPencil, IconSend2, IconShieldFilled, IconUsers, IconX } from '@tabler/icons-react';
 import type { ChatMessage, RoomView } from '../../../shared/protocol.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
-import { kick, renameSelf, sendChat, useNet } from '../net.ts';
+import { canModerate, chatRefusal, isCoHost } from '../../../shared/roles.ts';
+import { renameSelf, sendChat, useNet } from '../net.ts';
 import { toast } from '../ui.ts';
 import { PlayerAvatar } from './PlayerAvatar.tsx';
-import { confirmAction } from './Confirm.tsx';
+import { PersonMenu } from './PersonMenu.tsx';
 
 export function Sidebar({ room, onClose }: { room: RoomView; onClose: () => void }) {
   const [tab, setTab] = useState<string | null>('chat');
@@ -48,7 +49,6 @@ export function Sidebar({ room, onClose }: { room: RoomView; onClose: () => void
 }
 
 function Players({ room }: { room: RoomView }) {
-  const isHost = room.you === room.hostId;
   const gameScores = room.game ? room.scores[room.game.id] ?? {} : {};
   const showScores = room.game && Object.keys(gameScores).length > 0;
   return (
@@ -57,52 +57,43 @@ function Players({ room }: { room: RoomView }) {
         <li key={p.id} className={p.connected ? '' : 'offline'}>
           <PlayerAvatar name={p.name} color={p.color} size={32} online={p.connected} />
           {p.id === room.you ? (
-            <MyName name={p.name} isHost={p.id === room.hostId} />
+            <MyName name={p.name} marks={<Marks room={room} id={p.id} />} />
           ) : (
             <span className="pname">
               <span className="pname-text">{p.name}</span>
-              {p.id === room.hostId && <HostMark />}
+              <Marks room={room} id={p.id} />
               {!p.connected && <span className="pname-sub">away</span>}
             </span>
           )}
           {showScores && <span className="score">{gameScores[p.id] ?? 0}</span>}
-          {isHost && p.id !== room.you && (
-            <Tooltip label={`Remove ${p.name}`} withArrow>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={32}
-                className="kick"
-                aria-label={`Remove ${p.name}`}
-                onClick={async () => {
-                  const ok = await confirmAction({ title: `Remove ${p.name}?`, message: 'They’ll be taken out of the room. They can rejoin with the link.', confirmLabel: 'Remove', danger: true });
-                  if (!ok) return;
-                  const r = await kick(p.id);
-                  if (!r.ok) toast(r.error);
-                }}
-              >
-                <IconUserMinus size={16} />
-              </ActionIcon>
-            </Tooltip>
-          )}
+          {/* Rows without a menu keep its space, so the scores line up. */}
+          {room.manage && (canModerate(room, room.you, p.id) ? <PersonMenu room={room} person={p} /> : <span className="person-menu-gap" />)}
         </li>
       ))}
     </ul>
   );
 }
 
-function HostMark() {
-  return (
-    <Tooltip label="Host" withArrow>
-      <span className="host-mark" aria-label="Host">
-        <IconCrown size={14} />
+/** Role and mute marks next to a name. (Only hosts are told who is muted, besides the muted person.) */
+function Marks({ room, id }: { room: RoomView; id: string }) {
+  const mark = (label: string, cls: string, icon: ReactNode) => (
+    <Tooltip label={label} withArrow>
+      <span className={`mark ${cls}`} role="img" aria-label={label}>
+        {icon}
       </span>
     </Tooltip>
+  );
+  return (
+    <>
+      {id === room.hostId && mark('Host', 'mark-host', <IconCrown size={14} />)}
+      {isCoHost(room, id) && mark('Co-host', 'mark-cohost', <IconShieldFilled size={14} />)}
+      {(id === room.you ? room.chatMuted : room.manage?.muted.includes(id)) && mark('Chat muted', 'mark-muted', <IconMessageOff size={14} />)}
+    </>
   );
 }
 
 /** Your own row: click the name to rename yourself inline. */
-function MyName({ name, isHost }: { name: string; isHost: boolean }) {
+function MyName({ name, marks }: { name: string; marks: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const busy = useRef(false);
@@ -161,7 +152,7 @@ function MyName({ name, isHost }: { name: string; isHost: boolean }) {
     >
       <span className="pname-text">{name}</span>
       <span className="pname-you">you</span>
-      {isHost && <HostMark />}
+      {marks}
       <span className="pname-edit" aria-hidden>
         <IconPencil size={14} />
       </span>
@@ -174,6 +165,8 @@ const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2
 const ONLY_EMOJI = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s)+$/u;
 const isEmojiOnly = (t: string) => t.length <= 12 && ONLY_EMOJI.test(t) && /\p{Extended_Pictographic}/u.test(t);
 
+const REFUSED = { muted: 'A host muted your chat', hosts: 'Only hosts can chat right now' };
+
 function Chat() {
   const { chat, room } = useNet();
   const [text, setText] = useState('');
@@ -184,6 +177,8 @@ function Chat() {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat.length]);
+
+  const refused = room && chatRefusal(room, room.you, room.chatMuted);
 
   const send = () => {
     if (!text.trim()) return;
@@ -228,16 +223,18 @@ function Chat() {
         }}
       >
         <TextInput
-          value={text}
+          // A half-written message is kept for later, but makes way for the reason.
+          value={refused ? '' : text}
+          disabled={!!refused}
           maxLength={LIMITS.chatLength}
-          placeholder="Message"
+          placeholder={refused ? REFUSED[refused] : 'Message'}
           aria-label="Chat message"
           enterKeyHint="send"
           size="md"
           radius="md"
           onChange={(e) => setText(e.currentTarget.value)}
           rightSection={
-            <ActionIcon type="submit" variant="subtle" color="gray" aria-label="Send" disabled={!text.trim()}>
+            <ActionIcon type="submit" variant="subtle" color="gray" aria-label="Send" disabled={!!refused || !text.trim()}>
               <IconSend2 size={18} />
             </ActionIcon>
           }

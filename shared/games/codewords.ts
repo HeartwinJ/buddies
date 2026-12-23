@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 import { WORDS } from './codewords-words.ts';
 
 /**
@@ -334,7 +335,7 @@ export const codewords: GameModule<CodewordsState, CodewordsAction, CodewordsVie
       }
       case 'start': {
         if (s.phase !== 'setup') return { error: 'Already started' };
-        if (ctx && ctx.hostId !== pid) return { error: 'Only the host can start' };
+        if (ctx && !canManage(ctx, pid)) return { error: 'Only the host can start' };
         const why = notReady(s);
         if (why) return { error: why };
         deal(s, random);

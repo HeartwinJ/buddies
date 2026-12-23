@@ -1,33 +1,48 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Avatar, Button, Indicator, Loader, Paper, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconCheck, IconLink, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLogout, IconMessageCircle } from '@tabler/icons-react';
-import { getName, joinRoom, leaveRoom, setName, useNet } from '../net.ts';
+import { IconCheck, IconLink, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLock, IconLogout, IconMessageCircle } from '@tabler/icons-react';
+import { getName, joinRoom, leaveRoom, setName, useNet, type RoomExit } from '../net.ts';
 import { navigate, toast } from '../ui.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { Lobby } from '../components/Lobby.tsx';
+import { RoomSettings } from '../components/RoomSettings.tsx';
 import { Sidebar } from '../components/Sidebar.tsx';
 import { GameView } from '../components/GameView.tsx';
 import { Brand, BrandMark } from '../components/Brand.tsx';
 import { PlayerAvatar } from '../components/PlayerAvatar.tsx';
 import { markPlayed } from '../myGames.ts';
 
+/** What to tell someone who is out of the room (see RoomExit). */
+const OUT: Record<RoomExit, { title: string; text: (code: string) => string; retry?: boolean }> = {
+  removed: { title: 'You were removed from the room', text: (code) => `A host took you out of room ${code}. You can start your own any time.` },
+  'removed-blocked': { title: 'You were removed and blocked', text: (code) => `A host took you out of room ${code}, and you can’t rejoin it. You can start your own any time.` },
+  blocked: { title: 'You’ve been blocked from this room', text: (code) => `A host blocked you from room ${code}. You can start your own any time.` },
+  locked: { title: 'This room is locked', text: (code) => `Nobody new can join room ${code} right now. Ask a host to unlock it, then try again.`, retry: true },
+  full: { title: 'This room is full', text: (code) => `There’s no free place in room ${code} right now. Try again when someone leaves.`, retry: true },
+  closed: { title: 'This room was closed', text: (code) => `A host closed room ${code} for everyone. You can start your own any time.` },
+  'not-found': { title: 'Room not found', text: () => 'The room may have expired or been closed. Rooms close after a while once everyone has left.' },
+};
+
 export function RoomPage({ code }: { code: string }) {
   const [name, setNameState] = useState(getName());
   const [hasName, setHasName] = useState(!!getName());
   const [error, setError] = useState<string | null>(null);
+  /** Bumped by "Try again" to join once more. */
+  const [attempt, setAttempt] = useState(0);
   const [drawer, setDrawer] = useState(false);
   // Wide screens: the side panel can be collapsed to give the game the whole width.
   const [collapsed, setCollapsed] = useState(false);
   const narrow = useMediaQuery('(max-width: 860px)', false) ?? false;
   const [focusPref, setFocusPref] = useState(false);
-  const { room, kicked, chat, historyRev } = useNet();
+  const { room, exit, chat, historyRev } = useNet();
   const me = room?.you;
 
   useEffect(() => {
     if (!hasName) return;
     if (room?.code === code) return;
     let cancelled = false;
+    setError(null);
     joinRoom(code).then((r) => {
       if (!cancelled && !r.ok) setError(r.error);
     });
@@ -35,7 +50,7 @@ export function RoomPage({ code }: { code: string }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, hasName]);
+  }, [code, hasName, attempt]);
 
   // Remember games this device has played, for the lobby's "Your games" row (once per game session).
   const sessionId = room?.status === 'playing' ? room.game?.id : undefined;
@@ -98,20 +113,32 @@ export function RoomPage({ code }: { code: string }) {
     if (!drawer) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);
+    // Escape closes only the top layer. Whether a menu or dialog is above the drawer has to be checked on the way
+    // down (capture), before it handles the key and disappears.
+    let covered = false;
+    const onKeyCapture = () => (covered = !!document.querySelector('[data-portal] :is([role="menu"], [role="dialog"])'));
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !covered && setDrawer(false);
+    window.addEventListener('keydown', onKeyCapture, true);
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKeyCapture, true);
       window.removeEventListener('keydown', onKey);
     };
   }, [drawer]);
 
-  if (kicked) {
+  const out = exit && OUT[exit];
+  if (out) {
     return (
       <Centered>
-        <h2>You were removed from the room</h2>
-        <p className="muted">The host took you out of room {code}. You can start your own any time.</p>
-        <Button size="md" fullWidth onClick={() => navigate('/')}>
+        <h2>{out.title}</h2>
+        <p className="muted">{out.text(code)}</p>
+        {out.retry && (
+          <Button size="md" fullWidth onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+        )}
+        <Button size="md" fullWidth variant={out.retry ? 'default' : 'filled'} onClick={() => navigate('/')}>
           Home
         </Button>
       </Centered>
@@ -194,6 +221,13 @@ export function RoomPage({ code }: { code: string }) {
         <div className="room-title">
           <span className="room-title-label">Room</span>
           <span className="code">{code}</span>
+          {room.locked && (
+            <Tooltip label="Locked: nobody new can join" withArrow>
+              <span className="room-lock" role="img" aria-label="Room is locked">
+                <IconLock size={16} />
+              </span>
+            </Tooltip>
+          )}
         </div>
         <div className="spacer" />
         <Avatar.Group className="topbar-avatars" spacing={6}>
@@ -211,6 +245,7 @@ export function RoomPage({ code }: { code: string }) {
           )}
         </Avatar.Group>
         <InviteButton code={code} />
+        <RoomSettings room={room} />
         <Tooltip label={panelLabel} withArrow>
           <Indicator disabled={!unread} label={unread} size={16} offset={4} color="var(--accent)" className="panel-toggle-wrap">
             <ActionIcon

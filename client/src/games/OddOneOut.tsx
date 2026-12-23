@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CLUE_MAX, type OddView, type RoundSummary } from '../../../shared/games/oddoneout.ts';
 import type { GameProps } from './types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound, useTurnAlert } from './common.tsx';
 import { play } from '../sound.ts';
 import './oddoneout.css';
@@ -36,7 +37,7 @@ const PHASE_TITLE: Record<OddView['phase'], string> = {
 export function OddOneOut({ view: v, room, me, send, nameOf }: Props) {
   const ms = useCountdown(v.deadline);
   const secs = ms == null ? null : Math.ceil(ms / 1000);
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const player = v.role === 'player';
   const myTurn = v.phase === 'clues' && v.turn === me;
   const colorOf = (id: string) => room.players.find((p) => p.id === id)?.color ?? 'var(--muted)';

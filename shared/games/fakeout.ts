@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 import { PROMPTS } from './fakeout-prompts.ts';
 
 /**
@@ -421,7 +422,7 @@ export const fakeout: GameModule<FakeState, FakeAction, FakeView> = {
         return { state: s };
       }
       case 'skip': {
-        if (!ctx || ctx.hostId !== pid) return { error: 'Only the host can skip' };
+        if (!canManage(ctx, pid)) return { error: 'Only the host can skip' };
         if (s.phase === 'write') startPick(s, random, now);
         else if (s.phase === 'pick') finishRound(s, now);
         else nextRound(s, random, now);

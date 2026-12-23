@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type DragEvent } from 'react';
 import { TIERS, type TierView } from '../../../shared/games/tierclash.ts';
 import type { GameProps } from './types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound, useTurnAlert } from './common.tsx';
 import { play } from '../sound.ts';
 import './tierclash.css';
@@ -28,7 +29,7 @@ function TierChip({ t, small }: { t: number; small?: boolean }) {
 export function TierClash({ view: v, room, me, send, nameOf }: Props) {
   const ms = useCountdown(v.deadline);
   const secs = ms == null ? null : Math.ceil(ms / 1000);
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const player = v.role === 'player';
   const colorOf: ColorOf = (id) => room.players.find((p) => p.id === id)?.color ?? 'var(--text-3)';
   const lockedMe = v.locked.includes(me);
