@@ -1,14 +1,20 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { CallAck, CallEnd, CallHello, CallMember, CallView, IceGrant, Joined } from '../../../shared/calls.ts';
+import { CAMERA_MAX, type CallAck, type CallEnd, type CallHello, type CallMember, type CallView, type IceGrant, type Joined } from '../../../shared/calls.ts';
 import { socket } from '../net.ts';
 import { toast } from '../ui.ts';
-import { MIC_TROUBLE, Meter, listMics, openMic, type MicChoice, type MicTrouble } from './mic.ts';
+import { CAM_TROUBLE, facesAway, listCameras, openCamera } from './camera.ts';
+import { MIC_TROUBLE, Meter, listMics, openMic, type DeviceChoice, type DeviceTrouble } from './mic.ts';
 import { Speaker } from './speaker.ts';
+import { inView, setPicture, watchTiles } from './tiles.ts';
 import { SfuTransport, type Ask, type CallTransport } from './transport.ts';
+import { VideoTransport, type Wish } from './videoTransport.ts';
 
 /**
- * The room's voice call, and this page's part in it. The server decides who's in it and who may talk; this keeps the
- * microphone, the connection and what you see in step with that.
+ * The room's call, and this page's part in it. The server decides who's in it and who may talk and see cameras; this
+ * keeps the microphone, the camera, the connections and what you see in step with that.
+ *
+ * The camera is only ever turned on by `toggleCamera`. Whatever interrupts it for long, or loses it at the server, turns
+ * it off for good, and nothing remembers that it was on.
  */
 
 export interface CallState {
@@ -33,13 +39,22 @@ export interface CallState {
   trouble: string | null;
   /** The panel for joining, or for settings while in the call. */
   panel: boolean;
-  mics: MicChoice[];
+  mics: DeviceChoice[];
   micId: string | null;
-  micTrouble: MicTrouble | null;
+  micTrouble: DeviceTrouble | null;
+  /** Your camera, for the preview or the call. "opening" while the browser asks or starts it. */
+  camera: 'off' | 'opening' | 'on';
+  /** Its connection is up. */
+  filming: boolean;
+  /** It looks away from you, so it isn't shown as in a mirror. */
+  camAway: boolean;
+  cams: DeviceChoice[];
+  camId: string | null;
+  camTrouble: DeviceTrouble | null;
 }
 
-const EMPTY: CallView = { on: true, guests: true, members: [] };
-const KEYS = { mic: 'buddies.call.mic', ptt: 'buddies.call.ptt', muted: 'buddies.call.muted' };
+const EMPTY: CallView = { on: true, guests: true, members: [], cameras: 0 };
+const KEYS = { mic: 'buddies.call.mic', cam: 'buddies.call.cam', camName: 'buddies.call.cam-name', ptt: 'buddies.call.ptt', muted: 'buddies.call.muted' };
 /** Only this tab, and only after a reload: whether to go back into the call. */
 const REJOIN = 'buddies.call';
 /** LOST_MS, and the 10 s that the mark may be old. */
@@ -80,6 +95,12 @@ const fresh = (): CallState => ({
   mics: [],
   micId: read(KEYS.mic),
   micTrouble: null,
+  camera: 'off',
+  filming: false,
+  camAway: false,
+  cams: [],
+  camId: read(KEYS.cam),
+  camTrouble: null,
 });
 
 let state = fresh();
@@ -108,6 +129,8 @@ let mic: MediaStreamTrack | null = null;
 let meter: Meter | null = null;
 let transport: CallTransport | null = null;
 let speaker: Speaker | null = null;
+let cam: MediaStreamTrack | null = null;
+let video: VideoTransport | null = null;
 let speaking = false;
 /** A host cut our microphone off: it has to be published again before anyone hears us. */
 let cutOff = false;
@@ -135,6 +158,18 @@ export function useMembers(): CallMember[] {
   const s = useCall();
   // `s` stands for everything `own` looks at.
   return useMemo(() => s.view.members.map(own), [s]);
+}
+
+/** Your camera is connected, and the server has found that Cloudflare gets its picture. */
+export const isOnAir = (s: CallState) => s.filming && byId(me!)?.cam != null;
+/** All places for cameras are taken, and none of them by you. */
+export const camerasFull = (s: CallState) => s.camera === 'off' && s.view.cameras >= CAMERA_MAX;
+
+/** Whose cameras there are to see in the call you're in. Your own as soon as it's on. Guests see none. */
+export function useCameras(): Set<string> {
+  // As text, so that nothing renders again until it's about other people.
+  const ids = useCallFact((s) => (s.phase === 'in' && s.canTalk ? s.view.members.filter((m) => (m.id === me ? s.camera === 'on' || s.filming : m.cam !== null)).map((m) => m.id) : []).join(' '));
+  return useMemo(() => new Set(ids ? ids.split(' ') : []), [ids]);
 }
 
 export type Voice = 'listening' | 'muted' | 'speaking' | 'quiet';
@@ -205,6 +240,7 @@ async function renewIce(now: number) {
   if (!r.ok || mine !== round) return;
   renewIceAt = r.renewMs === null ? Infinity : now + r.renewMs;
   transport!.renew(r.iceServers);
+  video!.renew(r.iceServers);
 }
 
 socket.on('call:hello', (p: CallHello) => {
@@ -232,13 +268,14 @@ socket.on('call:speaking', ({ id, on }) => {
   set({ view: { ...state.view, members: state.view.members.map((m) => (m.id === id ? { ...m, speaking: on } : m)) } });
 });
 socket.on('call:can-talk', (canTalk: boolean) => {
-  if (!canTalk && state.talks) {
-    dropMic();
-    toast('You’re signed out, so you’re only listening now', 'info');
+  if (!canTalk) {
+    if (state.talks) toast('You’re signed out, so you’re only listening now', 'info');
+    letGoOfDevices();
+    // It's about your microphone, which only accounts can use.
+    closePanel();
   }
-  // The panel is about your microphone, which only accounts can use.
-  if (!canTalk) closePanel();
   set({ canTalk });
+  followVideo();
 });
 socket.on('call:muted', () => {
   if (state.phase !== 'in') return;
@@ -251,6 +288,15 @@ socket.on('call:muted', () => {
 socket.on('call:lost', () => {
   if (state.phase === 'in' && state.talks && !cutOff) transport!.resend();
 });
+socket.on('call:renew', (p: { mic: boolean; cam: boolean }) => {
+  if (p.mic && !cutOff) transport?.replace();
+  if (p.cam) video?.replace();
+});
+socket.on('call:cam-off', (p: { by: 'host' | 'trouble'; offs: number }) => {
+  offs = p.offs;
+  if (state.phase === 'in') cameraOff(p.by === 'host' ? HOST_CAM_OFF : 'Your camera’s picture didn’t get through, so it’s off. You can try it again.');
+});
+const HOST_CAM_OFF = 'A host turned your camera off. You can turn it on again.';
 const HOST_MUTED = 'A host muted you. You can unmute yourself.';
 const ENDED: Record<CallEnd, string | null> = {
   left: null,
@@ -269,11 +315,13 @@ socket.on('disconnect', () => {
   const now = Date.now();
   lostAt ??= slept && now - slept.to < ASLEEP_MS ? slept.from : aliveAt;
   transport?.pause();
+  video?.pause();
   set({ online: false });
 });
 
-/** Receive whoever there is to hear. */
+/** Receive whoever there is to hear, and to see. */
 function follow() {
+  followVideo();
   if (!transport) return;
   transport.receive(new Map(state.view.members.flatMap((m) => (m.id !== me && m.mic !== null ? [[m.mic, m.id] as const] : []))));
   speaker!.silence((id) => byId(id)?.muted !== false);
@@ -327,10 +375,15 @@ async function join({ muted, talk }: { muted: boolean; talk: boolean }) {
     return;
   }
   if (!r.ok) {
+    // Too late an answer is still an answer.
+    if (r.reason === ('timeout' as string)) socket.emit('call:leave', { session: SESSION });
     set({ phase: 'out' });
+    // With the panel closed meanwhile, nothing would show that they're open.
+    if (!state.panel) letGoOfDevices();
     return toast(r.error);
   }
   leaveLater = false;
+  offs = r.offs;
   if (!talk) dropMic();
   // Muted by a host just before a reload.
   if (r.muted && !asMuted) {
@@ -358,15 +411,30 @@ function begin({ iceServers, renewMs }: IceGrant) {
       if (trouble && !state.trouble) toast(trouble);
       set({ trouble });
     },
+    onStrain: (on) => video?.save(on),
     onRefused: (reason) => {
       // "account" is followed by call:can-talk. Otherwise the server has forgotten us: go back in.
       if (reason === 'gone') void comeBack();
     },
   });
   cutOff = false;
-  set({ phase: 'in', talks: !!mic, panel: false, micTrouble: null });
+  video = new VideoTransport(iceServers, ask, {
+    onTrack: setPicture,
+    onSending: (filming) => set({ filming }),
+    onTrouble: (text) => {
+      if (text && !videoTrouble && !state.trouble) toast('Video has trouble getting through. Still trying… Your voice isn’t affected.');
+      videoTrouble = !!text;
+    },
+    onRefused: (reason) => {
+      if (reason === 'cameras') cameraOff(`${CAMERA_MAX} cameras are already on, so yours is off`);
+      if (reason === 'gone') void comeBack();
+    },
+    onGaveUp: (why) => cameraOff(why === 'still' ? 'Your camera stood still for a while, so it’s off now' : 'Your camera couldn’t connect, so it’s off now. Your voice isn’t affected.'),
+  });
+  set({ phase: 'in', talks: !!mic, panel: false, micTrouble: null, camTrouble: null });
   remember();
   if (mic) transport.send(mic);
+  if (cam) video.send(cam, offs);
   follow();
 }
 
@@ -389,7 +457,19 @@ async function comeBack() {
   }
   transport!.resume({ publishing: r.publishing, fresh: !r.resumed });
   if (cutOff) transport!.send(null);
+  // The server has given up our camera, so it doesn't come back by itself.
+  if (cam && !r.camera) cameraOff(r.offs > offs ? HOST_CAM_OFF : 'The connection was lost for a moment, so your camera is off now');
+  // Or it hasn't heard that we turned it off.
+  if (!cam && r.camera) socket.emit('call:cam-unpublish', { session: SESSION });
+  offs = r.offs;
+  video!.resume({ publishing: r.filming, fresh: !r.resumed });
   follow();
+}
+
+/** The microphone and the camera, also ones that are still being opened. */
+function letGoOfDevices() {
+  dropMic();
+  cameraOff();
 }
 
 /** Stop everything on our side. */
@@ -398,9 +478,11 @@ function end() {
   if (state.phase !== 'out') write(REJOIN, null, perTab);
   transport?.close();
   speaker?.stop();
-  transport = speaker = null;
-  starting = false;
-  dropMic();
+  video?.close();
+  transport = speaker = video = null;
+  starting = videoTrouble = false;
+  asked = new Map();
+  letGoOfDevices();
   set({ phase: 'out', connected: false, holding: false, trouble: null, panel: false, muted: joinMuted() });
 }
 
@@ -414,12 +496,13 @@ export function leaveCall() {
 export function leftRoom() {
   end();
   code = null;
-  set({ available: false, canTalk: false, view: EMPTY, mics: [] });
+  set({ available: false, canTalk: false, view: EMPTY, mics: [], cams: [] });
 }
 
 // ---------- the microphone ----------
 
 function dropMic() {
+  micTurn++;
   meter?.stop();
   mic?.stop();
   meter = mic = null;
@@ -460,11 +543,14 @@ async function getMic(): Promise<boolean> {
 
 async function lostMic(track: MediaStreamTrack) {
   if (mic !== track) return;
-  if (await getMic()) {
+  const found = getMic();
+  const turn = micTurn;
+  if (await found) {
     if (state.phase === 'in' && !cutOff) transport!.send(mic);
     return toast('Your microphone was disconnected, so another one is used now', 'info');
   }
-  if (mic !== track) return;
+  // Unless it was dropped, or another one picked, meanwhile.
+  if (mic !== track || turn !== micTurn) return;
   dropMic();
   if (state.phase !== 'in') return;
   socket.emit('call:unpublish', { session: SESSION });
@@ -495,6 +581,114 @@ export async function pickMic(id: string) {
   set({ micId: id });
   if ((await getMic()) && state.phase === 'in' && !cutOff) transport!.send(mic);
 }
+
+// ---------- the camera ----------
+
+/** See `call:cam-off`. */
+let offs = 0;
+/** Counts attempts, and turning it off, as only the last one matters. */
+let camTurn = 0;
+let videoTrouble = false;
+
+/** Off, light and all. `why` is told if it was on. */
+function cameraOff(why?: string) {
+  camTurn++;
+  const was = state.camera !== 'off';
+  cam?.stop();
+  cam = null;
+  if (me) setPicture(me, null);
+  if (!was) return;
+  if (video) {
+    video.send(null, offs);
+    socket.emit('call:cam-unpublish', { session: SESSION });
+  }
+  set({ camera: 'off', filming: false, camAway: false });
+  if (why) toast(why, 'info');
+}
+
+/** Open the chosen camera, in place of the one there was: phones have only one open at a time. */
+async function openCam() {
+  const turn = ++camTurn;
+  cam?.stop();
+  set({ camera: 'opening', camTrouble: null });
+  const r = await openCamera(state.camId);
+  if (turn !== camTurn) {
+    if ('track' in r) r.track.stop();
+    return;
+  }
+  if ('trouble' in r) {
+    cameraOff();
+    set({ camTrouble: r.trouble });
+    if (!state.panel) toast(`${CAM_TROUBLE[r.trouble].title}. ${CAM_TROUBLE[r.trouble].hint}`);
+    return;
+  }
+  const name = r.track.label;
+  const chosen = !r.other || name === read(KEYS.camName);
+  if (!chosen && (state.phase === 'in' || !state.panel)) {
+    // Another one may show something else, and there's no preview here: they have to want it. (Some browsers give the
+    // same camera a new id, but not a new name.)
+    r.track.stop();
+    forgetCam();
+    return cameraOff('The camera you chose isn’t there any more, so your camera is off. Turn it on again to use another one.');
+  }
+  const track = (cam = r.track);
+  // Unplugged, or the permission was taken back. Another camera could show something else, so none takes over.
+  track.addEventListener('ended', () => cam === track && cameraOff('Your camera was disconnected, so it’s off now'));
+  setPicture(me!, track);
+  set({ camera: 'on', camAway: facesAway(track), camId: track.getSettings().deviceId ?? state.camId });
+  if (state.phase === 'in') video!.send(track, offs);
+  if (chosen && read(KEYS.cam)) keepCam(state.camId!, name);
+  const cams = await listCameras();
+  if (turn === camTurn) set({ cams });
+}
+
+function keepCam(id: string, name: string) {
+  write(KEYS.cam, id);
+  write(KEYS.camName, name);
+}
+function forgetCam() {
+  write(KEYS.cam, null);
+  write(KEYS.camName, null);
+  set({ camId: null });
+}
+
+/** The one way to turn your camera on: by hand, in the call or in the panel before it. */
+export function toggleCamera() {
+  if (state.camera !== 'off') cameraOff();
+  else if (state.canTalk && !camerasFull(state) && (state.phase === 'in' || state.panel)) void openCam();
+}
+
+/** Remembered, unlike whether it was on. */
+export function pickCamera(id: string) {
+  keepCam(id, state.cams.find((c) => c.value === id)?.label ?? '');
+  set({ camId: id, camTrouble: null });
+  if (state.camera !== 'off') void openCam();
+}
+
+// ---------- the others' cameras ----------
+
+/** Tiles come and go together when the layout changes, and tabs are switched back and forth. */
+const HIDE_MS = 1500;
+let hiding: ReturnType<typeof setTimeout> | undefined;
+let asked = new Map<number, Wish>();
+
+/** Receive the cameras whose tiles can be seen, no others. New ones at once; hidden ones go after a moment. */
+function followVideo(now = false) {
+  if (!video) return;
+  const seen = document.hidden ? new Map<string, boolean>() : inView();
+  const there = new Map(state.canTalk ? state.view.members.flatMap((m) => (m.id !== me && m.cam !== null ? [[m.cam, m.id] as const] : [])) : []);
+  const wanted = new Map<number, Wish>();
+  for (const [n, id] of there) if (seen.has(id)) wanted.set(n, { id, high: seen.get(id)! });
+  const leaving = [...asked].filter(([n]) => there.has(n) && !wanted.has(n));
+  clearTimeout(hiding);
+  if (leaving.length && !now) {
+    for (const [n, wish] of leaving) wanted.set(n, wish);
+    hiding = setTimeout(() => followVideo(true), HIDE_MS);
+  }
+  asked = wanted;
+  video.receive(wanted);
+}
+watchTiles(() => followVideo());
 
 // ---------- muting ----------
 
@@ -545,7 +739,8 @@ function tellSpeaking() {
 // ---------- the panel ----------
 
 export async function openPanel() {
-  set({ panel: true, micTrouble: null });
+  set({ panel: true, micTrouble: null, camTrouble: null });
+  void listCameras().then((cams) => set({ cams }));
   if (!mic && state.phase === 'out') {
     await getMic();
     // Closed again while the browser was asking.
@@ -558,8 +753,8 @@ export const retryMic = () => getMic();
 
 export function closePanel() {
   if (!state.panel) return;
-  set({ panel: false, micTrouble: null });
-  if (state.phase === 'out') dropMic();
+  set({ panel: false, micTrouble: null, camTrouble: null });
+  if (state.phase === 'out') letGoOfDevices();
 }
 
 /** Loudness of your microphone in dBFS, for the level bars. */
@@ -571,6 +766,7 @@ const report = async (p: Promise<{ ok: boolean; error?: string }>) => {
   const r = await p;
   if (!r.ok) toast(r.error!);
 };
+export const turnCameraOff = (playerId: string) => report(ask('call:moderate', { playerId, action: 'camera' }));
 export const muteMember = (playerId: string) => report(ask('call:moderate', { playerId, action: 'mute' }));
 export const removeFromCall = (playerId: string) => report(ask('call:moderate', { playerId, action: 'remove' }));
 export const muteAll = () =>
@@ -587,8 +783,12 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     letGo();
     if (!document.hidden) speaker?.resume();
+    followVideo();
   });
   navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
-    if (state.panel || state.phase === 'in') set({ mics: await listMics() });
+    if (state.panel || state.phase === 'in') {
+      const [mics, cams] = await Promise.all([listMics(), listCameras()]);
+      set({ mics, cams });
+    }
   });
 }

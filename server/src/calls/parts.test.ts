@@ -1,7 +1,7 @@
 // The pieces under calls.ts: settings, Cloudflare's API, TURN credentials, and closing sessions for good.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSfu, type Trouble } from '../../../e2e/sfu/fake.ts';
-import { audioOnly } from '../../../shared/calls.ts';
+import { only } from '../../../shared/calls.ts';
 import { callsConfig } from './config.ts';
 import { IceServers, STUN_ONLY } from './ice.ts';
 import { Link, Slots } from './link.ts';
@@ -55,9 +55,9 @@ describe('settings', () => {
 });
 
 it('knows a session description with only audio in it', () => {
-  expect(audioOnly(OFFER)).toBe(true);
-  expect(audioOnly(`${OFFER}m=video 9 X 96\r\n`)).toBe(false);
-  expect(audioOnly('v=0\r\n')).toBe(false);
+  expect(only('audio', OFFER)).toBe(true);
+  expect(only('audio', `${OFFER}m=video 9 X 96\r\n`)).toBe(false);
+  expect(only('audio', 'v=0\r\n')).toBe(false);
 });
 
 describe('Cloudflare’s API', () => {
@@ -362,6 +362,109 @@ describe('a link', () => {
     expect(sfu.count('close')).toBeLessThan(300);
   });
 
+  describe('someone removed who never connected, and could still', () => {
+    let states: Record<string, string>;
+    const HOURS = 60 * 60_000;
+    beforeEach(() => {
+      states = {};
+      (sfu as any).media.state = async (session: string) => states[session] ?? 'connected';
+    });
+    /** Their ended link, given these. */
+    async function removed(...tracks: any[]) {
+      const ear = new Link(api, new Slots(), 'eve');
+      await ear.pull(tracks);
+      await ear.answer(OFFER);
+      const id = (ear as any).sessionId;
+      states[id] = 'connecting';
+      const e = { id, ear, done: false, asked: () => sfu.log.filter((l) => l.op === 'close' && l.session === id).length };
+      void ear.end().then(() => (e.done = true));
+      return e;
+    }
+
+    it.each([16, 61, 5 * 60])('is cut off when they do after %i minutes, as long as there’s something to hear', async (minutes) => {
+      const eve = await removed((await published()).track);
+      await settle(minutes * 60_000);
+      expect(eve.done).toBe(false);
+      expect(eve.asked() / minutes).toBeLessThan(7);
+      expect(sfu.sending()).toHaveLength(1);
+      states[eve.id] = 'connected';
+      await settle(14_000);
+      expect(sfu.sending()).toHaveLength(0);
+      expect(eve.done).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('is forgotten once all they were given has been closed, and not before', async () => {
+      const [a, b] = [await published(), await published()];
+      const eve = await removed(a.track, b.track);
+      await a.link.end();
+      await settle(3 * HOURS);
+      expect(eve.done).toBe(false);
+      // Closing the last one takes a while.
+      sfu.trouble = () => ({ status: 500, code: 'internal_error' });
+      void b.link.end();
+      await settle(3 * HOURS);
+      expect(sfu.publishing()).toHaveLength(1);
+      expect(eve.done).toBe(false);
+      sfu.trouble = () => null;
+      await settle(45_000);
+      expect(sfu.publishing()).toHaveLength(0);
+      expect(eve.done).toBe(true);
+      const asked = eve.asked();
+      await settle(HOURS);
+      expect(eve.asked()).toBe(asked);
+    });
+
+    it('also when the reply that gave it to them got lost', async () => {
+      const { track, link } = await published();
+      const { track: second, link: other } = await published();
+      const ear = new Link(api);
+      await ear.pull([track]);
+      await ear.answer(OFFER);
+      states[(ear as any).sessionId] = 'connecting';
+      sfu.trouble = (op) => (op === 'pull' ? 'lose-reply' : null);
+      const lost = ear.pull([second]).catch((e) => e.uncertain);
+      // (A real request gives up by itself. This one is made to.)
+      (ear as any).unsure = true;
+      (ear as any).last = Promise.resolve();
+      await settle();
+      sfu.trouble = () => null;
+      let done = false;
+      void ear.end().then(() => (done = true));
+      await link.end();
+      await settle(2 * HOURS);
+      expect(done).toBe(false);
+      await other.end();
+      await settle(15_000);
+      expect(done).toBe(true);
+      void lost;
+    });
+
+    it('a microphone that others were given is watched for as long as it takes, unlike one that nobody was', async () => {
+      const [heard, unheard] = [await published(), await published()];
+      await new Link(api).pull([heard.track]);
+      sfu.trouble = () => ({ status: 503, code: 'x' });
+      const done: string[] = [];
+      void heard.link.end().then(() => done.push('heard'));
+      void unheard.link.end().then(() => done.push('unheard'));
+      await settle(5 * HOURS);
+      expect(done).toEqual(['unheard']);
+      sfu.trouble = () => null;
+      await settle(30_000);
+      expect(done).toEqual(['unheard', 'heard']);
+    });
+  });
+
+  it('people take turns, however many requests each has waiting', async () => {
+    const slots = new Slots(1);
+    const order: string[] = [];
+    const ask = (whose: string) => slots.run(whose, async () => void order.push(whose));
+    await Promise.all([...Array.from({ length: 5 }, () => ask('eve')), ask('ann'), ask('ben'), ask('ann')]);
+    expect(order).toEqual(['eve', 'eve', 'ann', 'ben', 'eve', 'ann', 'eve', 'eve']);
+    await ask('ann');
+    expect(order).toHaveLength(9);
+  });
+
   it('many of those share what may go out at once, and all get their turn', async () => {
     let state = 'connecting';
     (sfu as any).media.state = async () => state;
@@ -375,7 +478,7 @@ describe('a link', () => {
     }) as typeof fetch);
     const slots = new Slots(3);
     for (let i = 0; i < 10; i++) {
-      const link = new Link(counting, slots);
+      const link = new Link(counting, slots, `p${i % 3}`);
       await link.publish(OFFER, '0', `mic${i}`);
       void link.end();
     }

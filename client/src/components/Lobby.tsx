@@ -9,7 +9,7 @@ import { selectGame, startGame } from '../net.ts';
 import { GAME_COMPONENTS } from '../games/index.ts';
 import { setFits, togglePinned, useMyGames } from '../myGames.ts';
 import { playerCountLabel, toast } from '../ui.ts';
-import { useCallFact } from '../call/store.ts';
+import { useCallFact, useCameras } from '../call/store.ts';
 import { CallGrid } from './call/people.tsx';
 import { HowToButton } from './HowToPlay.tsx';
 
@@ -34,6 +34,7 @@ export function Lobby({ room, view }: { room: RoomView; view?: { grid: boolean; 
   const { recent, pinned, fits } = useMyGames();
   const grid = !!view?.grid;
   const inCall = useCallFact((s) => s.view.members.length);
+  const cameras = useCameras().size;
   const online = room.players.filter((p) => p.connected).length;
   const selected = room.selectedGame ? GAME_BY_ID[room.selectedGame]?.meta : null;
   const host = room.players.find((p) => p.id === room.hostId);
@@ -146,7 +147,10 @@ export function Lobby({ room, view }: { room: RoomView; view?: { grid: boolean; 
         <h2>{grid ? 'In the call' : 'Pick a game'}</h2>
         <p className="muted">
           {grid ? (
-            `${inCall} ${inCall === 1 ? 'person' : 'people'}`
+            <>
+              {`${inCall} ${inCall === 1 ? 'person' : 'people'}`}
+              <span className="lobby-cameras">{`, ${cameras} ${cameras === 1 ? 'camera' : 'cameras'} on`}</span>
+            </>
           ) : isHost ? (
             <>
               You’re {room.you === room.hostId ? 'the host' : 'a co-host'}

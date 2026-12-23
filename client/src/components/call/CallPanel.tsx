@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Button, NativeSelect, Switch } from '@mantine/core';
-import { IconHeadphones, IconHeadset, IconX } from '@tabler/icons-react';
-import { CALL_MAX } from '../../../../shared/calls.ts';
+import { IconHeadphones, IconHeadset, IconVideo, IconVideoOff, IconX } from '@tabler/icons-react';
+import { CALL_MAX, CAMERA_MAX } from '../../../../shared/calls.ts';
 import type { RoomView } from '../../../../shared/protocol.ts';
-import { closePanel, joinFromPanel, micLevel, pickMic, retryMic, setJoinMuted, setPtt, silent, useCall } from '../../call/store.ts';
+import { camerasFull, closePanel, joinFromPanel, micLevel, pickCamera, pickMic, retryMic, setJoinMuted, setPtt, silent, toggleCamera, useCall } from '../../call/store.ts';
+import { CAM_TROUBLE } from '../../call/camera.ts';
 import { MIC_TROUBLE } from '../../call/mic.ts';
 import { meterLevel } from '../../call/speaking.ts';
+import { PlayerAvatar } from '../PlayerAvatar.tsx';
+import { CameraPicture } from './CameraPicture.tsx';
 import { MuteAll } from './people.tsx';
 import './call.css';
 
-/** Before joining: pick and test the microphone. While in the call: the same, as settings. */
+/** Before joining: pick and test the camera and the microphone. While in the call: the same, as settings. */
 export function CallPanel({ room }: { room: RoomView }) {
   const s = useCall();
   const panel = useRef<HTMLElement>(null);
@@ -29,6 +32,14 @@ export function CallPanel({ room }: { room: RoomView }) {
         </ActionIcon>
       </div>
       <div className="call-panel-body">
+        <Preview room={room} />
+        <NativeSelect
+          label="Camera"
+          value={s.cams.some((c) => c.value === s.camId) ? s.camId! : ''}
+          data={[...(s.cams.some((c) => c.value === s.camId) ? [] : [{ value: '', label: 'Default camera' }]), ...s.cams]}
+          disabled={!s.cams.length}
+          onChange={(e) => pickCamera(e.currentTarget.value)}
+        />
         {trouble ? (
           <div className="call-mic-trouble" role="alert">
             <strong>{trouble.title}</strong>
@@ -83,6 +94,35 @@ export function CallPanel({ room }: { room: RoomView }) {
         )}
       </div>
     </aside>
+  );
+}
+
+/** Your camera as you'd see yourself in a mirror. Always off until you turn it on. */
+function Preview({ room }: { room: RoomView }) {
+  const s = useCall();
+  const me = room.players.find((p) => p.id === room.you)!;
+  const trouble = s.camTrouble && CAM_TROUBLE[s.camTrouble];
+  const off = s.camera === 'off';
+  const full = camerasFull(s);
+  const Icon = off ? IconVideo : IconVideoOff;
+  return (
+    <div className="call-preview">
+      {trouble ? (
+        <div role="alert">
+          <strong>{trouble.title}</strong>
+          <span>{trouble.hint}</span>
+        </div>
+      ) : (
+        <div>
+          <PlayerAvatar name={me.name} color={me.color} size={56} />
+          <span>{off ? 'Your camera is off' : 'Starting your camera…'}</span>
+        </div>
+      )}
+      {!off && <CameraPicture id={room.you} own />}
+      <Button variant="default" fullWidth disabled={full} leftSection={<Icon size={16} />} onClick={toggleCamera}>
+        {full ? `${CAMERA_MAX} cameras are already on` : off ? 'Turn camera on' : 'Turn camera off'}
+      </Button>
+    </div>
   );
 }
 

@@ -7,7 +7,7 @@ vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetMod
 
 import { Lobby } from './Lobby.tsx';
 import { fakeNet, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
-import { hello, member, resetCall, view } from '../test/fakeCall.ts';
+import { hello, member, resetCall, tell, view } from '../test/fakeCall.ts';
 import { leftRoom } from '../call/store.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import { GAME_BY_ID, GAME_GROUPS, GAME_METAS, defaultOptions } from '../../../shared/games/registry.ts';
@@ -354,9 +354,9 @@ describe('during a call', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Large grid' }));
     expect(show).toHaveBeenCalledWith(true);
     rerender(<Lobby room={makeRoom()} view={{ grid: true, show }} />);
-    expect(screen.getByText('1 person')).toBeInTheDocument();
+    expect(screen.getByText('1 person')).toHaveTextContent('1 person, 0 cameras on');
     await hello({ view: view([member('p1'), member('p2')]) });
-    expect(screen.getByText('2 people')).toBeInTheDocument();
+    expect(screen.getByText('2 people')).toHaveTextContent('2 people, 0 cameras on');
     act(() => leftRoom());
   });
 
@@ -366,4 +366,20 @@ describe('during a call', () => {
     expect(screen.getByRole('switch', { name: `Fits ${most} players` })).toBeChecked();
     expect(card(GAME_METAS.find((g) => g.maxPlayers === most)!.name)).toBeInTheDocument();
   });
+});
+
+it('doesn’t render again because someone speaks', async () => {
+  resetCall();
+  const room = makeRoom();
+  const { players } = room;
+  let looks = 0;
+  Object.defineProperty(room, 'players', { get: () => (looks++, players) });
+  await hello({ view: view([member('p2')]) });
+  renderWithTheme(<Lobby room={room} />);
+  await tell('call:state', view([member('p2', { cam: 7 })]));
+  const before = looks;
+  expect(before).toBeGreaterThan(0);
+  for (const on of [true, false, true]) await tell('call:speaking', { id: 'p2', on });
+  expect(looks).toBe(before);
+  act(() => leftRoom());
 });

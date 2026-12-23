@@ -1,5 +1,5 @@
 /**
- * Moves a call's media. The rest of the client only knows `CallTransport`; this one goes through Cloudflare's SFU, with
+ * Moves a call's voices. (For its video, see videoTransport.ts.) The rest of the client only knows `CallTransport`; this one goes through Cloudflare's SFU, with
  * our server making every request to it (see shared/calls.ts for the messages).
  *
  * One connection sends, another receives, each only while there's something to send or receive. A connection that
@@ -18,6 +18,8 @@ export interface CallTransport {
   resume(p: { publishing: boolean; fresh: boolean }): void;
   /** Cloudflare gets no sound from our microphone, so the server closed it: send it anew. */
   resend(): void;
+  /** Send it over a new connection, though all is well with this one. */
+  replace(): void;
   /** Servers for finding a way through from now on; the ones before stop working soon. */
   renew(ice: IceServer[]): void;
   close(): void;
@@ -32,6 +34,8 @@ export interface TransportEvents {
   onTrouble: (text: string | null) => void;
   /** The server says we may not do this (any more). */
   onRefused: (reason: string) => void;
+  /** Much of the sound gets lost on the way, or (false) hasn't for a while. */
+  onStrain?: (on: boolean) => void;
 }
 
 /** Ask the server something. Resolves with `reason: 'timeout'` if there's no reply. */
@@ -51,6 +55,11 @@ const BUSY = 'You’ve turned your microphone on and off too often. It’ll be b
 /** Waits before sending a microphone again that didn't arrive, until it has been fine for a while. */
 const resendDelay = (times: number) => Math.min(60_000, 2000 * 2 ** times);
 const FINE_MS = 2 * 60_000;
+/** Losing this share of the sound, twice in a row, is a strain; and after so many looks without, it's over. */
+const STRAIN = 0.08;
+const CALM_LOOKS = 6;
+/** Too few packets to judge by. */
+const LOSS_MIN = 50;
 
 /** Opus for talk: mono, up to 32 kbit/s, next to nothing during silence. Goes into the answer, which the sender obeys. */
 export function tuneVoice(sdp: string): string {
@@ -68,7 +77,7 @@ export function tuneVoice(sdp: string): string {
 }
 
 /** Wait until our side's addresses are known, but not for ones that take forever. Without media, there are none. */
-function gathered(pc: RTCPeerConnection): Promise<void> {
+export function gathered(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === 'complete' || !/^m=/m.test(pc.localDescription!.sdp)) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, GATHER_MS);
@@ -81,7 +90,7 @@ function gathered(pc: RTCPeerConnection): Promise<void> {
 }
 
 /** A request that failed: `reason` as in CallRefusal, 'timeout', or 'blocked' when the media can't get through. */
-class Failed extends Error {
+export class Failed extends Error {
   constructor(
     readonly reason: string | undefined,
     readonly text: string,
@@ -91,7 +100,7 @@ class Failed extends Error {
 }
 
 /** What sending and receiving have in common: keep at it until the wish is met, one step at a time, and start over when it breaks. */
-abstract class Half {
+export abstract class Half {
   protected pc: RTCPeerConnection | null = null;
   private running = false;
   private again = false;
@@ -111,6 +120,8 @@ abstract class Half {
   protected abstract step(): Promise<boolean>;
   protected abstract dropped(): void;
   protected readonly keepWhenBusy: boolean = false;
+  protected readonly busyText: string = BUSY;
+  private counted = { got: 0, lost: 0 };
 
   /** Something changed: look at what's needed. */
   async update() {
@@ -147,14 +158,14 @@ abstract class Half {
     if (reason === 'busy' && this.keepWhenBusy) return;
     this.drop();
     // "replaced" is part of normal life: a host muted us, or the server wants a new connection.
-    if (reason === 'account' || reason === 'gone' || reason === 'off' || reason === 'guests') this.events.onRefused(reason);
+    if (reason === 'account' || reason === 'gone' || reason === 'off' || reason === 'guests' || reason === 'cameras') this.events.onRefused(reason);
     else if (reason !== 'replaced' && !this.paused) this.trouble(this, text);
   }
 
   protected async request<T>(event: string, payload: object): Promise<T> {
     const pc = this.pc;
     const r = await this.ask<T>(event, payload);
-    if (!r.ok) throw new Failed(r.reason, r.reason === 'busy' ? BUSY : r.reason === 'timeout' ? NO_REPLY : `${r.error} Still trying…`);
+    if (!r.ok) throw new Failed(r.reason, r.reason === 'busy' ? this.busyText : r.reason === 'timeout' ? NO_REPLY : `${r.error} Still trying…`);
     // Dropped while we were waiting: what came back is about a connection that's gone.
     if (this.pc !== pc) throw new Failed('replaced', '');
     return r as T;
@@ -194,6 +205,23 @@ abstract class Half {
       pc.addEventListener('connectionstatechange', check);
       check();
     });
+  }
+
+  /** The share of packets that got lost since the last look, or null if there's too little to go by. */
+  async loss(): Promise<number | null> {
+    const pc = this.pc;
+    if (pc?.connectionState !== 'connected') return null;
+    let [got, lost] = [0, 0];
+    let sent: number | null = null;
+    for (const s of (await pc.getStats()).values()) {
+      if (s.type === 'inbound-rtp') [got, lost] = [got + s.packetsReceived, lost + s.packetsLost];
+      // Of what we send, the other side keeps count.
+      if (s.type === 'remote-inbound-rtp') sent = s.fractionLost ?? null;
+    }
+    const before = this.counted;
+    this.counted = { got, lost };
+    const all = got - before.got + lost - before.lost;
+    return sent ?? (all >= LOSS_MIN ? (lost - before.lost) / all : null);
   }
 
   /** Throw the connection away. */
@@ -361,6 +389,18 @@ export class SfuTransport implements CallTransport {
     };
     this.out = new Sending(ice, ask, events, trouble);
     this.in = new Receiving(ice, ask, events, trouble);
+    let [bad, calm] = [0, 0];
+    const strain = async () => {
+      const losses = await Promise.all([this.out.loss(), this.in.loss()]);
+      if (losses.some((l) => l !== null && l > STRAIN)) {
+        calm = 0;
+        if (++bad === 2) events.onStrain?.(true);
+      } else if (bad >= 2) {
+        if (++calm < CALM_LOOKS) return;
+        bad = 0;
+        events.onStrain?.(false);
+      } else bad = 0;
+    };
     let last = performance.now();
     this.timer = setInterval(() => {
       const now = performance.now();
@@ -368,6 +408,7 @@ export class SfuTransport implements CallTransport {
       if (now - last > STALLED_MS + WATCH_MS && this.out.live) this.out.restart();
       else void this.out.watch().catch(() => {});
       last = now;
+      void strain().catch(() => {});
     }, WATCH_MS);
   }
 
@@ -397,6 +438,10 @@ export class SfuTransport implements CallTransport {
 
   resend() {
     if (this.out.track) this.out.resend();
+  }
+
+  replace() {
+    if (this.out.live) this.out.restart();
   }
 
   renew(ice: IceServer[]) {

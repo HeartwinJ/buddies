@@ -7,7 +7,7 @@ const PORT = Number(process.env.E2E_PORT ?? 3250);
 
 /**
  * One server without accounts (the default, used by every spec that doesn't say otherwise), one with them, and one with
- * voice calls too, whose requests to Cloudflare go to a fake SFU on this machine.
+ * calls too, whose requests to Cloudflare go to a fake SFU on this machine.
  */
 const server = (port: number, env: Record<string, string>, node = '') => ({
   command: `node ${node} server/dist/index.js`,
@@ -37,6 +37,6 @@ export default defineConfig({
     server(PORT, { DATA_DIR: 'data-e2e', ADMIN_PASSWORD: '' }),
     server(PORT + 1, { DATA_DIR: 'data-e2e/accounts', ...owner }),
     { command: 'node --import tsx e2e/sfu/server.ts', url: `${FAKE_SFU.url}/state`, env: { PORT: String(PORT + 3), IDLE_MS: '5000' }, reuseExistingServer: false, timeout: 30_000 },
-    server(PORT + 2, { DATA_DIR: 'data-e2e/calls', ...owner, ...FAKE_SFU.env }, '--import ./e2e/sfu/redirect.mjs'),
+    server(PORT + 2, { DATA_DIR: 'data-e2e/calls', TRUST_PROXY: '1', ...owner, ...FAKE_SFU.env }, '--import ./e2e/sfu/redirect.mjs'),
   ],
 });

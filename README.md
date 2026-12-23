@@ -1,6 +1,6 @@
 # Buddies
 
-Little multiplayer games for friends, self-hosted. No sign-up needed: create a room, share the link, pick a game, play. [Accounts](#accounts) and [voice calls](#voice-calls) are optional, and off unless you turn them on. It works on laptops and phones.
+Little multiplayer games for friends, self-hosted. No sign-up needed: create a room, share the link, pick a game, play. [Accounts](#accounts) and [calls](#calls) with voice and video are optional, and off unless you turn them on. It works on laptops and phones.
 
 ![A room lobby with four players, picking a game](docs/lobby.png)
 
@@ -26,7 +26,7 @@ Whoever creates a room is its host, and can make others co-hosts from the ⋯ me
 |---|---|---|
 | Pick, set up, start and end games, and use the host's controls inside them | ✓ | ✓ |
 | Remove people, block them, or mute their chat | everyone | members only |
-| Mute people in the call, or remove them from it | everyone | members only |
+| Mute people in the call, turn their camera off, or remove them from it | everyone | members only |
 | Room settings: lock the room, limit chat to hosts, calls and guest listening on or off, unblock people, close the room | ✓ | ✓ |
 | Add or remove co-hosts, hand the room to a new host | ✓ | |
 
@@ -39,7 +39,7 @@ Whoever creates a room is its host, and can make others co-hosts from the ⋯ me
 
 ## Accounts
 
-Guests can do everything: create rooms, join and play. An account only adds a sign-in that is the same on all your devices, and lets a block follow the person. Being signed in doesn't show to other players, except that only people with an account can talk in [calls](#voice-calls).
+Guests can do everything: create rooms, join and play. An account only adds a sign-in that is the same on all your devices, and lets a block follow the person. Being signed in doesn't show to other players, except that only people with an account can talk and use cameras in [calls](#calls).
 
 Accounts are off until you set `ADMIN_PASSWORD`. Then:
 
@@ -54,30 +54,49 @@ Accounts, the hashes of passwords and links, and the activity log are in `accoun
 
 Trouble with that file never stops a game. If it can't be read while the server is running, everyone counts as a guest until it can. If it can't be opened at startup, the server says why and stops; clear `ADMIN_PASSWORD` to run without accounts meanwhile.
 
-## Voice calls
+## Calls
 
-Rooms can have a voice call next to the game, for up to 15 people. Calls are off until the server has [accounts](#accounts) and the keys of a [Cloudflare Realtime SFU](https://developers.cloudflare.com/realtime/sfu/) app. Without them there's no trace of calls, and everything else works the same.
+Rooms can have a call next to the game, for up to 15 people with up to 6 cameras. Calls are off until the server has [accounts](#accounts) and the keys of a [Cloudflare Realtime SFU](https://developers.cloudflare.com/realtime/sfu/) app. Without them there's no trace of calls, and everything else works the same.
 
-- **People with an account** can talk. **Guests** can listen, unless a host turns that off. Signing in during a call lets you talk without leaving it.
-- Nobody is in a call without joining it. Before you join, you can pick and test your microphone, and choose to join muted.
+- **People with an account** can talk, turn their camera on and see the others'. **Guests** can listen, unless a host turns that off, and never get any video. Signing in during a call lets you do the rest without leaving it.
+- Nobody is in a call without joining it. Before you join, you can pick and test your microphone, and choose to join muted. There's a camera preview too.
 - **M** mutes and unmutes. With **push to talk** on, hold **T** or the microphone button instead.
-- **Hosts and co-hosts** can mute someone, mute everyone, remove someone from the call, and turn calls or guest listening off in Room settings. They can't unmute anyone. Muting and removing cut the sound off at Cloudflare, so they don't depend on the other person's browser.
+- **Your camera** is off until you turn it on (**V**, or the button), and off again after a reload, a longer drop or sleep. When all 6 places are taken, the button says so until one frees up. Your own picture is mirrored for you only.
+- Cameras are in the side panel, or in a slim rail when that's collapsed; on phones, in a tray that opens below the call bar and pushes the game down. The lobby has a large grid. There's no video in full screen. Video never covers a game.
+- **Hosts and co-hosts** can mute someone, mute everyone, turn someone's camera off, remove someone from the call, and turn calls or guest listening off in Room settings. They can't unmute anyone or turn a camera on. All of these cut the sound or the picture off at Cloudflare, so they don't depend on the other person's browser.
 - After a reload or a short drop you're back in the call by yourself, as muted as before. Joining in a second tab moves the call there.
-- Without a connection to the server for more than 20 seconds (or after the computer slept), you're out of the call and your microphone is off. Join again when you want to.
+- Without a connection to the server for more than 20 seconds (or after the computer slept), you're out of the call and your microphone and camera are off. Join again when you want to.
 
 To turn calls on:
 
 1. In the Cloudflare dashboard, go to **Realtime → Serverless SFU**, create an app, and copy its App ID and App Secret.
 2. Put them in `.env` as `CF_SFU_APP_ID` and `CF_SFU_APP_SECRET`, next to `ADMIN_PASSWORD`.
 3. Optional: **Realtime → TURN Server**, create a key, and set its ID and secret as `CF_TURN_KEY_ID` and `CF_TURN_API_TOKEN`. This helps people on networks that block direct connections.
-4. Check the keys with `npm run check:calls` (needs `npm install`, and `npx playwright install chromium` once). It reads `.env` itself, makes a short test call with a test tone on your Cloudflare app, and prints what worked. It never prints the keys.
+4. Check the keys with `npm run check:calls` (needs `npm install`, and `npx playwright install chromium` once). It reads `.env` itself, makes a short test call with a test tone and a test picture on your Cloudflare app (a few MB), and prints what worked. It never prints the keys.
 5. Restart the server. It logs whether calls are on as it starts.
 
 Stopping the server ends calls at Cloudflare first, which normally takes a moment and 6 seconds at most. If that isn't enough (someone was just connecting, or Cloudflare has trouble), browsers end the call themselves within 20 seconds.
 
-Browsers only allow the microphone over HTTPS or on `localhost`. The bundled Cloudflare Tunnel has HTTPS; a plain `http://` address on your LAN only lets people listen.
+Browsers only allow the microphone and camera over HTTPS or on `localhost`. The bundled Cloudflare Tunnel has HTTPS; a plain `http://` address on your LAN only lets people listen.
 
-The sound goes through Cloudflare, which bills by the amount sent to listeners beyond its free allowance ([pricing](https://developers.cloudflare.com/realtime/sfu/pricing/)). Names, room codes and accounts are never sent there. Calls aren't recorded.
+### What calls cost
+
+Sound and video go through Cloudflare, which bills by the amount it sends to people beyond a free allowance: $0.05 per GB after the first 1,000 GB a month, at the time of writing ([pricing](https://developers.cloudflare.com/realtime/sfu/pricing/)). What people send to Cloudflare is free.
+
+Every camera is sent in two qualities, 640×360 (at most 600 kbit/s) and 320×180 (at most 150 kbit/s), and people only get the ones on their screen, in the quality their tile needs. Hidden or scrolled-away tiles, a collapsed call section, full screen, a closed phone tray and tabs in the background get none. When someone's network is too slow, voices come first: their video goes down to the small quality. A large picture that arrives badly also becomes small by itself, and is tried again later.
+
+With sound at no more than 32 kbit/s per person talking, the large quality at its limit, and the small one at 250 kbit/s. That's what a viewer has been measured to receive in the app: the picture itself stays under its limit, but the sender's browser adds padding, which Cloudflare passes on. It can also be less (about 160 in another test), so this is the careful estimate:
+
+| | All in the small quality | All in the large quality |
+|---|---|---|
+| 2 people, both with a camera | 0.25 GB per hour | 0.57 GB per hour |
+| 15 people, 6 cameras, everyone watching all of them | 9.5 GB per hour + sound | 22.7 GB per hour + sound |
+
+Which one it is depends on the tile and the screen: next to a game it's mostly the small one, though on a very sharp screen one or two cameras there get the large one. Network overhead adds a little. Sound for 15 people is at most 3 GB per hour, if everyone has a microphone on and talks all the time.
+
+These limits are kept by the browser that sends. Someone with an account who tampers with theirs could send more, and Cloudflare would pass it on at your cost, so invite people you trust. An older browser that can't make two qualities sends one, in between them (at most 300 kbit/s), to everyone. Guests can't send anything.
+
+Names, room codes and accounts are never sent to Cloudflare. Calls aren't recorded.
 
 ## How it works
 
@@ -91,13 +110,13 @@ Client ──socket.io──▶ RoomManager ──▶ Room { code, players, host
 
 - **The server is authoritative.** Clients send intents. The server checks them against the game's rules module and sends each player only what they're allowed to see (`view`), so hidden hands and roles stay hidden.
 - **Identity** is a random secret token plus a nickname in `localStorage`. A player's public id is a hash of their token. An account, if someone has one, sits beside that: it belongs to the session cookie and the socket, never to the seat, and other players aren't told about it. `Accounts.accountOf(socket)` in `server/src/accounts/` says which enabled account a live connection is signed in to.
-- **Voice calls** (`server/src/calls/`): browsers send and receive sound through Cloudflare's SFU, but only our server talks to its API and holds the secret. The server decides who may publish and whose sound each person gets, and closes tracks when someone is muted, removed or gone. Clients never name a Cloudflare session or track. Calls live in memory; the room's call settings are saved with the room.
+- **Calls** (`server/src/calls/`): browsers send and receive sound and video through Cloudflare's SFU, but only our server talks to its API and holds the secret. The server decides who may publish and whose sound and video each person gets, and closes tracks when someone is muted, removed or gone. Video has connections of its own, so trouble there doesn't touch the voices. Clients never name a Cloudflare session or track. Calls live in memory; the room's call settings are saved with the room.
 - **Roles** are one host plus any number of co-hosts, checked on the server (`shared/roles.ts`). See [Running a room](#running-a-room).
 - **Rooms** live in memory. Disconnected players keep their seat for 60 s in the lobby and 5 min during a game. Empty rooms expire after 30 min. Long-running games such as Jigsaw are saved to disk, with the room's roles, blocks and settings, and survive restarts.
 
 ```
 shared/   protocol types, room roles, the GameModule interface and every game's rules (imported by both sides)
-server/   Express + Socket.IO: rooms, sockets, accounts (SQLite), voice calls, image fetch/upload, snapshots
+server/   Express + Socket.IO: rooms, sockets, accounts (SQLite), calls, image fetch/upload, snapshots
 client/   React 19 + Vite + Mantine: home, lobby, game components
 e2e/      Playwright browser tests, and a stand-in for Cloudflare's SFU (e2e/sfu/)
 scripts/  integration tests, the check for call keys, and screenshot helpers
@@ -117,7 +136,7 @@ npm run build
 npm run test:integration # socket smoke test + jigsaw test against the built server
 npm run e2e              # Playwright browser tests (desktop + phone) against the built server
 npm test                 # unit + integration
-npm run check:calls      # check your Cloudflare keys for voice calls (makes a real, short call)
+npm run check:calls      # check your Cloudflare keys for calls (makes a real, short call)
 ```
 
 Only Docker Compose and `check:calls` read `.env` by themselves. To run the app itself with the values in it, load them into the shell first:
@@ -127,7 +146,7 @@ set -a; . ./.env; set +a
 npm run dev              # or npm start
 ```
 
-(A value with a `$`, a `#` or a space in it needs 'single quotes' in `.env`.) The tests never use `.env` or contact Cloudflare: calls are tested against a stand-in that follows its documented API and passes real sound between the test browsers.
+(A value with a `$`, a `#` or a space in it needs 'single quotes' in `.env`.) The tests never use `.env` or contact Cloudflare: calls are tested against a stand-in that follows its documented API and passes real sound and video between the test browsers.
 
 Unit tests sit next to the code (`*.test.ts(x)`). Browser tests live in `e2e/`. CI (GitHub Actions) runs on every push to `main` and on every pull request. It runs the typecheck, the unit tests with coverage (minimum 98% of lines, statements and functions, and 96% of branches), the build and integration tests, the Playwright suite, and a Docker build with a container smoke test.
 
@@ -143,7 +162,7 @@ Unit tests sit next to the code (`*.test.ts(x)`). Browser tests live in `e2e/`. 
 | `ADMIN_USERNAME` | `admin` | The owner's username |
 | `SESSION_SECRET` | made for you | Signs session cookies (16+ characters, better `openssl rand -hex 32`). If empty, a random one is kept in `DATA_DIR/session-secret`, readable only by the server's user. Changing it signs everyone out |
 | `ACTIVITY_DAYS` | `365` | How long the activity log is kept (0 = no age limit). Either way it holds the newest 2,000 entries of each kind, so sign-ins can't push out admin actions |
-| `CF_SFU_APP_ID`, `CF_SFU_APP_SECRET` | empty | The Cloudflare Realtime SFU app for [voice calls](#voice-calls). Without both, or without accounts, there are no calls |
+| `CF_SFU_APP_ID`, `CF_SFU_APP_SECRET` | empty | The Cloudflare Realtime SFU app for [calls](#calls). Without both, or without accounts, there are no calls |
 | `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | empty | A Cloudflare TURN key, so calls also work on networks that block direct connections |
 | `TRUST_PROXY` | none | Which proxies may say who the visitor is (`X-Forwarded-For`, `X-Forwarded-Proto`): a number of hops, or addresses as in [Express](https://expressjs.com/en/guide/behind-proxies.html). `docker-compose.yml` sets `uniquelocal` for cloudflared |
 
@@ -173,7 +192,7 @@ The app is dark-only: near-black layered surfaces with one copper accent. The sh
 
 1. In Cloudflare Zero Trust, create a tunnel and copy its token.
 2. Add a public hostname for the tunnel pointing to `http://app:3000`.
-3. `cp .env.example .env` and paste the token. For [accounts](#accounts), also set `ADMIN_PASSWORD`; for [voice calls](#voice-calls), the Cloudflare keys too.
+3. `cp .env.example .env` and paste the token. For [accounts](#accounts), also set `ADMIN_PASSWORD`; for [calls](#calls), the Cloudflare keys too.
 4. `docker compose up -d --build`
 
 Jigsaw images, saved rooms and accounts are stored in the `buddies-data` Docker volume. To serve the app on your LAN without a tunnel, uncomment the `ports` block in `docker-compose.yml`. Or run the image on its own: `docker build -t buddies . && docker run -p 3000:3000 buddies`.

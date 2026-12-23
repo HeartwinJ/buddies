@@ -688,6 +688,27 @@ describe('when the database fails', () => {
     expect(changed).toHaveBeenCalledExactlyOnceWith(socket, null);
   });
 
+  it('a session that runs out ends within seconds, also for a page that’s away', async () => {
+    const [b, o] = [await member(), await owner()];
+    const [page, away] = [await b.open(), await b.open()];
+    const gone = io.sockets.sockets.get(away.s.id!)!;
+    away.s.disconnect();
+    await until(() => !io.sockets.sockets.has(gone.id));
+    accounts.awaySockets = () => [gone];
+    const changed = vi.spyOn(accounts, 'onSocketAccount');
+    const recheck = vi.spyOn(accounts, 'recheck');
+    clock += 29 * DAY;
+    accounts.expire();
+    expect(recheck).not.toHaveBeenCalled();
+    clock += DAY;
+    accounts.expire();
+    expect(changed.mock.calls.map(([, account]) => account)).toEqual([null, null]);
+    await until(() => page.changed);
+    accounts.expire();
+    expect(recheck).toHaveBeenCalledOnce();
+    void o;
+  });
+
   it('when only writing fails (a full disk, a lock), signing in still works', async () => {
     const b = await member();
     const db = breakDb(/^(INSERT|UPDATE|DELETE)/);

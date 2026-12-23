@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
-const t = vi.hoisted(() => ({ all: [] as any[], toast: vi.fn() }));
+const t = vi.hoisted(() => ({ all: [] as any[], videos: [] as any[], toast: vi.fn() }));
 vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetModule);
 vi.mock('../ui.ts', () => ({ toast: t.toast }));
 vi.mock('./transport.ts', () => ({
@@ -13,6 +13,7 @@ vi.mock('./transport.ts', () => ({
     resume = vi.fn();
     close = vi.fn();
     resend = vi.fn();
+    replace = vi.fn();
     renew = vi.fn();
     constructor(
       readonly ice: unknown,
@@ -24,14 +25,35 @@ vi.mock('./transport.ts', () => ({
   },
 }));
 
+vi.mock('./videoTransport.ts', () => ({
+  VideoTransport: class {
+    send = vi.fn();
+    receive = vi.fn();
+    save = vi.fn();
+    replace = vi.fn();
+    pause = vi.fn();
+    resume = vi.fn();
+    close = vi.fn();
+    renew = vi.fn();
+    constructor(
+      readonly ice: unknown,
+      readonly ask: unknown,
+      readonly events: any,
+    ) {
+      t.videos.push(this);
+    }
+  },
+}));
+
 import { JOINED, answers, asked, hello, member, requests, resetCall, said, stubPlayback, tell, view } from '../test/fakeCall.ts';
-import { FakeAudioContext, domError, media, stubRtc, type FakeTrack } from '../test/fakeRtc.ts';
+import { FakeAudioContext, FakeView, domError, media, stubRtc, track, type FakeTrack } from '../test/fakeRtc.ts';
 
 // The store looks for microphones as it loads.
 stubRtc();
 // Its timers belong to the page, not to a test: run them by hand.
 const timers = vi.spyOn(globalThis, 'setInterval').mockImplementation(() => 0 as any);
 const store = await import('./store.ts');
+const { addTile, coverTiles, usePicture } = await import('./tiles.ts');
 const onTick = timers.mock.calls.find(([, ms]) => ms === 1000)![0] as () => void;
 timers.mockRestore();
 /** Seconds go by with the page awake; or, all at once, with the computer asleep. */
@@ -47,6 +69,7 @@ const now = () => renderHook(() => store.useCall()).result.current;
 const members = () => renderHook(() => store.useMembers()).result.current;
 const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 const transport = () => t.all.at(-1);
+const video = () => t.videos.at(-1);
 const sent = (): FakeTrack | null => transport().send.mock.calls.at(-1)?.[0];
 const reloaded = (type = 'reload') => vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type }] as any);
 /** What the browser would find in this tab's storage after a reload. */
@@ -702,4 +725,504 @@ describe('hosts', () => {
     await store.muteAll();
     expect(t.toast).toHaveBeenCalledWith('Server did not respond');
   });
+});
+
+describe('your camera', () => {
+  const picture = (id: string) => renderHook(() => usePicture(id)).result.current;
+  const cameras = () => [...renderHook(() => store.useCameras()).result.current];
+  const filmed = (): [FakeTrack | null, number] => video().send.mock.calls.at(-1);
+  const toggle = async () => {
+    act(() => store.toggleCamera());
+    await tick();
+  };
+  const onAir = (cam = 5) => view([member('p1', { cam }), member('p2')]);
+
+  it('is off until you turn it on, and off means off', async () => {
+    await talking();
+    expect(media.getUserMedia).toHaveBeenCalledTimes(1);
+    expect(video().send).not.toHaveBeenCalled();
+    act(() => store.toggleCamera());
+    expect(now().camera).toBe('opening');
+    await tick();
+    expect(media.getUserMedia).toHaveBeenLastCalledWith({ video: expect.objectContaining({ facingMode: 'user' }) });
+    const [cam] = filmed();
+    expect(now()).toMatchObject({ camera: 'on', camId: 'cam', camAway: false, cams: [{ label: 'Front camera' }, { label: 'Camera 2' }] });
+    expect(cameras()).toEqual(['p1']);
+    expect(picture('p1')).toBe(cam);
+    expect(store.isOnAir(now())).toBe(false);
+    act(() => video().events.onSending(true));
+    await tell('call:state', onAir());
+    expect(store.isOnAir(now())).toBe(true);
+
+    await toggle();
+    expect(cam!.stopped).toBe(true);
+    expect(filmed()[0]).toBeNull();
+    expect(said('call:cam-unpublish')).toHaveLength(1);
+    expect(now()).toMatchObject({ camera: 'off', filming: false });
+    expect(picture('p1')).toBeNull();
+    // The microphone has nothing to do with it.
+    expect(sent()!.stopped).toBe(false);
+  });
+
+  it('can be turned off while it’s still starting', async () => {
+    await talking();
+    let grant = () => {};
+    const late = track('cam');
+    media.getUserMedia.mockImplementationOnce(() => new Promise((r) => (grant = () => r({ getVideoTracks: () => [late] }))));
+    act(() => store.toggleCamera());
+    await toggle();
+    grant();
+    await tick();
+    expect(late.stopped).toBe(true);
+    expect(now().camera).toBe('off');
+    media.getUserMedia.mockImplementationOnce(() => new Promise((_, no) => (grant = () => no(domError('NotAllowedError')))));
+    act(() => store.toggleCamera());
+    await toggle();
+    grant();
+    await tick();
+    expect(now().camTrouble).toBeNull();
+  });
+
+  it('previewed in the panel, it comes along; closing the panel turns it off', async () => {
+    await hello({ view: view([member('p2')]) });
+    act(() => store.toggleCamera());
+    expect(now().camera).toBe('off');
+    act(() => store.startJoining());
+    await tick();
+    expect(now().camera).toBe('off');
+    await toggle();
+    const first = picture('p1') as unknown as FakeTrack;
+    act(() => store.closePanel());
+    expect(first.stopped).toBe(true);
+    act(() => store.startJoining());
+    await tick();
+    expect(now().camera).toBe('off');
+    await toggle();
+    expect(cameras()).toEqual([]);
+    answers['call:join'] = { ...JOINED, offs: 3 };
+    await act(() => store.joinFromPanel(true));
+    expect(filmed()).toEqual([picture('p1'), 3]);
+    act(() => store.leaveCall());
+    expect(now().camera).toBe('off');
+    expect(video().close).toHaveBeenCalled();
+    expect(said('call:cam-unpublish')).toHaveLength(0);
+  });
+
+  it('isn’t remembered as on; which one is', async () => {
+    await talking();
+    await toggle();
+    act(() => store.pickCamera('back'));
+    // The old one stays in sight meanwhile, and only one is open at a time.
+    expect(filmed()[0]!.stopped).toBe(true);
+    await tick();
+    expect(media.getUserMedia).toHaveBeenLastCalledWith({ video: expect.objectContaining({ deviceId: { exact: 'back' } }) });
+    expect(filmed()[0]!.id).toBe('back');
+    expect(localStorage.getItem('buddies.call.cam')).toBe('back');
+    expect(JSON.stringify([...Object.values({ ...sessionStorage }), ...Object.values({ ...localStorage })])).not.toMatch(/camera|filming/);
+    await toggle();
+    act(() => store.pickCamera('cam'));
+    await tick();
+    expect(now()).toMatchObject({ camera: 'off', camId: 'cam' });
+    act(() => store.leftRoom());
+    reloaded();
+    mark();
+    await hello();
+    await tick();
+    expect(now()).toMatchObject({ phase: 'in', camera: 'off' });
+    expect(video().send).not.toHaveBeenCalled();
+  });
+
+  it('there’s a word about trouble, and the call goes on', async () => {
+    await talking();
+    media.getUserMedia.mockRejectedValueOnce(domError('NotReadableError'));
+    await toggle();
+    expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(/^The camera is busy/));
+    expect(now()).toMatchObject({ camera: 'off', camTrouble: 'busy', phase: 'in', talks: true });
+    // The panel shows it itself.
+    t.toast.mockClear();
+    await act(() => store.openPanel());
+    expect(now().camTrouble).toBeNull();
+    media.getUserMedia.mockRejectedValueOnce(domError('NotAllowedError'));
+    await toggle();
+    expect(now().camTrouble).toBe('blocked');
+    expect(t.toast).not.toHaveBeenCalled();
+    // Unplugged.
+    await toggle();
+    act(() => void filmed()[0]!.dispatchEvent(new Event('ended')));
+    expect(now().camera).toBe('off');
+    expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(/disconnected/), 'info');
+    expect(sent()!.stopped).toBe(false);
+  });
+
+  it('waits for a place', async () => {
+    await talking();
+    await tell('call:state', view([member('p1'), member('p2')], { cameras: 6 }));
+    expect(store.camerasFull(now())).toBe(true);
+    await toggle();
+    expect(now().camera).toBe('off');
+    await tell('call:state', view([member('p1'), member('p2')], { cameras: 5 }));
+    await toggle();
+    // Someone else was quicker.
+    act(() => video().events.onRefused('cameras'));
+    expect(now().camera).toBe('off');
+    expect(t.toast).toHaveBeenLastCalledWith('6 cameras are already on, so yours is off', 'info');
+    act(() => video().events.onRefused('account'));
+  });
+
+  it('a host turns it off, and later attempts say that we know', async () => {
+    await talking();
+    await toggle();
+    await tell('call:cam-off', { by: 'host', offs: 1 });
+    expect(now().camera).toBe('off');
+    expect(t.toast).toHaveBeenLastCalledWith('A host turned your camera off. You can turn it on again.', 'info');
+    await toggle();
+    expect(filmed()[1]).toBe(1);
+    await tell('call:cam-off', { by: 'trouble', offs: 2 });
+    expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(/didn’t get through/), 'info');
+    act(() => store.leaveCall());
+    t.toast.mockClear();
+    await tell('call:cam-off', { by: 'host', offs: 3 });
+    expect(t.toast).not.toHaveBeenCalled();
+  });
+
+  it('is given up when it can’t connect or stands still', async () => {
+    await talking();
+    for (const [why, text] of [['lost', /couldn’t connect/], ['still', /stood still/]] as const) {
+      await toggle();
+      act(() => video().events.onGaveUp(why));
+      expect(now().camera).toBe('off');
+      expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(text), 'info');
+    }
+  });
+
+  it('survives a short drop only if the server kept it', async () => {
+    await talking();
+    await toggle();
+    const drop = () => tell('disconnect');
+    await drop();
+    expect(video().pause).toHaveBeenCalled();
+    answers['call:join'] = { ...JOINED, resumed: true, publishing: true, camera: true, filming: true };
+    await hello({ view: onAir() });
+    expect(now().camera).toBe('on');
+    expect(video().resume).toHaveBeenLastCalledWith({ publishing: true, fresh: false });
+
+    await drop();
+    answers['call:join'] = { ...JOINED, resumed: true, publishing: true, offs: 1 };
+    await hello({ view: onAir() });
+    expect(now().camera).toBe('off');
+    expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(/^A host turned/), 'info');
+
+    await toggle();
+    await drop();
+    answers['call:join'] = { ...JOINED, offs: 1 };
+    await hello({ view: onAir() });
+    expect(now().camera).toBe('off');
+    expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(/^The connection was lost/), 'info');
+
+    // Turned off without a connection: the server hears of it later.
+    const before = said('call:cam-unpublish').length;
+    await drop();
+    answers['call:join'] = { ...JOINED, resumed: true, camera: true, filming: true, offs: 1 };
+    await hello({ view: onAir() });
+    expect(said('call:cam-unpublish')).toHaveLength(before + 1);
+    // An answer from Cloudflare's side that we're not in the call any more.
+    requests.length = 0;
+    act(() => video().events.onRefused('gone'));
+    await tick();
+    expect(asked('call:join')).toBeDefined();
+  });
+
+  it('goes with the account', async () => {
+    await talking();
+    await toggle();
+    const [cam] = filmed();
+    await tell('call:can-talk', false);
+    expect(cam!.stopped).toBe(true);
+    expect(cameras()).toEqual([]);
+    await toggle();
+    expect(now().camera).toBe('off');
+  });
+
+  it('makes room for the voices, and says when video has trouble, once', async () => {
+    await talking();
+    act(() => transport().events.onStrain(true));
+    expect(video().save).toHaveBeenLastCalledWith(true);
+    for (const text of ['x', 'y', null, 'z']) act(() => video().events.onTrouble(text));
+    expect(t.toast.mock.calls.filter(([m]) => /^Video has trouble/.test(m))).toHaveLength(2);
+    expect(now().trouble).toBeNull();
+    act(() => transport().events.onTrouble('No network'));
+    t.toast.mockClear();
+    for (const text of [null, 'x']) act(() => video().events.onTrouble(text));
+    expect(t.toast).not.toHaveBeenCalled();
+  });
+
+  it('a host turns off someone else’s', async () => {
+    await talking();
+    answers['call:moderate'] = { ok: false, error: 'Their camera is off already' };
+    await act(() => store.turnCameraOff('p2'));
+    expect(asked('call:moderate')).toMatchObject({ playerId: 'p2', action: 'camera' });
+    expect(t.toast).toHaveBeenLastCalledWith('Their camera is off already');
+  });
+});
+
+describe('the others’ cameras', () => {
+  const wanted = () => Object.fromEntries(video().receive.mock.calls.at(-1)[0]);
+  const tile = (id: string) => {
+    const el = document.createElement('div');
+    let gone!: () => void;
+    act(() => void (gone = addTile(el, id)));
+    return { el, gone: () => act(gone) };
+  };
+  const two = () => view([member('p1'), member('p2', { cam: 7 }), member('p3', { cam: 8 }), member('p4')]);
+
+  it('are received while a tile shows them', async () => {
+    await talking();
+    await tell('call:state', two());
+    expect(wanted()).toEqual({});
+    const [a, b, me] = [tile('p2'), tile('p3'), tile('p1')];
+    tile('p4').gone();
+    expect(wanted()).toEqual({ 7: { id: 'p2', high: false }, 8: { id: 'p3', high: false } });
+    // Scrolled out of view, after a moment.
+    act(() => FakeView.scroll(b.el, false));
+    expect(wanted()).toHaveProperty('8');
+    await tick(1500);
+    expect(wanted()).toEqual({ 7: { id: 'p2', high: false } });
+    act(() => FakeView.scroll(b.el, true));
+    expect(wanted()).toHaveProperty('8');
+    // The layout changes: one tile goes and another comes, and nothing is asked anew.
+    b.gone();
+    const b2 = tile('p3');
+    await tick(1500);
+    expect(wanted()).toHaveProperty('8');
+    // Someone turned theirs off.
+    await tell('call:state', view([member('p1'), member('p2', { cam: 7 }), member('p3')]));
+    expect(wanted()).toEqual({ 7: { id: 'p2', high: false } });
+    await tell('call:state', two());
+    act(() => coverTiles(true));
+    await tick(1500);
+    expect(wanted()).toEqual({});
+    act(() => coverTiles(false));
+    expect(Object.keys(wanted())).toHaveLength(2);
+    await tell('call:can-talk', false);
+    expect(wanted()).toEqual({});
+    await tell('call:can-talk', true);
+    expect(Object.keys(wanted())).toHaveLength(2);
+    act(() => store.leaveCall());
+    for (const x of [a, b2, me]) x.gone();
+    expect(FakeView.all.size).toBe(0);
+  });
+
+  it('not in the background', async () => {
+    await talking();
+    await tell('call:state', two());
+    const a = tile('p2');
+    const hide = (hidden: boolean) => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    };
+    hide(true);
+    // Back within a moment: nothing happened.
+    await tick(1000);
+    expect(wanted()).toHaveProperty('7');
+    await tick(500);
+    expect(wanted()).toEqual({});
+    hide(false);
+    expect(wanted()).toHaveProperty('7');
+    a.gone();
+  });
+});
+
+describe('microphone and camera are never left open', () => {
+  const opened: FakeTrack[] = [];
+  const live = () => opened.filter((t) => !t.stopped).map((t) => t.id);
+  beforeEach(() => {
+    opened.length = 0;
+    media.getUserMedia.mockImplementation(async (c: any) => {
+      const t = track(c.video ? 'cam' : 'mic');
+      opened.push(t);
+      return { getAudioTracks: () => [t], getVideoTracks: () => [t] };
+    });
+  });
+  /** In the panel with both on, and "Join" pressed. */
+  const joining = async () => {
+    let reply = (_: unknown) => {};
+    await hello();
+    act(() => store.startJoining());
+    await tick();
+    act(() => store.toggleCamera());
+    await tick();
+    expect(live()).toEqual(['mic', 'cam']);
+    answers['call:join'] = () => new Promise((r) => (reply = r));
+    act(() => void store.joinFromPanel(true));
+    await tick();
+    expect(now().phase).toBe('joining');
+    return (r: unknown) => act(async () => (reply(r), await vi.advanceTimersByTimeAsync(0)));
+  };
+  const FULL = { ok: false, error: 'The call is full', reason: 'full' };
+
+  it('when the panel was closed while joining, and that failed', async () => {
+    const reply = await joining();
+    act(() => store.closePanel());
+    // It may well work out, and then they're needed.
+    expect(live()).toEqual(['mic', 'cam']);
+    await reply(FULL);
+    expect(now()).toMatchObject({ phase: 'out', camera: 'off', panel: false });
+    expect(live()).toEqual([]);
+  });
+
+  it('when the server never answers, which also hears that we’re not coming', async () => {
+    const reply = await joining();
+    act(() => store.closePanel());
+    await reply('never');
+    expect(live()).toEqual([]);
+    expect(said('call:leave')).toHaveLength(1);
+  });
+
+  it('with the panel still there, they stay for another try', async () => {
+    const reply = await joining();
+    await reply(FULL);
+    expect(live()).toEqual(['mic', 'cam']);
+    act(() => store.closePanel());
+    expect(live()).toEqual([]);
+  });
+
+  it('closed while joining, and it works', async () => {
+    const reply = await joining();
+    act(() => store.closePanel());
+    await reply(JOINED);
+    expect(now()).toMatchObject({ phase: 'in', talks: true, camera: 'on' });
+    expect(live()).toEqual(['mic', 'cam']);
+  });
+
+  it.each([
+    ['the account goes', () => tell('call:can-talk', false)],
+    ['the server goes', () => tell('disconnect')],
+    ['they leave the room', async () => act(() => store.leftRoom())],
+    ['a host turns calls off', () => tell('call:ended', { reason: 'off' })],
+  ])('when %s while joining', async (_, happens) => {
+    const reply = await joining();
+    await happens();
+    expect(live()).toEqual([]);
+    await reply(JOINED);
+    expect(live()).toEqual([]);
+    expect(now().talks).toBe(false);
+  });
+
+  it.each([
+    ['another try', () => void store.retryMic()],
+    ['another one', () => void store.pickMic('usb')],
+  ])('when the panel closes before the browser has opened %s', async (_, ask) => {
+    await hello();
+    act(() => store.startJoining());
+    await tick();
+    let grant = () => {};
+    const late = track('late');
+    media.getUserMedia.mockImplementationOnce(() => new Promise((r) => (grant = () => r({ getAudioTracks: () => [late] }))));
+    act(ask);
+    act(() => store.closePanel());
+    grant();
+    await tick();
+    expect(late.stopped).toBe(true);
+    expect(live()).toEqual([]);
+  });
+
+  it('when it’s unplugged as the panel closes', async () => {
+    await hello();
+    act(() => store.startJoining());
+    await tick();
+    act(() => void opened[0].dispatchEvent(new Event('ended')));
+    act(() => store.closePanel());
+    await tick();
+    expect(live()).toEqual([]);
+    expect(t.toast).not.toHaveBeenCalled();
+  });
+});
+
+describe('the chosen camera', () => {
+  const gone = (name: string) => {
+    const other = track('other');
+    other.label = name;
+    media.getUserMedia.mockRejectedValueOnce(domError('OverconstrainedError')).mockResolvedValueOnce({ getVideoTracks: () => [other] } as any);
+    return other;
+  };
+  const toggle = async () => {
+    act(() => store.toggleCamera());
+    await tick();
+  };
+  beforeEach(async () => {
+    localStorage.setItem('buddies.call.cam', 'desk');
+    localStorage.setItem('buddies.call.cam-name', 'Desk camera');
+    // Read as the page loads.
+    act(() => store.pickCamera('desk'));
+    localStorage.setItem('buddies.call.cam-name', 'Desk camera');
+  });
+
+  it('isn’t replaced by another one in the call unless they turn it on again', async () => {
+    await talking();
+    const other = gone('Bedroom camera');
+    await toggle();
+    expect(other.stopped).toBe(true);
+    expect(now()).toMatchObject({ camera: 'off', camId: null });
+    expect(video().send.mock.calls.every(([x]: any) => x === null)).toBe(true);
+    expect(t.toast).toHaveBeenLastCalledWith(expect.stringMatching(/^The camera you chose isn’t there any more/), 'info');
+    expect(localStorage.getItem('buddies.call.cam')).toBeNull();
+    await toggle();
+    expect(media.getUserMedia.mock.lastCall![0].video).not.toHaveProperty('deviceId');
+    expect(now().camera).toBe('on');
+    // Nor is that one remembered as a choice.
+    expect(localStorage.getItem('buddies.call.cam')).toBeNull();
+  });
+
+  it('may have a new id', async () => {
+    await talking();
+    const same = gone('Desk camera');
+    await toggle();
+    expect(same.stopped).toBe(false);
+    expect(now()).toMatchObject({ camera: 'on', camId: 'other' });
+    expect(localStorage.getItem('buddies.call.cam')).toBe('other');
+  });
+
+  it('with a preview, another one is shown right away; the choice is kept for when it’s back', async () => {
+    await hello();
+    act(() => store.startJoining());
+    await tick();
+    gone('Bedroom camera');
+    await toggle();
+    expect(now()).toMatchObject({ camera: 'on', camId: 'other' });
+    expect(localStorage.getItem('buddies.call.cam')).toBe('desk');
+    expect(t.toast).not.toHaveBeenCalled();
+  });
+
+  it('is remembered by name', async () => {
+    await talking();
+    await toggle();
+    act(() => store.pickCamera('back'));
+    expect(localStorage.getItem('buddies.call.cam-name')).toBe('Camera 2');
+  });
+});
+
+it('sends anew when the server asks for it', async () => {
+  await tell('call:renew', { mic: true, cam: true });
+  await talking();
+  await tell('call:renew', { mic: true, cam: false });
+  expect([transport().replace, video().replace].map((f) => f.mock.calls.length)).toEqual([1, 0]);
+  await tell('call:renew', { mic: false, cam: true });
+  expect([transport().replace, video().replace].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+  await tell('call:muted');
+  await tell('call:renew', { mic: true, cam: false });
+  expect(transport().replace).toHaveBeenCalledTimes(1);
+});
+
+it('whose cameras are on is no news when someone speaks', async () => {
+  await talking();
+  await tell('call:state', view([member('p1'), member('p2', { cam: 7 }), member('p3', { cam: 8 })]));
+  let renders = 0;
+  const { result } = renderHook(() => (renders++, store.useCameras()));
+  const first = result.current;
+  expect([...first]).toEqual(['p2', 'p3']);
+  for (const on of [true, false, true]) await tell('call:speaking', { id: 'p2', on });
+  await tell('call:state', view([member('p1'), member('p2', { cam: 7, muted: true }), member('p3', { cam: 9 })]));
+  expect(renders).toBe(1);
+  await tell('call:state', view([member('p1'), member('p2'), member('p3', { cam: 9 })]));
+  expect([...result.current]).toEqual(['p3']);
 });

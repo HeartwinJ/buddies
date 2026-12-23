@@ -180,6 +180,8 @@ test.describe('with accounts', () => {
     await openPanel(page, info);
     await page.getByRole('tab', { name: /People/ }).click();
     await signIn(page, username, PASSWORD);
+    // It has a "Sign in" button too, for as long as it takes to close.
+    await expect(page.getByRole('dialog', { name: 'Sign in' })).toHaveCount(0);
     await accountButton(page, username).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
