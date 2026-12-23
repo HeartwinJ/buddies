@@ -203,7 +203,11 @@ describe('store', () => {
     ['room:kicked', undefined, 'removed'],
     ['room:kicked', { blocked: false }, 'removed'],
     ['room:kicked', { blocked: true }, 'removed-blocked'],
+    ['room:kicked', { blocked: false, admin: true }, 'admin-removed'],
+    ['room:kicked', { blocked: true, admin: true }, 'admin-blocked'],
     ['room:closed', undefined, 'closed'],
+    ['room:closed', {}, 'closed'],
+    ['room:closed', { admin: true }, 'admin-closed'],
   ])('%s %o clears the room, chat and last room and says why', async (event, payload, exit) => {
     const { result } = useStore();
     await act(() => net.joinRoom('ABCD'));

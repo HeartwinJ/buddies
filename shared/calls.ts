@@ -40,8 +40,8 @@ export interface CallHello {
   view: CallView;
 }
 
-/** Why you're no longer in the call. left: you left the room, or it's gone. */
-export type CallEnd = 'left' | 'removed' | 'off' | 'guests' | 'elsewhere';
+/** Why you're no longer in the call. left: you left the room, or it's gone · admin: the server's owner ended it. */
+export type CallEnd = 'left' | 'removed' | 'off' | 'guests' | 'elsewhere' | 'admin';
 
 /**
  * Why a call request was refused.

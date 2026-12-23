@@ -642,6 +642,63 @@ describe('blocks that cover an account', () => {
     expect(chatTexts(room).at(-1)).toBe('Carol was removed');
   });
 
+  describe('an admin’s block', () => {
+    const setup = () => {
+      const room = new RoomManager(io.io).create();
+      join(room, 'phone', 'acc-s');
+      join(room, 'laptop');
+      join(room, 'kim', 'acc-k');
+      return room;
+    };
+    it.each(['host', 'co-host'])('puts out the %s who signs in to that account later, and their role', (role) => {
+      const room = setup();
+      room.transferHost('phone', role === 'host' ? 'laptop' : 'kim');
+      const host = room.hostId;
+      if (role === 'co-host') room.setCoHost(host, 'laptop', true);
+      room.setCoHost(host, 'kim', true);
+      expect(room.removeByAdmin('phone', true)).toBe(true);
+      room.setAccount('laptop', 'acc-s');
+      expect([...room.players.keys()]).toEqual(['kim']);
+      expect([room.hostId, room.coHostIds]).toEqual(['kim', []]);
+      expect(room.unblock('laptop', 'phone')).toBe(NOT_ALLOWED);
+      expect(room.refusal('laptop')).toMatchObject({ reason: 'blocked' });
+      expect(io.emits.filter((e) => e.ev === 'room:kicked').at(-1)!.data).toEqual({ blocked: true, admin: true });
+      // The other hosts may undo it.
+      expect(room.unblock('kim', 'phone')).toBeNull();
+      expect(room.refusal('phone', 'acc-s')).toBeNull();
+    });
+    it('also when they come back signed in, after a restart', async () => {
+      const room = setup();
+      room.setCoHost('phone', 'laptop', true);
+      room.setCoHost('phone', 'kim', true);
+      room.removeByAdmin('phone', true);
+      room.select('bingo', {});
+      expect(await room.start()).toBeNull();
+      const back = new RoomManager(io.io).restore(JSON.parse(JSON.stringify(room.snapshot())))!;
+      join(back, 'kim', 'acc-k');
+      expect([back.hostId, ...back.coHostIds].sort()).toEqual(['kim', 'laptop']);
+      expect(back.refusal('laptop', 'acc-s')).toMatchObject({ reason: 'blocked' });
+      expect([back.hostId, ...back.coHostIds]).toEqual(['kim']);
+      expect(back.refusal('laptop')).toMatchObject({ reason: 'blocked' });
+      room.dispose();
+      back.dispose();
+    });
+    it('covers a host who isn’t back yet, and never hands the room to their other device', () => {
+      const room = setup();
+      room.setAccount('laptop', 'acc-s');
+      room.removeByAdmin('laptop', true);
+      expect([...room.players.keys()]).toEqual(['kim']);
+      expect(room.chat.map((m) => m.text)).not.toContain('Laptop is now the host');
+      const other = setup();
+      // As restored from a snapshot: the host's role is there, they aren't.
+      other.players.delete('phone');
+      other.setAccount('laptop', 'acc-s');
+      other.removeByAdmin('laptop', true);
+      expect(other.hostId).toBe('kim');
+      expect(other.coHostIds).toEqual([]);
+    });
+  });
+
   it('a member who dropped off and signed in to a blocked account can’t slip back in', () => {
     const room = newRoom();
     join(room, 'alice');

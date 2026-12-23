@@ -1075,7 +1075,7 @@ describe('connections that never got through, in numbers', () => {
     expect(await listen(guest)).toHaveLength(2);
   }, 30_000);
 
-  it.each(['locks the room', 'keeps guests out', 'blocks someone'])('a host who %s also gets rid of them', async (what) => {
+  it.each(['locks the room', 'keeps guests out', 'blocks someone', 'is an admin who blocks someone'])('a host who %s also gets rid of them', async (what) => {
     hurry(refresh.settle);
     const { host, bob, guest, code } = await trio();
     const toBob = renewals(bob);
@@ -1085,6 +1085,7 @@ describe('connections that never got through, in numbers', () => {
     eve.s.emit('call:leave', { session: eve.session });
     await until(() => waiting() === 3);
     if (what === 'blocks someone') await host.ack('room:kick', { playerId: eve.id, block: true });
+    else if (what === 'is an admin who blocks someone') rooms.get(code)!.removeByAdmin(eve.id, true);
     else await host.ack('room:settings', what === 'locks the room' ? { locked: true } : { callGuests: false });
     await until(() => toBob.length === 1);
     for (const c of [host, bob]) await republish(c);
@@ -1428,6 +1429,63 @@ describe('hosts and cameras', () => {
     await until(() => cameras().length === 1 && videos() === 0);
     await host.ack('room:close');
     await until(() => sfu.publishing().length === 0 && sfu.sending().length === 0);
+  });
+});
+
+describe('an admin', () => {
+  /** Host and member film and see each other. */
+  const filmed = async () => {
+    const t = await trio();
+    const [a, b] = [await camera(t.host), await camera(t.bob)];
+    await see(t.host, [b], { fresh: true });
+    await see(t.bob, [a], { fresh: true });
+    expect([cameras().length, videos()]).toEqual([2, 2]);
+    return t;
+  };
+  const nothing = () => sfu.publishing().length === 0 && sfu.sending().length === 0 && videos() === 0;
+
+  it('ends the call: all sound and video stop, for everyone', async () => {
+    const { host, bob, guest, room } = await filmed();
+    expect(room.endCallByAdmin()).toBe(true);
+    await until(nothing);
+    await until(() => [host, bob, guest].every((c) => ended(c)[0] === 'admin'));
+    expect(await film(bob)).toMatchObject({ reason: 'gone' });
+  });
+  it('closes the room: the same', async () => {
+    const { bob, room } = await filmed();
+    room.closeByAdmin();
+    await until(nothing);
+    await until(() => ended(bob).length);
+  });
+  it.each([false, true])('removes someone (block: %s): their camera and all they receive stop, the others go on', async (block) => {
+    const { host, bob, room } = await filmed();
+    expect(room.removeByAdmin(host.id, block)).toBe(true);
+    await until(() => cameras().length === 1 && videos() === 0);
+    await until(() => ended(host).length);
+    expect(ended(host)).toEqual(['left']);
+    expect(me(bob)!.cam).not.toBeNull();
+    expect(await film(host)).toMatchObject({ ok: false });
+  });
+  it('blocks an account: a device that signs in to it later loses its call too', async () => {
+    const { host, bob, guest, code, room } = await filmed();
+    (room as any).accounts.set(bob.id, 'acc-b');
+    room.removeByAdmin(bob.id, true);
+    accounts.signedIn.add(guest.s.id!);
+    const socket = io.sockets.sockets.get(guest.s.id!)!;
+    accounts.onSocketAccount(socket, { id: 'acc-b' });
+    await until(() => host.view!.members.length === 1);
+    expect(memberOf(code, guest)).toBeUndefined();
+    await until(() => ended(guest).length);
+  });
+  it('someone who was away doesn’t start it again by coming back, only by joining', async () => {
+    const { bob, code, room } = await filmed();
+    bob.s.disconnect();
+    await until(() => isAway(code, bob));
+    room.endCallByAdmin();
+    await until(nothing);
+    const back = Object.assign(await person(code, { token: bob.token }), { session: bob.session });
+    expect(await join(back)).toEqual({ ok: false, error: 'An admin ended the call', reason: 'gone' });
+    expect(await join(back)).toMatchObject({ ok: true, resumed: false, camera: false });
   });
 });
 

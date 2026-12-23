@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { INVITE_NOTE_MAX, USERNAME_RE, type AdminInvite, type LinkState, type MadeLink } from '../../../shared/accounts.ts';
 import { transaction } from './db.ts';
+import { forgetUser } from '../usage/store.ts';
 import { hashPasswordSync, verifyPasswordSync } from './passwords.ts';
 
 /**
@@ -90,6 +91,7 @@ export function setDisabled(db: DatabaseSync, id: string, disabled: boolean) {
 export function deleteUser(db: DatabaseSync, id: string) {
   transaction(db, () => {
     db.prepare('DELETE FROM password_resets WHERE userId = ?').run(id);
+    forgetUser(db, id);
     db.prepare('DELETE FROM users WHERE id = ?').run(id);
   });
 }

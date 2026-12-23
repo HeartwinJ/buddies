@@ -416,6 +416,7 @@ describe('the microphone in the call', () => {
 describe('the end', () => {
   it.each([
     ['removed', 'A host removed you from the call'],
+    ['admin', 'An admin ended the call'],
     ['elsewhere', 'You’re in the call in another tab or on another device now'],
     ['left', null],
   ])('%s', async (reason, text) => {

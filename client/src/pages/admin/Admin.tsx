@@ -1,17 +1,23 @@
 import { useState, type ReactNode } from 'react';
 import { Tabs, UnstyledButton } from '@mantine/core';
-import { IconActivity, IconUsers } from '@tabler/icons-react';
+import { IconActivity, IconChartBar, IconDoor, IconServer2, IconUsers } from '@tabler/icons-react';
 import { navigate } from '../../ui.ts';
 import { Brand } from '../../components/Brand.tsx';
 import { AccountMenu } from '../../components/account/AccountMenu.tsx';
 import { ActivityTab } from './ActivityTab.tsx';
 import { PeopleTab } from './PeopleTab.tsx';
+import { RoomsTab } from './RoomsTab.tsx';
+import { ServerTab } from './ServerTab.tsx';
+import { UsageTab } from './UsageTab.tsx';
 import './admin.css';
 
 /** The page's sections, in tab order. To add one, add it here. */
 const SECTIONS: { id: string; label: string; icon: ReactNode; content: ReactNode }[] = [
   { id: 'people', label: 'People', icon: <IconUsers size={16} />, content: <PeopleTab /> },
+  { id: 'rooms', label: 'Rooms', icon: <IconDoor size={16} />, content: <RoomsTab /> },
+  { id: 'usage', label: 'Usage', icon: <IconChartBar size={16} />, content: <UsageTab /> },
   { id: 'activity', label: 'Activity', icon: <IconActivity size={16} />, content: <ActivityTab /> },
+  { id: 'server', label: 'Server', icon: <IconServer2 size={16} />, content: <ServerTab /> },
 ];
 
 /** The section in the URL's hash (/admin#activity), so a reload keeps it. */

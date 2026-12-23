@@ -141,8 +141,9 @@ export interface ClientToServer extends CallClientToServer {
 
 export interface ServerToClient extends CallServerToClient {
   'room:state': (room: RoomView) => void;
-  'room:kicked': (p: { blocked: boolean }) => void;
-  'room:closed': () => void;
+  /** `admin`: by the server's owner, not a host. */
+  'room:kicked': (p: { blocked: boolean; admin?: boolean }) => void;
+  'room:closed': (p: { admin?: boolean }) => void;
   /** Your account changed, or you've been signed out: ask the server who you are again. */
   'account:changed': () => void;
   'game:event': (data: unknown) => void;

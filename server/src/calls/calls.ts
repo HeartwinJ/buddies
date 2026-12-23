@@ -169,6 +169,8 @@ export class Calls implements RoomCalls {
   private refreshes = new WeakMap<Room, Refresh>();
   /** Who was muted by a host and hasn't turned their microphone on since. Survives a reload. */
   private hostMuted = new WeakMap<Room, Set<PlayerId>>();
+  /** Who was away when an admin ended the call. Their page would go back in by itself, and start it again. */
+  private missedEnd = new WeakMap<Room, Map<PlayerId, number>>();
   private closing = false;
 
   constructor(private readonly deps: CallsDeps) {}
@@ -228,6 +230,11 @@ export class Calls implements RoomCalls {
     const account = this.deps.hasAccount(socket);
     const refused = this.refusal(room, account);
     if (refused) return refuse(refused);
+    const missed = this.missedEnd.get(room);
+    if (Date.now() - (missed?.get(id) ?? -Infinity) < AWAY_MS) {
+      missed!.delete(id);
+      return { ...refuse('gone'), error: 'An admin ended the call' };
+    }
     let call = this.calls.get(room.code);
     if (!call) this.calls.set(room.code, (call = { room, members: new Map() }));
     const before = call.members.get(id);
@@ -409,6 +416,13 @@ export class Calls implements RoomCalls {
 
   roomGone(room: Room) {
     for (const m of [...(this.calls.get(room.code)?.members.values() ?? [])]) this.end(room, m, 'left');
+  }
+
+  endAll(room: Room): boolean {
+    const members = [...(this.calls.get(room.code)?.members.values() ?? [])];
+    this.missedEnd.set(room, new Map(members.flatMap((m) => (m.away ? [[m.id, Date.now()]] : []))));
+    for (const m of members) this.end(room, m, 'admin');
+    return members.length > 0;
   }
 
   settingsChanged(room: Room) {

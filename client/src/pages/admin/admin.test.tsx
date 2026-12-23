@@ -342,6 +342,9 @@ describe('activity', () => {
     expect(say('login.failed', { ...gone, detail: 'disabled' })).toBe('A deleted account tried to sign in, but is disabled');
     expect(say('invite.created', { detail: 'Mo' })).toBe('harper made an invite for Mo');
     expect(say('invite.created')).toBe('harper made an invite');
+    expect(say('room.removed', { detail: 'ABCD' })).toBe('harper removed sam from room ABCD');
+    expect(say('room.blocked', { target: null, detail: 'ABCD' })).toBe('harper removed and blocked someone from room ABCD');
+    expect(say('room.removed', { target: null, detail: 'ABCD' })).toBe('harper removed someone from room ABCD');
     expect(say('user.disabled', gone)).toBe('A deleted account disabled a deleted account');
   });
 });
