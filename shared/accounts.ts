@@ -60,6 +60,7 @@ export const ACTIVITY = {
   accounts: ['user.renamed', 'user.disabled', 'user.enabled', 'user.deleted', 'user.signedOut', 'user.signedOutOthers', 'user.passwordChanged'],
   invites: ['invite.created', 'invite.used', 'invite.revoked'],
   resets: ['reset.created', 'reset.used'],
+  rooms: ['room.removed', 'room.blocked', 'room.closed', 'room.callEnded'],
 } as const;
 export type ActivityGroup = keyof typeof ACTIVITY;
 export type ActivityKind = (typeof ACTIVITY)[ActivityGroup][number];

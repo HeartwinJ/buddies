@@ -13,7 +13,8 @@ const INTERVAL_MS = Number(process.env.SNAPSHOT_MS) > 0 ? Number(process.env.SNA
 
 const fileFor = (code: string) => path.join(ROOMS_DIR, `${code}.json`);
 
-function persistable(room: Room): boolean {
+/** Whether a room is kept on disk. */
+export function persistable(room: Room): boolean {
   return !!room.game?.module.meta.persistent && room.status !== 'lobby' && !room.disposed;
 }
 

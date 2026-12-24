@@ -29,6 +29,9 @@ const OUT: Record<RoomExit, { title: string; text: (code: string) => string; ret
   locked: { title: 'This room is locked', text: (code) => `Nobody new can join room ${code} right now. Ask a host to unlock it, then try again.`, retry: true },
   full: { title: 'This room is full', text: (code) => `There’s no free place in room ${code} right now. Try again when someone leaves.`, retry: true },
   closed: { title: 'This room was closed', text: (code) => `A host closed room ${code} for everyone. You can start your own any time.` },
+  'admin-removed': { title: 'You were removed from the room', text: (code) => `An admin took you out of room ${code}. You can start your own any time.` },
+  'admin-blocked': { title: 'You were removed and blocked', text: (code) => `An admin took you out of room ${code}, and you can’t rejoin it. You can start your own any time.` },
+  'admin-closed': { title: 'This room was closed', text: (code) => `An admin closed room ${code} for everyone. You can start your own any time.` },
   'not-found': { title: 'Room not found', text: () => 'The room may have expired or been closed. Rooms close after a while once everyone has left.' },
 };
 

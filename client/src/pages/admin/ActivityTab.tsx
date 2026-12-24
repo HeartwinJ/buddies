@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Select } from '@mantine/core';
-import { IconAlertTriangle, IconKey, IconLink, IconLogin2, IconUser } from '@tabler/icons-react';
+import { IconAlertTriangle, IconDoor, IconKey, IconLink, IconLogin2, IconUser } from '@tabler/icons-react';
 import { ACTIVITY, type ActivityEvent, type ActivityGroup } from '../../../../shared/accounts.ts';
 import { api } from '../../account.ts';
 import { Pane, Waiting, formatAgo, perform, useLoad } from './shared.tsx';
@@ -17,6 +17,7 @@ const FILTERS = [
   { value: 'accounts', label: 'Accounts' },
   { value: 'invites', label: 'Invites' },
   { value: 'resets', label: 'Password resets' },
+  { value: 'rooms', label: 'Rooms' },
 ];
 const kindsOf = (filter: string): string => (filter === 'all' ? '' : filter === 'failed' ? 'login.failed,login.locked' : ACTIVITY[filter as ActivityGroup].join(','));
 
@@ -57,12 +58,21 @@ export function describe(e: ActivityEvent): string {
       return `${actor} made a password reset link for ${target}`;
     case 'reset.used':
       return `${actor} chose a new password with a reset link`;
+    // Guests aren't named in the log.
+    case 'room.removed':
+      return `${actor} removed ${e.target ?? 'someone'} from room ${e.detail}`;
+    case 'room.blocked':
+      return `${actor} removed and blocked ${e.target ?? 'someone'} from room ${e.detail}`;
+    case 'room.closed':
+      return `${actor} closed room ${e.detail}`;
+    case 'room.callEnded':
+      return `${actor} ended the call in room ${e.detail}`;
   }
 }
 
 function iconOf({ kind }: ActivityEvent) {
   if (kind === 'login.failed' || kind === 'login.locked') return <IconAlertTriangle size={16} />;
-  const icons = { login: <IconLogin2 size={16} />, user: <IconUser size={16} />, invite: <IconLink size={16} />, reset: <IconKey size={16} /> };
+  const icons = { login: <IconLogin2 size={16} />, user: <IconUser size={16} />, invite: <IconLink size={16} />, reset: <IconKey size={16} />, room: <IconDoor size={16} /> };
   return icons[kind.split('.')[0] as keyof typeof icons];
 }
 

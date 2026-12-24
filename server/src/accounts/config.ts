@@ -25,10 +25,16 @@ export function accountsConfig(env: Env, dataDir: string): AccountsConfig | null
   if (!USERNAME_RE.test(ownerName)) throw new Error('ADMIN_USERNAME must be 3–32 characters: letters, digits, _ . -');
   if (ownerPassword.length > PASSWORD_MAX) throw new Error(`ADMIN_PASSWORD can be at most ${PASSWORD_MAX} characters`);
   if (ownerPassword.length < PASSWORD_MIN) console.warn(`[accounts] ADMIN_PASSWORD is short: use at least ${PASSWORD_MIN} characters, and preferably many more`);
-  const days = env.ACTIVITY_DAYS?.trim() ? Number(env.ACTIVITY_DAYS) : 365;
-  if (!Number.isInteger(days) || days < 0) throw new Error('ACTIVITY_DAYS must be a whole number of days (0 = no age limit)');
+  const activityDays = daysSetting(env, 'ACTIVITY_DAYS');
   if (env.SESSION_SECRET && env.SESSION_SECRET.length < 16) throw new Error('SESSION_SECRET is too short to be safe: use a long random one (openssl rand -hex 32), or leave it empty');
-  return { ownerName, ownerPassword, secret: env.SESSION_SECRET || storedSecret(dataDir), activityDays: days };
+  return { ownerName, ownerPassword, secret: env.SESSION_SECRET || storedSecret(dataDir), activityDays };
+}
+
+/** For how many days something is kept: 365 unless set, 0 for no age limit. Throws if it isn't a number of days. */
+export function daysSetting(env: Env, name: 'ACTIVITY_DAYS' | 'USAGE_DAYS'): number {
+  const days = env[name]?.trim() ? Number(env[name]) : 365;
+  if (!Number.isInteger(days) || days < 0) throw new Error(`${name} must be a whole number of days (0 = no age limit)`);
+  return days;
 }
 
 /** Without SESSION_SECRET: a random one, made once and kept in the data directory, so restarts don't sign everyone out. */

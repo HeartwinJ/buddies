@@ -47,9 +47,11 @@ const ipOf = (req: Request) => req.ip ?? 'unknown';
  *   POST /resets/check {token}          POST /resets/use {token, password}
  *   /admin/...                          the owner only, see adminRoutes
  *
+ * `sections` are more routes for the admin page (admin/routes.ts), behind the same checks.
+ *
  * Link tokens are only ever in a request's body (and, in the link, after the #), so proxies don't log them.
  */
-export function accountRoutes(accounts: Accounts | null): express.Router {
+export function accountRoutes(accounts: Accounts | null, sections?: express.Router): express.Router {
   const api = express.Router();
   api.use(['/session', '/login', '/logout', '/account', '/invites', '/resets', '/admin'], (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -279,7 +281,7 @@ export function accountRoutes(accounts: Accounts | null): express.Router {
     res.json({ ok: true });
   });
 
-  api.use('/admin', adminRoutes(accounts));
+  api.use('/admin', adminRoutes(accounts, sections));
   api.use(((err, _req, res, _next) => {
     const status = err.status ?? 500;
     if (status === 503) return refuse(res.set('Retry-After', '5'), 503, 'busy');
@@ -297,7 +299,7 @@ export function accountRoutes(accounts: Accounts | null): express.Router {
  *   GET  /invites        POST /invites {note?, days?} → a link        DELETE /invites/:id
  *   GET  /activity?kinds=a,b&before=id → {events, more}
  */
-function adminRoutes(accounts: Accounts): express.Router {
+function adminRoutes(accounts: Accounts, sections?: express.Router): express.Router {
   const { db, now } = accounts;
   const admin = express.Router();
 
@@ -398,5 +400,6 @@ function adminRoutes(accounts: Accounts): express.Router {
     res.json({ events: events.slice(0, ACTIVITY_PAGE), more: events.length > ACTIVITY_PAGE });
   });
 
+  if (sections) admin.use(sections);
   return admin;
 }

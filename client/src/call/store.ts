@@ -303,6 +303,7 @@ const ENDED: Record<CallEnd, string | null> = {
   removed: 'A host removed you from the call',
   off: 'A host turned calls off in this room',
   guests: 'Only people with an account can be in this call now',
+  admin: 'An admin ended the call',
   elsewhere: 'You’re in the call in another tab or on another device now',
 };
 socket.on('call:ended', ({ reason }: { reason: CallEnd }) => {

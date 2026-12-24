@@ -47,10 +47,29 @@ Accounts are off until you set `ADMIN_PASSWORD`. Then:
 - **Everyone else** needs an invite: a link that makes one account and expires after 7 days (or 1–30, your choice). There's no open sign-up and no email.
 - **Forgotten passwords:** the owner makes a reset link, which works once within 24 hours.
 - Invite and reset links have their secret after a `#`. Browsers don't send that part, so it stays out of proxy logs.
-- **The admin page** lists people (online or last seen, rename, reset link, sign out everywhere, disable, delete) and invites, and has an activity log of sign-ins, failed sign-ins and account changes, with IP addresses.
+- **The admin page** (`/admin`, for the owner only) has these sections:
+  - **People:** accounts (online or last seen, rename, reset link, sign out everywhere, disable, delete) and invites.
+  - **Rooms:** every open or saved room, who's in it and in its call, and whose camera is on. The owner can remove or block someone, end the call, or close the room without joining. All of these also cut the person's sound and video off at Cloudflare. People in the room see that an admin did it. An admin's block also covers other devices of the same account, but the room's other hosts can undo it. The page never shows any video, nor anything from inside a game or the chat: no hands, roles, words or drawings, so the owner can play too.
+  - **Usage:** see [What is counted](#what-is-counted).
+  - **Activity:** sign-ins, failed sign-ins, account changes and what was done to rooms, with IP addresses. A room is logged by its code, and a guest isn't named.
+  - **Server:** version, memory, disk space, connections, and a button that checks the keys for [calls](#calls) with Cloudflare.
 - Signing in or out in the middle of a game keeps your seat. Someone who is disabled, deleted or signed out by the owner stays in their room as a guest.
 
-Accounts, the hashes of passwords and links, and the activity log are in `accounts.db` in the data directory. Turning accounts off again (an empty `ADMIN_PASSWORD`) keeps that file.
+### What is counted
+
+With accounts on, the server counts how much it's used, for the admin page. Without accounts it counts nothing. For every quarter of an hour, it stores:
+
+- for each **account**: its id, the time it spent in rooms and in calls, and for each game the time played and how many were started and finished;
+- the same for **all guests together**, in one sum;
+- how many times each game was started and finished in all.
+
+It never stores chat, nicknames, IP addresses, who won, or which room someone was in. There is no list of guests or of who played together, but the sums can hint at it: 30 minutes of guests' time in a quarter of an hour means at least two guests, and two accounts with the same game in the same quarter may have played each other. Time counts while a room is open in a browser, and once for each person, however many tabs or devices they use. Being seated in a running game counts as playing, and being in a call counts as a call whether you talk, use a camera or only listen; which of these isn't stored.
+
+Usage older than `USAGE_DAYS` (365 by default, 0 for no age limit) is deleted. Deleting an account deletes its rows; only the amounts stay, added to the guests' sum. If the server crashes, the last minute or so isn't counted.
+
+To count a game once per person, the server remembers which player and account ids it has counted, also of people who have left, until the game ends. For games that are saved to disk, that list is in the room's file; it's never sent to players.
+
+Accounts, the hashes of passwords and links, the activity log and usage are in `accounts.db` in the data directory. Turning accounts off again (an empty `ADMIN_PASSWORD`) keeps that file.
 
 Trouble with that file never stops a game. If it can't be read while the server is running, everyone counts as a guest until it can. If it can't be opened at startup, the server says why and stops; clear `ADMIN_PASSWORD` to run without accounts meanwhile.
 
@@ -63,7 +82,7 @@ Rooms can have a call next to the game, for up to 15 people with up to 6 cameras
 - **M** mutes and unmutes. With **push to talk** on, hold **T** or the microphone button instead.
 - **Your camera** is off until you turn it on (**V**, or the button), and off again after a reload, a longer drop or sleep. When all 6 places are taken, the button says so until one frees up. Your own picture is mirrored for you only.
 - Cameras are in the side panel, or in a slim rail when that's collapsed; on phones, in a tray that opens below the call bar and pushes the game down. The lobby has a large grid. There's no video in full screen. Video never covers a game.
-- **Hosts and co-hosts** can mute someone, mute everyone, turn someone's camera off, remove someone from the call, and turn calls or guest listening off in Room settings. They can't unmute anyone or turn a camera on. All of these cut the sound or the picture off at Cloudflare, so they don't depend on the other person's browser.
+- **Hosts and co-hosts** can mute someone, mute everyone, turn someone's camera off, remove someone from the call, and turn calls or guest listening off in Room settings. They can't unmute anyone or turn a camera on. All of these cut the sound or the picture off at Cloudflare, so they don't depend on the other person's browser. The server's owner can also end the call from the [admin page](#accounts).
 - After a reload or a short drop you're back in the call by yourself, as muted as before. Joining in a second tab moves the call there.
 - Without a connection to the server for more than 20 seconds (or after the computer slept), you're out of the call and your microphone and camera are off. Join again when you want to.
 
@@ -111,6 +130,7 @@ Client ──socket.io──▶ RoomManager ──▶ Room { code, players, host
 - **The server is authoritative.** Clients send intents. The server checks them against the game's rules module and sends each player only what they're allowed to see (`view`), so hidden hands and roles stay hidden.
 - **Identity** is a random secret token plus a nickname in `localStorage`. A player's public id is a hash of their token. An account, if someone has one, sits beside that: it belongs to the session cookie and the socket, never to the seat, and other players aren't told about it. `Accounts.accountOf(socket)` in `server/src/accounts/` says which enabled account a live connection is signed in to.
 - **Calls** (`server/src/calls/`): browsers send and receive sound and video through Cloudflare's SFU, but only our server talks to its API and holds the secret. The server decides who may publish and whose sound and video each person gets, and closes tracks when someone is muted, removed or gone. Video has connections of its own, so trouble there doesn't touch the voices. Clients never name a Cloudflare session or track. Calls live in memory; the room's call settings are saved with the room.
+- **Usage** (`server/src/usage/`): every 5 seconds the server looks at who is in a room, a game or a call, and adds the time since the last look. So there are no sessions that a crash could leave open. It writes the sums to `accounts.db` once a minute; if that fails, games don't notice.
 - **Roles** are one host plus any number of co-hosts, checked on the server (`shared/roles.ts`). See [Running a room](#running-a-room).
 - **Rooms** live in memory. Disconnected players keep their seat for 60 s in the lobby and 5 min during a game. Empty rooms expire after 30 min. Long-running games such as Jigsaw are saved to disk, with the room's roles, blocks and settings, and survive restarts.
 
@@ -162,6 +182,7 @@ Unit tests sit next to the code (`*.test.ts(x)`). Browser tests live in `e2e/`. 
 | `ADMIN_USERNAME` | `admin` | The owner's username |
 | `SESSION_SECRET` | made for you | Signs session cookies (16+ characters, better `openssl rand -hex 32`). If empty, a random one is kept in `DATA_DIR/session-secret`, readable only by the server's user. Changing it signs everyone out |
 | `ACTIVITY_DAYS` | `365` | How long the activity log is kept (0 = no age limit). Either way it holds the newest 2,000 entries of each kind, so sign-ins can't push out admin actions |
+| `USAGE_DAYS` | `365` | How long [usage](#what-is-counted) is kept (0 = no age limit) |
 | `CF_SFU_APP_ID`, `CF_SFU_APP_SECRET` | empty | The Cloudflare Realtime SFU app for [calls](#calls). Without both, or without accounts, there are no calls |
 | `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | empty | A Cloudflare TURN key, so calls also work on networks that block direct connections |
 | `TRUST_PROXY` | none | Which proxies may say who the visitor is (`X-Forwarded-For`, `X-Forwarded-Proto`): a number of hops, or addresses as in [Express](https://expressjs.com/en/guide/behind-proxies.html). `docker-compose.yml` sets `uniquelocal` for cloudflared |
@@ -194,6 +215,22 @@ The app is dark-only: near-black layered surfaces with one copper accent. The sh
 2. Add a public hostname for the tunnel pointing to `http://app:3000`.
 3. `cp .env.example .env` and paste the token. For [accounts](#accounts), also set `ADMIN_PASSWORD`; for [calls](#calls), the Cloudflare keys too.
 4. `docker compose up -d --build`
+
+### Updating
+
+**Back up the data first.** A new version may change `accounts.db`, and an older version refuses to start with the changed file, so without a copy you can't go back. With the app stopped, copy the whole data directory:
+
+```sh
+docker compose stop app
+docker compose cp app:/app/data ./buddies-backup
+git pull && docker compose up -d --build
+```
+
+The copy has password hashes and the secret that signs sessions in it, so keep it private. Git and Docker ignore that folder.
+
+To go back, stop the app, put back `accounts.db` from the copy (delete any `accounts.db-wal` and `accounts.db-shm` next to the newer one, and copy those of the backup if it has them), and start the older version.
+
+### Data
 
 Jigsaw images, saved rooms and accounts are stored in the `buddies-data` Docker volume. To serve the app on your LAN without a tunnel, uncomment the `ports` block in `docker-compose.yml`. Or run the image on its own: `docker build -t buddies . && docker run -p 3000:3000 buddies`.
 

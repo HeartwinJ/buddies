@@ -8,11 +8,14 @@ import { RoomManager } from './rooms.ts';
 import { registerSockets } from './socket.ts';
 import { setupPersistence } from './persist.ts';
 import { DATA_DIR } from './paths.ts';
-import { trustProxy } from './accounts/config.ts';
+import { daysSetting, trustProxy } from './accounts/config.ts';
 import { limitKey } from './accounts/limits.ts';
+import { adminSections } from './admin/routes.ts';
+import { Cloudflare, Disk } from './admin/server.ts';
 import { accountRoutes } from './accounts/routes.ts';
 import { startAccounts } from './accounts/start.ts';
 import { startCalls } from './calls/start.ts';
+import { UsageTracker } from './usage/tracker.ts';
 import { securityHeaders } from './headers.ts';
 import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload, startImageCleanup } from './images.ts';
 
@@ -48,6 +51,7 @@ if (accounts) {
 }
 const calls = startCalls(process.env, io, accounts);
 registerSockets(io, rooms, accounts, calls);
+const usage = accounts && orStop(() => new UsageTracker(accounts.db, rooms, calls, daysSetting(process.env, 'USAGE_DAYS')).start());
 const persistence = setupPersistence(rooms);
 try {
   ensureImageDir();
@@ -72,7 +76,8 @@ app.get('/api/rooms/:code', (req, res) => {
   res.status(room ? 200 : 404).json({ exists: !!room });
 });
 
-app.use('/api', accountRoutes(accounts));
+const sections = accounts && usage && adminSections({ accounts, rooms, calls, usage, disk: new Disk(DATA_DIR), cloudflare: new Cloudflare(process.env, !!calls), connections: () => io.engine.clientsCount });
+app.use('/api', accountRoutes(accounts, sections ?? undefined));
 
 // ---------- images (jigsaw puzzles) ----------
 
@@ -118,6 +123,7 @@ server.listen(PORT, () => console.log(`[server] listening on :${PORT}, accounts 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, async () => {
     console.log(`[server] ${sig}, shutting down`);
+    usage?.stop();
     persistence.saveAll();
     // Only takes as long as Cloudflare needs to stop the calls, which is a moment. Docker kills us after 10 s.
     // It can take longer for someone who is just connecting, or while Cloudflare has trouble. Then it's up to the

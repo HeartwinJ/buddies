@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startAccounts } from './start.ts';
 import { trouble } from './trouble.ts';
 import { listActivity, pruneActivity, record } from './activity.ts';
-import { accountsConfig, trustProxy } from './config.ts';
+import { accountsConfig, daysSetting, trustProxy } from './config.ts';
 import { SCHEMA_VERSION, migrate, openDatabase, transaction } from './db.ts';
 import { RateLimiter, limitKey } from './limits.ts';
 import { fromOurPages } from './origin.ts';
@@ -226,6 +226,10 @@ describe('settings', () => {
     expect(bad({ SESSION_SECRET: 'hunter2' })).toThrow(/^(?!.*hunter2).*SESSION_SECRET/);
     expect(bad({ ACTIVITY_DAYS: 'soon' })).toThrow(/ACTIVITY_DAYS/);
     expect(bad({ ACTIVITY_DAYS: '-1' })).toThrow(/ACTIVITY_DAYS/);
+  });
+  it('usage has a setting like the activity log’s', () => {
+    expect([daysSetting({}, 'USAGE_DAYS'), daysSetting({ USAGE_DAYS: '0' }, 'USAGE_DAYS'), daysSetting({ USAGE_DAYS: '30' }, 'USAGE_DAYS')]).toEqual([365, 0, 30]);
+    expect(() => daysSetting({ USAGE_DAYS: 'soon' }, 'USAGE_DAYS')).toThrow(/USAGE_DAYS/);
   });
   it('warns about a short owner password, without saying it', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

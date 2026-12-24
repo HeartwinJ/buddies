@@ -11,3 +11,4 @@ data-e2e/
 test-results/
 playwright-report/
 .vitest/
+buddies-backup/

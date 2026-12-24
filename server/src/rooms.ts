@@ -59,11 +59,16 @@ interface Player extends PlayerPublic {
   renamedAt?: number;
 }
 
-interface ActiveGame {
+export interface ActiveGame {
   module: GameModule;
   state: unknown;
   seats: PlayerId[];
   result: GameResult | null;
+  /**
+   * Who the usage tracker counted each player as (see usage/tracker.ts). Emptied when the game ends. Null for a game
+   * that isn't counted, because it was saved before that began. Never sent to anyone.
+   */
+  counted?: Record<PlayerId, string> | null;
 }
 
 /** On-disk form of a room running a `persistent` game (see persist.ts). */
@@ -74,9 +79,11 @@ export interface RoomSnapshot {
   selectedGame: string | null;
   options: Record<string, string | number>;
   scores: Record<string, Record<PlayerId, number>>;
-  game: { id: string; state: unknown; seats: PlayerId[]; result: GameResult | null };
+  game: { id: string; state: unknown; seats: PlayerId[]; result: GameResult | null; counted?: Record<PlayerId, string> };
   /** Roles and moderation. Missing in snapshots written before host controls existed. */
   access?: RoomAccess;
+  /** Missing in older snapshots. */
+  openedAt?: number;
   savedAt: number;
 }
 
@@ -86,7 +93,7 @@ export interface RoomAccess {
   /** Nicknames of the host and co-hosts, for when they aren't members any more. */
   roleNames: PersonRef[];
   /** `account` is the account they were signed in to. Missing in older snapshots, like `accounts`. */
-  blocked: (PersonRef & { account?: string })[];
+  blocked: (PersonRef & { account?: string; admin?: boolean })[];
   locked: boolean;
   /** Who may come in while the room is locked. */
   allowed: PlayerId[];
@@ -114,6 +121,8 @@ export interface RoomCalls {
   roomGone(room: Room): void;
   /** A host changed who may be in the call, or in the room. */
   settingsChanged(room: Room): void;
+  /** The server's owner ends the call. False if there was none. */
+  endAll(room: Room): boolean;
 }
 
 export interface RoomHooks {
@@ -138,7 +147,8 @@ export class Room {
   chatMode: ChatMode = 'everyone';
   calls = true;
   callGuests = true;
-  private blocked = new Map<PlayerId, { name: string; account?: string }>();
+  /** `admin`: by the server's owner, so having a role here is no way around it. */
+  private blocked = new Map<PlayerId, { name: string; account?: string; admin?: boolean }>();
   /**
    * The account (id) members and away role holders are signed in to, so that a block can cover it. Only for the server:
    * it must never end up in a view, a message or a log line.
@@ -157,6 +167,7 @@ export class Room {
   chat: ChatMessage[] = [];
   /** Bumped on every game state change (lets snapshots skip unchanged rooms). */
   revision = 0;
+  openedAt = Date.now();
   private preparing = false;
   private hadHost = false;
   disposed = false;
@@ -188,11 +199,14 @@ export class Room {
 
   /**
    * Why this person can't come in right now, or null. Members always can (another tab, a reconnect), unless they've
-   * signed in to a blocked account meanwhile.
+   * signed in to a blocked account meanwhile. If an admin blocked that account, this also ends their role and seat.
    */
   refusal(id: PlayerId, account?: string): { error: string; reason: JoinRefusal } | null {
     const refuse = (reason: keyof typeof REFUSALS) => ({ error: REFUSALS[reason], reason });
-    if (this.accountBlocked(id, account)) return refuse('blocked');
+    if (this.accountBlocked(id, account)) {
+      if (this.players.has(id) || canManage(this, id)) this.signedInBlocked(id, account!);
+      return refuse('blocked');
+    }
     if (this.players.has(id)) return null;
     if (this.blocked.has(id)) return refuse('blocked');
     if (this.locked && !this.allowed.has(id) && !canManage(this, id)) return refuse('locked');
@@ -309,6 +323,11 @@ export class Room {
 
   // ---------- accounts (optional; see server/src/accounts) ----------
 
+  /** The account (id) someone here is signed in to. For the admin page and usage counts; other players must never learn it. */
+  accountIdOf(id: PlayerId): string | undefined {
+    return this.accounts.get(id);
+  }
+
   private noteAccount(id: PlayerId, account: string | undefined) {
     if (this.accounts.get(id) === account) return;
     if (account) this.accounts.set(id, account);
@@ -316,19 +335,28 @@ export class Room {
     if (canManage(this, id)) this.settingsChanged();
   }
 
-  /** Whether `account` is blocked here. Whoever runs the room can't lock themselves out by signing in. */
+  /** Whether `account` is blocked here. Whoever runs the room can't lock themselves out by signing in, unless an admin blocked them. */
   private accountBlocked(id: PlayerId, account: string | undefined): boolean {
-    return !!account && !canManage(this, id) && [...this.blocked.values()].some((b) => b.account === account);
+    return !!account && [...this.blocked.values()].some((b) => b.account === account && (b.admin || !canManage(this, id)));
+  }
+
+  /** Someone turns out to have a blocked account: they're out. After an admin's block this device is blocked too. */
+  private signedInBlocked(id: PlayerId, account: string) {
+    if ([...this.blocked.values()].some((b) => b.account === account && b.admin)) {
+      this.blocked.set(id, { name: this.nameOf(id), account, admin: true });
+      this.putOut(id, true, true);
+      this.blockedByAdmin();
+      return;
+    }
+    this.io.to(this.personal(id)).emit('room:kicked', { blocked: true });
+    this.removePlayer(id, `${this.nameOf(id)} was removed`, 'removed');
   }
 
   /** A member signed in or out while in the room. They keep their place, unless that account is blocked here. */
   setAccount(id: PlayerId, account: string | undefined) {
-    const p = this.players.get(id);
-    if (!p) return;
+    if (!this.players.has(id)) return;
     this.noteAccount(id, account);
-    if (!this.accountBlocked(id, account)) return;
-    this.io.to(this.personal(id)).emit('room:kicked', { blocked: true });
-    this.removePlayer(id, `${p.name} was removed`, 'removed');
+    if (this.accountBlocked(id, account)) this.signedInBlocked(id, account!);
   }
 
   /**
@@ -444,20 +472,21 @@ export class Room {
   }
 
   /** Remove someone, member or not; when blocking, `kick` has worked out who and has checked that it's allowed. */
-  private putOut(id: PlayerId, block: boolean) {
+  private putOut(id: PlayerId, block: boolean, admin = false) {
     const name = this.nameOf(id);
     if (block && !this.blocked.has(id)) this.blocked.set(id, { name, account: this.accounts.get(id) });
-    this.io.to(this.personal(id)).emit('room:kicked', { blocked: block });
-    const line = `${name} was removed${block ? ' and blocked' : ''}`;
+    this.io.to(this.personal(id)).emit('room:kicked', { blocked: block, ...(admin && { admin }) });
+    const line = `${name} was removed${block ? ' and blocked' : ''}${admin ? ' by an admin' : ''}`;
     if (this.players.has(id)) {
       this.removePlayer(id, line, 'removed');
       return;
     }
-    // A co-host who is no longer a member: take away the role and the way back in.
+    // A co-host who is no longer a member, or the host of a restored room: take away the role and the way back in.
     this.dropCoHost(id);
     this.allowed.delete(id);
     this.system(line);
-    this.settingsChanged();
+    if (id === this.hostId) this.passHost(false);
+    else this.settingsChanged();
     this.broadcast();
   }
 
@@ -547,10 +576,49 @@ export class Room {
   /** End the room for everyone. Deleting it also drops its snapshot, so it doesn't come back after a restart. */
   close(actor: PlayerId): string | null {
     if (!canManage(this, actor)) return NOT_ALLOWED;
-    this.io.to(this.channel).emit('room:closed');
+    this.end({});
+    return null;
+  }
+
+  private end(how: { admin?: true }) {
+    this.io.to(this.channel).emit('room:closed', how);
     for (const p of this.players.values()) this.detach(p);
     this.onEmpty(this);
-    return null;
+  }
+
+  // ---------- the server's owner, from the admin page (who may is checked there; nobody needs to be a member) ----------
+
+  /**
+   * Remove a member, whatever their role. A block covers their account and all its devices, also ones that sign in
+   * later. The room's other hosts can undo it. False if they aren't a member.
+   */
+  removeByAdmin(id: PlayerId, block: boolean): boolean {
+    if (!this.players.has(id)) return false;
+    if (block) {
+      const account = this.accounts.get(id);
+      const devices = [id, ...[...this.accounts].flatMap(([other, a]) => (a === account && other !== id ? [other] : []))];
+      for (const d of devices) this.blocked.set(d, { name: this.nameOf(d), account, admin: true });
+      // The host last, or they would pass that on to their own other device.
+      for (const d of devices.sort((a, b) => Number(a === this.hostId) - Number(b === this.hostId))) this.putOut(d, true, true);
+      this.blockedByAdmin();
+    } else this.putOut(id, false, true);
+    return true;
+  }
+
+  /** As after a host's block: what the blocked person's connections were given in the call is replaced. */
+  private blockedByAdmin() {
+    if (!this.disposed) this.hooks.calls?.()?.settingsChanged(this);
+  }
+
+  closeByAdmin() {
+    this.end({ admin: true });
+  }
+
+  /** People can start another one. False if there was no call. */
+  endCallByAdmin(): boolean {
+    if (!this.hooks.calls?.()?.endAll(this)) return false;
+    this.system('An admin ended the call');
+    return true;
   }
 
   private checkEmpty() {
@@ -709,7 +777,8 @@ export class Room {
       selectedGame: this.selectedGame,
       options: this.options,
       scores: this.scores,
-      game: { id: g.module.meta.id, state: g.state, seats: g.seats, result: g.result },
+      game: { id: g.module.meta.id, state: g.state, seats: g.seats, result: g.result, counted: g.counted ?? undefined },
+      openedAt: this.openedAt,
       access: {
         hostId: this.hostId,
         coHostIds: this.coHostIds,
@@ -739,7 +808,8 @@ export class Room {
     this.selectedGame = snap.selectedGame;
     this.options = snap.options ?? {};
     this.scores = snap.scores ?? {};
-    this.game = { module: mod, state: snap.game.state, seats: [], result: snap.game.result };
+    this.game = { module: mod, state: snap.game.state, seats: [], result: snap.game.result, counted: snap.game.counted ?? null };
+    this.openedAt = snap.openedAt ?? snap.savedAt ?? this.openedAt;
     if (mod.meta.joinMidGame && mod.meta.lateJoiners !== 'watch') {
       for (const id of snap.game.seats ?? []) {
         const out = mod.playerLeft?.(this.game.state, id);
@@ -754,7 +824,7 @@ export class Room {
       this.hadHost = true;
       this.coHostIds = [...a.coHostIds];
       this.roleNames = new Map(a.roleNames.map((r) => [r.id, r.name]));
-      this.blocked = new Map(a.blocked.map((b) => [b.id, { name: b.name, account: b.account }]));
+      this.blocked = new Map(a.blocked.map((b) => [b.id, { name: b.name, account: b.account, admin: b.admin }]));
       this.locked = a.locked;
       this.allowed = new Set(a.allowed);
       this.muted = new Set(a.muted);
@@ -942,14 +1012,21 @@ export class RoomManager {
   onStatus?: (room: Room) => void;
   onSettings?: (room: Room) => void;
   onDelete?: (room: Room) => void;
+  /** Like onStatus, for the usage tracker. Called first, so that what it notes is saved with the room. */
+  onGame?: (room: Room) => void;
   /** Voice calls, on servers that have them. */
   calls: RoomCalls | null = null;
   constructor(private readonly io: IO) {}
 
   private make(code: string): Room {
-    const room = new Room(code, this.io, { calls: () => this.calls, onEmpty: (r) => this.delete(r), onStatus: (r) => this.onStatus?.(r), onSettings: (r) => this.onSettings?.(r) });
+    const room = new Room(code, this.io, { calls: () => this.calls, onEmpty: (r) => this.delete(r), onStatus: (r) => this.statusChanged(r), onSettings: (r) => this.onSettings?.(r) });
     this.rooms.set(code, room);
     return room;
+  }
+
+  private statusChanged(room: Room) {
+    this.onGame?.(room);
+    this.onStatus?.(room);
   }
 
   create(): Room {

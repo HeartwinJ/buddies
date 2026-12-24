@@ -141,6 +141,9 @@ describe('RoomPage gates', () => {
     ['removed-blocked', 'You were removed and blocked'],
     ['blocked', 'You’ve been blocked from this room'],
     ['closed', 'This room was closed'],
+    ['admin-removed', 'You were removed from the room'],
+    ['admin-blocked', 'You were removed and blocked'],
+    ['admin-closed', 'This room was closed'],
     ['not-found', 'Room not found'],
   ] as const)('out of the room (%s): says why and offers Home', async (exit, title) => {
     const { user } = inRoom();

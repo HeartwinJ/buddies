@@ -50,6 +50,33 @@ const MIGRATIONS = [
   );
   CREATE INDEX activity_at ON activity (at);
   CREATE INDEX activity_kind ON activity (kind, id);`,
+  // 2: usage, added up per quarter of an hour (`slot`, counted from 1970). userId '' is everyone without an account.
+  // usage_plays counts each game once, however many people play it. See usage/store.ts.
+  `CREATE TABLE usage_time (
+    slot INTEGER NOT NULL,
+    userId TEXT NOT NULL,
+    roomMs INTEGER NOT NULL,
+    callMs INTEGER NOT NULL,
+    PRIMARY KEY (slot, userId)
+  ) WITHOUT ROWID;
+  CREATE INDEX usage_time_userId ON usage_time (userId);
+  CREATE TABLE usage_games (
+    slot INTEGER NOT NULL,
+    userId TEXT NOT NULL,
+    gameId TEXT NOT NULL,
+    playMs INTEGER NOT NULL,
+    started INTEGER NOT NULL,
+    finished INTEGER NOT NULL,
+    PRIMARY KEY (slot, userId, gameId)
+  ) WITHOUT ROWID;
+  CREATE INDEX usage_games_userId ON usage_games (userId);
+  CREATE TABLE usage_plays (
+    slot INTEGER NOT NULL,
+    gameId TEXT NOT NULL,
+    started INTEGER NOT NULL,
+    finished INTEGER NOT NULL,
+    PRIMARY KEY (slot, gameId)
+  ) WITHOUT ROWID;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

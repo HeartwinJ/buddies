@@ -3,7 +3,7 @@ import { trouble } from './trouble.ts';
 import { ACTIVITY, type ActivityEvent, type ActivityKind } from '../../../shared/accounts.ts';
 
 /**
- * The activity log behind the admin page. `detail` is an old username or an invite's note at most: never put a
+ * The activity log behind the admin page. `detail` is an old username, an invite's note or a room's code at most: never put a
  * password, token, link or cookie in it.
  */
 

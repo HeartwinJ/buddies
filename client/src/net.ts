@@ -70,7 +70,7 @@ export async function roomExists(code: string): Promise<boolean> {
 export const socket: Socket<ServerToClient, ClientToServer> = io({ autoConnect: true });
 
 /** Why we're no longer in (or couldn't get into) the room we wanted. */
-export type RoomExit = JoinRefusal | 'removed' | 'removed-blocked' | 'closed';
+export type RoomExit = JoinRefusal | 'removed' | 'removed-blocked' | 'closed' | 'admin-removed' | 'admin-blocked' | 'admin-closed';
 
 export interface NetState {
   connected: boolean;
@@ -135,8 +135,8 @@ function putOut(exit: RoomExit) {
   wantedRoom = null;
   set({ room: null, chat: [], exit });
 }
-socket.on('room:kicked', (p) => putOut(p?.blocked ? 'removed-blocked' : 'removed'));
-socket.on('room:closed', () => putOut('closed'));
+socket.on('room:kicked', (p) => putOut(p?.admin ? (p.blocked ? 'admin-blocked' : 'admin-removed') : p?.blocked ? 'removed-blocked' : 'removed'));
+socket.on('room:closed', (p) => putOut(p?.admin ? 'admin-closed' : 'closed'));
 
 type GameEventListener = (data: any) => void;
 const gameListeners = new Set<GameEventListener>();
