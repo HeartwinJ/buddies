@@ -1,3 +1,5 @@
+import { CAMERA_LAYERS } from '../../../shared/calls.ts';
+
 /**
  * Cloudflare Realtime SFU's HTTPS API (https://developers.cloudflare.com/realtime/sfu/api/). One session is one
  * WebRTC connection of one browser. Holds the app secret, which must never reach a client or the log.
@@ -38,11 +40,26 @@ interface Reply {
   tracks?: (TrackResult & { status?: string })[];
 }
 
-/** A published microphone, as the SFU knows it. */
+/** A published microphone or camera, as the SFU knows it. */
 export interface TrackRef {
   sessionId: string;
   trackName: string;
 }
+/** What to receive. `high`: which quality, of a camera that's sent in two. */
+export interface TrackWish extends TrackRef {
+  high?: boolean;
+}
+
+/**
+ * Which quality to pass on. A high one that the sender has stopped sending makes way for the low one by itself. For a
+ * receiver whose network can't take it, Cloudflare could do that too (priorityOrdering: 'asciibetical'), but with that
+ * the high one often never arrives, on any network. So the receiver asks for the low one (see videoTransport.ts).
+ */
+const layer = (high: boolean) => ({
+  preferredRid: high ? CAMERA_LAYERS.high : CAMERA_LAYERS.low,
+  priorityOrdering: 'none',
+  ridNotAvailable: 'asciibetical',
+});
 
 export class Sfu {
   constructor(
@@ -89,7 +106,7 @@ export class Sfu {
     return sessionId;
   }
 
-  /** Publish the microphone on `mid` of a browser's offer. Returns the answer. */
+  /** Publish the microphone or camera on `mid` of a browser's offer. Returns the answer. */
   async publish(sessionId: string, offer: string, mid: string, trackName: string): Promise<string> {
     const reply = await this.request('POST', this.session(sessionId, '/tracks/new'), {
       sessionDescription: { type: 'offer', sdp: offer },
@@ -102,11 +119,13 @@ export class Sfu {
   }
 
   /**
-   * Have `sessionId` receive others' microphones. Each can fail on its own. An `offer` has to be answered with
+   * Have `sessionId` receive others' microphones or cameras. Each can fail on its own. An `offer` has to be answered with
    * `answer()` before anything else happens on this session.
    */
-  async pull(sessionId: string, tracks: TrackRef[]): Promise<{ offer: string | null; mids: (string | null)[] }> {
-    const reply = await this.request('POST', this.session(sessionId, '/tracks/new'), { tracks: tracks.map((t) => ({ location: 'remote', ...t })) }, this.slowMs);
+  async pull(sessionId: string, tracks: TrackWish[]): Promise<{ offer: string | null; mids: (string | null)[] }> {
+    const reply = await this.request('POST', this.session(sessionId, '/tracks/new'), {
+      tracks: tracks.map(({ sessionId, trackName, high }) => ({ location: 'remote', sessionId, trackName, ...(high !== undefined && { simulcast: layer(high) }) })),
+    }, this.slowMs);
     const results = this.tracksOf(reply);
     const mids = tracks.map((t) => {
       const r = results.find((x) => x.sessionId === t.sessionId && x.trackName === t.trackName);
@@ -120,6 +139,13 @@ export class Sfu {
 
   async answer(sessionId: string, sdp: string): Promise<void> {
     await this.request('PUT', this.session(sessionId, '/renegotiate'), { sessionDescription: { type: 'answer', sdp } });
+  }
+
+  /** Switch cameras that `sessionId` receives to another quality. */
+  async setLayers(sessionId: string, tracks: { mid: string; high: boolean }[]): Promise<void> {
+    const reply = await this.request('PUT', this.session(sessionId, '/tracks/update'), { tracks: tracks.map(({ mid, high }) => ({ mid, simulcast: layer(high) })) });
+    const failed = this.tracksOf(reply).find((t) => t.errorCode);
+    if (failed) throw new SfuError(String(failed.errorCode));
   }
 
   /** Stop tracks at once, without needing the browser's cooperation. Returns the ones that are still going. */

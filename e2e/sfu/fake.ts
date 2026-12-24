@@ -1,7 +1,7 @@
 /**
  * A stand-in for Cloudflare's Realtime SFU, written from its documentation and OpenAPI schema
  * (https://developers.cloudflare.com/realtime/sfu/api/). It checks what the real one checks: the secret, the shape of
- * requests, one change at a time per session, and that offers get answered. What carries the audio is pluggable: the
+ * requests, one change at a time per session, and that offers get answered. What carries the media is pluggable: the
  * unit tests use none (`noMedia`), the browser tests a real browser (chromium.ts).
  *
  * Measured on the real one, beyond the documentation:
@@ -10,17 +10,23 @@
  * - Asking for a track that never had any sound fails for it at once, with `not_found_track_error`. If that was all, there
  *   is still an offer, and nothing else works until it's answered. An unknown track gets no offer.
  * - A track that had sound before is passed on, even if nothing has been sent for 35 s.
+ *
+ * Simulcast is only acted out: a browser takes just one quality from another browser, so whoever asks for the low one gets
+ * that made smaller here. Requests have to fit the documentation, but this can't show that Cloudflare takes both, sends
+ * the one asked for, falls back to the other when it has to, or how much either costs.
  */
 import { randomUUID } from 'node:crypto';
 
 export interface Media {
   /** Take a browser's offer; returns the answer. */
   accept(session: string, offer: string): Promise<string>;
-  /** Send published tracks to a session: returns an offer and the media section of each. */
-  send(session: string, from: { session: string; mid: string }[]): Promise<{ offer: string; mids: string[] }>;
+  /** Send published tracks, in the quality asked for if any, to a session: returns an offer and the media section of each. */
+  send(session: string, from: { session: string; mid: string; rid?: string }[]): Promise<{ offer: string; mids: string[] }>;
   /** An offer without any of the tracks that were asked for; `lines`: with a media section for one all the same. */
   empty(session: string, lines: boolean): Promise<string>;
   finish(session: string, answer: string): Promise<void>;
+  /** Send another quality from now on. */
+  setLayer(session: string, mid: string, rid: string): Promise<void>;
   /** Stop a track, without telling the browser. */
   stop(session: string, mid: string): Promise<void>;
   /** The state of a session's connection, once descriptions have been exchanged. One that's lost is "closed", though it may come back. */
@@ -41,6 +47,7 @@ export const noMedia = (): Media => {
     },
     empty: async () => SDP,
     finish: async () => {},
+    setLayer: async () => {},
     stop: async () => {},
     state: async () => 'connected',
     packets: async () => ++packets,
@@ -63,6 +70,11 @@ export interface FakeTrack {
   passed?: boolean;
   /** For a published one: which connection of which browser it comes from. */
   ufrag?: string;
+  kind: 'audio' | 'video';
+  /** The qualities a published camera comes in, if more than one. */
+  rids: string[];
+  /** For a received one: the quality asked for. */
+  rid?: string;
 }
 interface Session {
   tracks: FakeTrack[];
@@ -74,12 +86,15 @@ interface Session {
   answered: boolean;
   /** Its browser had disconnected when we last looked. */
   gone: boolean;
+  /** Which connection of which browser answered its offers. */
+  ufrag?: string;
 }
 
-export type Op = 'new' | 'publish' | 'pull' | 'answer' | 'close' | 'inspect' | 'turn';
+export type Op = 'new' | 'publish' | 'pull' | 'answer' | 'close' | 'update' | 'inspect' | 'turn';
 /** What to do to a request: fail it, lose the reply (after doing it), or hold it until a promise resolves. */
 export type Trouble = { status: number; code: string } | 'lose-reply' | Promise<unknown>;
 
+const ufragOf = (sdp: string) => /a=ice-ufrag:(\S+)/.exec(sdp)?.[1];
 const isRefusal = (t: unknown): t is { status: number; code: string } => !!t && typeof t === 'object' && 'code' in t;
 
 export class FakeSfu {
@@ -122,6 +137,10 @@ export class FakeSfu {
   /** Tracks being sent to people: what Cloudflare charges for. Nothing goes to a browser that has no way to connect. */
   sending(): FakeTrack[] {
     return [...this.sessions.values()].flatMap((s) => (s.answered && !s.gone ? s.tracks : []).filter((t) => t.location === 'remote' && t.open && this.source(t)));
+  }
+  /** Cameras being sent: from and to which connection, and in which quality. */
+  watching() {
+    return [...this.sessions.values()].flatMap((s) => (s.answered && !s.gone ? s.tracks : []).flatMap((t) => (t.location === 'remote' && t.open && t.kind === 'video' && this.source(t) ? [{ from: this.source(t)!.ufrag, to: s.ufrag, rid: t.rid }] : [])));
   }
   count = (op: Op) => this.log.filter((l) => l.op === op).length;
 
@@ -170,7 +189,7 @@ export class FakeSfu {
     }
     const action = `${method} ${rest.join('/')}`;
     const remote = json?.tracks?.[0]?.location === 'remote';
-    const op: Op | undefined = method === 'POST' && id === 'new' ? 'new' : ({ 'POST tracks/new': remote ? 'pull' : 'publish', 'PUT renegotiate': 'answer', 'PUT tracks/close': 'close', 'GET ': 'inspect' } as const)[action];
+    const op: Op | undefined = method === 'POST' && id === 'new' ? 'new' : ({ 'POST tracks/new': remote ? 'pull' : 'publish', 'PUT renegotiate': 'answer', 'PUT tracks/close': 'close', 'PUT tracks/update': 'update', 'GET ': 'inspect' } as const)[action];
     if (!op) return fail(404, 'not_found');
     this.log.push({ op, session: op === 'new' ? undefined : id });
     const trouble = await this.trouble(op, json);
@@ -217,8 +236,9 @@ export class FakeSfu {
       }
       s.gone = false;
     }
-    if (op === 'inspect') return { status: 200, body: { tracks: s.tracks.map(({ open, packets: _p, heardAt: _h, ufrag: _u, passed: _d, ...t }) => ({ ...t, status: open ? 'active' : 'inactive' })), dataChannels: [] } };
+    if (op === 'inspect') return { status: 200, body: { tracks: s.tracks.map(({ open, packets: _p, heardAt: _h, ufrag: _u, passed: _d, kind: _k, rids: _r, rid: _i, ...t }) => ({ ...t, status: open ? 'active' : 'inactive' })), dataChannels: [] } };
     if (op === 'close') return this.close(id, s, json, fail);
+    if (op === 'update') return this.update(id, s, json, fail);
     if (op === 'pull' && json?.tracks?.every((t: any) => !this.source(t)))
       return { status: 200, body: { requiresImmediateRenegotiation: false, tracks: json.tracks.map((t: any) => this.notFound(t)) } };
     // One change at a time, and an offer has to be answered before the next.
@@ -231,6 +251,7 @@ export class FakeSfu {
       if (op === 'answer') return await this.answer(id, s, json, fail);
       const tracks: any[] = json?.tracks;
       if (!Array.isArray(tracks) || !tracks.length || tracks.length > 64 || new Set(tracks.map((t) => t.location)).size > 1) return fail(406, 'invalid_params');
+      if (tracks.some((t) => this.wrongLayer(t.simulcast, this.source(t)))) return fail(400, 'invalid_params');
       return op === 'pull' ? await this.pull(id, s, tracks) : await this.publish(id, s, tracks, json.sessionDescription, fail);
     } finally {
       s.busy = false;
@@ -240,9 +261,36 @@ export class FakeSfu {
   private async publish(id: string, s: Session, tracks: any[], offer: any, fail: (status: number, code: string) => { status: number; body: any }) {
     if (offer?.type !== 'offer' || !offer.sdp) return fail(406, 'invalid_session_description');
     const sdp = await this.media.accept(id, offer.sdp);
-    for (const { mid, trackName } of tracks) s.tracks.push({ location: 'local', mid, trackName, open: true, packets: 0, heardAt: null, ufrag: /a=ice-ufrag:(\S+)/.exec(offer.sdp)?.[1] });
+    const kind = /^m=video/m.test(offer.sdp) ? 'video' : 'audio';
+    const rids = /^a=simulcast:send (\S+)/m.exec(offer.sdp)?.[1].split(';') ?? [];
+    for (const { mid, trackName } of tracks) s.tracks.push({ location: 'local', mid, trackName, open: true, packets: 0, heardAt: null, ufrag: ufragOf(offer.sdp), kind, rids });
     s.answered = true;
     return { status: 200, body: { requiresImmediateRenegotiation: false, tracks: tracks.map(({ mid, trackName }) => ({ mid, trackName })), sessionDescription: { type: 'answer', sdp } } };
+  }
+
+  /** The quality to pass on. With this order the real one often doesn't get to the high one, so here it never does. */
+  private layerOf(simulcast: any): string | undefined {
+    return simulcast?.priorityOrdering === 'asciibetical' ? 'l' : simulcast?.preferredRid;
+  }
+
+  /** What's wrong with a wish for a quality, if anything. (The real one's codes for this aren't documented.) */
+  private wrongLayer(simulcast: any, source: FakeTrack | undefined) {
+    if (!simulcast) return false;
+    const orders = [undefined, 'none', 'asciibetical'];
+    return !orders.includes(simulcast.priorityOrdering) || !orders.includes(simulcast.ridNotAvailable) || (source && !source.rids.includes(simulcast.preferredRid));
+  }
+
+  private async update(id: string, s: Session, json: any, fail: (status: number, code: string) => { status: number; body: any }) {
+    if (!json?.tracks?.length) return fail(406, 'invalid_params');
+    const change = async ({ mid, simulcast }: any) => {
+      const t = s.tracks.find((x) => x.mid === mid && x.location === 'remote' && x.open);
+      if (!t || !simulcast || this.wrongLayer(simulcast, this.source(t))) return { mid, errorCode: 'update_track_error', errorDescription: 'Not configured for this' };
+      t.rid = this.layerOf(simulcast)!;
+      await this.media.setLayer(id, mid, t.rid);
+      return { mid };
+    };
+    const tracks = await Promise.all(json.tracks.map(change));
+    return { status: 200, body: { requiresImmediateRenegotiation: false, tracks } };
   }
 
   private async pull(id: string, s: Session, tracks: any[]) {
@@ -257,14 +305,14 @@ export class FakeSfu {
       s.offered = true;
       return { status: 200, body: { requiresImmediateRenegotiation: true, tracks: tracks.map(failed), sessionDescription: { type: 'offer', sdp } } };
     }
-    const from = tracks.flatMap((t, i) => (found[i] ? [{ session: t.sessionId as string, mid: found[i].mid }] : []));
+    const from = tracks.flatMap((t, i) => (found[i] ? [{ session: t.sessionId as string, mid: found[i].mid, rid: this.layerOf(t.simulcast) }] : []));
     const { offer, mids } = await this.media.send(id, from);
     s.offered = true;
     const results = tracks.map((t, i) => {
       if (!found[i]) return failed(t);
       const mid = mids.shift()!;
       found[i].passed = true;
-      s.tracks.push({ location: 'remote', mid, trackName: t.trackName, sessionId: t.sessionId, open: true, packets: 0, heardAt: null });
+      s.tracks.push({ location: 'remote', mid, trackName: t.trackName, sessionId: t.sessionId, open: true, packets: 0, heardAt: null, kind: found[i].kind, rids: [], rid: this.layerOf(t.simulcast) });
       return { sessionId: t.sessionId, trackName: t.trackName, mid };
     });
     return { status: 200, body: { requiresImmediateRenegotiation: true, tracks: results, sessionDescription: { type: 'offer', sdp: offer } } };
@@ -290,6 +338,7 @@ export class FakeSfu {
     await this.media.finish(id, json.sessionDescription.sdp);
     s.offered = false;
     s.answered = true;
+    s.ufrag = ufragOf(json.sessionDescription.sdp);
     return { status: 200, body: {} };
   }
 

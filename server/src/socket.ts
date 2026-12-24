@@ -184,6 +184,11 @@ export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts |
     onCall('call:answer', (c, room, _, p) => c.answer(room, socket, p));
     onCall('call:mute', (c, room, _, p) => c.setMuted(room, socket, p));
     onCall('call:speaking', (c, room, _, p) => c.speaking(room, socket, p));
+    onCall('call:cam-publish', (c, room, _, p) => c.publishCamera(room, socket, p));
+    onCall('call:cam-live', (c, room, _, p) => c.live(room, socket, p, 'cam'));
+    onCall('call:cam-unpublish', (c, room, _, p) => c.unpublishCamera(room, socket, p?.session));
+    onCall('call:cam-watch', (c, room, _, p) => c.watch(room, socket, p));
+    onCall('call:cam-answer', (c, room, _, p) => c.answer(room, socket, p, 'eye'));
     onCall('call:moderate', (c, room, id, p) => done(c.moderate(room, id, p)));
     onCall('call:mute-all', (c, room, id) => done(c.muteAll(room, id)));
 

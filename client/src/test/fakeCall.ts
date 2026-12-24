@@ -7,10 +7,10 @@ import { vi } from 'vitest';
 import type { CallHello, CallMember, CallView } from '../../../shared/calls.ts';
 import { fakeNet, fakeNetModule, socketHandlers } from './fakeNet.ts';
 
-export const member = (id: string, patch: Partial<CallMember> = {}): CallMember => ({ id, listening: false, muted: false, speaking: false, mic: Number(id.slice(1)) || 1, ...patch });
-export const view = (members: CallMember[] = [], patch: Partial<CallView> = {}): CallView => ({ on: true, guests: true, members, ...patch });
+export const member = (id: string, patch: Partial<CallMember> = {}): CallMember => ({ id, listening: false, muted: false, speaking: false, mic: Number(id.slice(1)) || 1, cam: null, ...patch });
+export const view = (members: CallMember[] = [], patch: Partial<CallView> = {}): CallView => ({ on: true, guests: true, members, cameras: members.filter((m) => m.cam !== null).length, ...patch });
 
-export const JOINED = { ok: true, iceServers: [], renewMs: null, resumed: false, publishing: false, muted: false };
+export const JOINED = { ok: true, iceServers: [], renewMs: null, resumed: false, publishing: false, muted: false, camera: false, filming: false, offs: 0 };
 
 /** What requests are answered with: a value, or a function of the payload. Anything else gets `{ ok: true }`; 'never' times out. */
 export const answers: Record<string, unknown> = {};

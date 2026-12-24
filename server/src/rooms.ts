@@ -112,6 +112,7 @@ const REFUSALS: Record<Exclude<JoinRefusal, 'not-found'>, string> = {
 export interface RoomCalls {
   memberGone(room: Room, id: PlayerId): void;
   roomGone(room: Room): void;
+  /** A host changed who may be in the call, or in the room. */
   settingsChanged(room: Room): void;
 }
 
@@ -438,6 +439,7 @@ export class Room {
       for (const other of others) this.putOut(other, true);
     }
     this.putOut(id, block);
+    if (block) this.hooks.calls?.()?.settingsChanged(this);
     return null;
   }
 
@@ -515,6 +517,7 @@ export class Room {
       this.locked = s.locked;
       this.allowed = new Set(s.locked ? this.players.keys() : []);
       this.system(`${me.name} ${s.locked ? 'locked' : 'unlocked'} the room`);
+      this.hooks.calls?.()?.settingsChanged(this);
     }
     if ((s.chatMode === 'everyone' || s.chatMode === 'hosts') && s.chatMode !== this.chatMode) {
       this.chatMode = s.chatMode;

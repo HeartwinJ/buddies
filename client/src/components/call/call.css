@@ -22,7 +22,8 @@
   font-size: var(--fs-sm); font-weight: 600; line-height: 1; user-select: none; touch-action: manipulation; -webkit-touch-callout: none;
 }
 .call-btn.wide { grid-column: span 2; }
-button.call-btn:hover { background: var(--surface-3); }
+.call-btn[aria-disabled], .call-btn:disabled { opacity: 0.45; cursor: default; }
+button.call-btn:not([aria-disabled], :disabled):hover { background: var(--surface-3); }
 .call-btn.off { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); }
 .call-btn.live { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent-text); }
 .call-btn.end { color: var(--danger); }
@@ -38,6 +39,12 @@ button.call-btn:hover { background: var(--surface-3); }
 }
 .stacked .call-more { box-shadow: 0 0 0 2px var(--surface-1); }
 
+.call-tiles { height: 182px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.call-tiles > * { grid-column: span 3; }
+.call-tiles.n1 > * { grid-column: 1 / -1; grid-row: 1 / -1; }
+.call-tiles.n2 > *, .call-tiles.n3 > :first-child { grid-row: 1 / -1; }
+.call-tiles.n5 > :nth-child(n + 3), .call-tiles.n6 > * { grid-column: span 2; }
+
 .call-section { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; border-bottom: 1px solid var(--border); }
 .call-head { height: 28px; display: flex; align-items: center; gap: 4px; }
 .call-head strong { font-weight: 600; }
@@ -51,11 +58,15 @@ button.call-btn:hover { background: var(--surface-3); }
 .call-voice { flex: none; display: grid; place-items: center; width: 18px; height: 18px; color: var(--text-3); }
 .call-voice.muted { color: var(--danger); }
 .call-voice.speaking { color: var(--success); }
+.call-voice.cam { color: var(--accent-text); }
 
 .call-rail {
   grid-area: side; min-width: 0; overflow-y: auto; scrollbar-width: none; background: var(--surface-1); border-left: 1px solid var(--border);
-  display: grid; grid-template-columns: repeat(3, 28px); justify-content: space-between; align-content: start; gap: 12px 0; padding: 16px 16px 16px 15px;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 12px 11px;
 }
+.call-rail .call-tile { flex: none; height: 68px; }
+.call-rail .call-name { left: 4px; bottom: 4px; max-width: calc(100% - 8px); }
+.call-rail > div:not(.call-tile) { display: grid; grid-template-columns: repeat(3, 28px); justify-content: space-between; gap: 12px 0; padding: 4px; }
 
 /* ---------- joining and settings ---------- */
 .call-panel-side {
@@ -64,9 +75,15 @@ button.call-btn:hover { background: var(--surface-3); }
 }
 .call-panel-head { flex: none; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 12px; border-bottom: 1px solid var(--border); }
 .call-panel-head strong { font-weight: 600; }
-.call-panel-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 12px; }
+.call-panel-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
 .call-panel-body > * { flex: none; }
 .call-panel-foot { flex: none; padding: 12px 12px max(12px, var(--safe-bottom)); border-top: 1px solid var(--border); }
+.call-preview { position: relative; height: 178px; overflow: hidden; border-radius: var(--r-md); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.call-preview > div { height: 100%; padding: 0 16px 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-2); }
+.call-preview > [role='alert'] { gap: 4px; }
+.call-preview strong { font-weight: 600; color: var(--text); }
+.call-preview .mantine-Button-root { position: absolute; left: 8px; right: 8px; bottom: 8px; width: auto; height: 32px; }
+.call-video.on ~ .mantine-Button-root { background: var(--glass); }
 .call-level { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: var(--fs-xs); color: var(--text-3); }
 .call-level > div { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 8px; }
 .call-level i { border-radius: 2px; background: var(--surface-3); }
@@ -89,9 +106,15 @@ button.call-btn:hover { background: var(--surface-3); }
 .call-grid li { flex: none; width: var(--w); height: var(--h); }
 .call-tile {
   position: relative; width: 100%; height: 100%; display: grid; place-items: center; padding-bottom: var(--under); overflow: hidden;
-  border-radius: var(--r-md); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: 10px; background: var(--surface-2);
 }
-.call-tile.speaking { box-shadow: inset 0 0 0 2px var(--success); }
+/* Over the picture. */
+.call-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.call-tile.speaking::after { box-shadow: inset 0 0 0 2px var(--success), inset 0 0 0 3px rgb(0 0 0 / 0.5); }
+/* Cropped to the tile. Of a phone held upright, the part above the middle, where the face is. */
+.call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: 0; pointer-events: none; }
+.call-video.on { opacity: 1; }
+.call-video.mirrored { transform: scaleX(-1); }
 .call-name {
   position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); height: 20px; padding: 0 6px; border-radius: var(--r-sm);
   display: flex; align-items: center; gap: 4px; background: var(--glass); font-size: var(--fs-xs); font-weight: 600;
@@ -103,6 +126,8 @@ button.call-btn:hover { background: var(--surface-3); }
 .room.side-collapsed.with-rail { grid-template-columns: minmax(0, 1fr) 144px; }
 .room.with-calls.with-call-panel { grid-template-columns: minmax(0, 1fr) var(--sidebar-w); }
 .room.with-call-panel .sidebar { visibility: hidden; }
+/* On phones the panel lies over it: over all of it, whatever the games and the lobby have put on top of each other. */
+.room.with-call-panel .room-main { isolation: isolate; }
 
 /* Full screen: the panel goes below the game's bar, which stays where it is with its controls. */
 .room.focus.with-calls.with-call-panel { grid-template-columns: minmax(0, 1fr) var(--sidebar-w); grid-template-areas: 'main side'; }
@@ -122,12 +147,16 @@ button.call-btn:hover { background: var(--surface-3); }
 
 @media (max-width: 860px) {
   .call-bar {
-    grid-area: bar; height: calc(44px + 1px); display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); background: var(--surface-1);
+    grid-area: bar; min-width: 0; border-bottom: 1px solid var(--border); background: var(--surface-1);
     padding: 0 max(12px, var(--safe-right)) 0 max(12px, var(--safe-left));
   }
+  .call-bar-row { height: 44px; display: flex; align-items: center; gap: 4px; }
   .call-bar .call-row { flex: none; width: 144px; gap: 6px; }
   .call-bar .call-btn { width: 40px; }
-  .call-trouble { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); text-align: right; padding-right: 4px; }
+  .call-bar .call-btn.cams { width: 58px; gap: 4px; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .call-tray { padding: 4px 0 12px; }
+  .call-tray .call-tiles { height: 140px; gap: 6px; }
+  .call-bar .call-trouble { font-size: var(--fs-xs); }
   .call-signin.mantine-Button-root { height: 36px; flex: none; }
 
   .room.in-call { grid-template-rows: calc(var(--topbar-h) + var(--safe-top)) auto minmax(0, 1fr); grid-template-areas: 'top' 'bar' 'main'; --below-bars: calc(var(--topbar-h) + var(--safe-top) + 45px); }
@@ -135,7 +164,7 @@ button.call-btn:hover { background: var(--surface-3); }
   .room.in-call .drawer-backdrop { top: var(--below-bars); }
 
   .room.focus.in-call { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'bar' 'main'; --below-bars: calc(var(--safe-top) + 45px); }
-  .room.focus.in-call .call-bar { height: calc(45px + var(--safe-top)); padding-top: var(--safe-top); }
+  .room.focus.in-call .call-bar { padding-top: var(--safe-top); }
   .room.focus.in-call .game-bar { padding-top: 4px; }
 
   /* The panel covers the game (which stays mounted underneath), never the bars. */
@@ -149,8 +178,19 @@ button.call-btn:hover { background: var(--surface-3); }
   .with-calls .lobby-hint { display: none; }
   .with-calls .lobby-head p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* All five controls and faces, down to 360 px. */
+@media (max-width: 374px) {
+  .call-bar .call-row { width: 136px; gap: 4px; }
+}
 /* With one more button in the top bar, "Invite" is down to its icon. */
 @media (max-width: 430px) {
   .with-calls .invite .mantine-Button-label { display: none; }
   .with-calls .invite .mantine-Button-section { margin: 0; }
+}
+
+/* No room for it beside the switch. */
+@media (max-width: 380px) {
+  .lobby-cameras {
+    display: none;
+  }
 }

@@ -31,7 +31,7 @@ beforeEach(() => {
     'call:answer': { ok: true },
     'call:pull': { ok: true, sdp: 'mids:0,1', tracks: [{ mid: '0', id: 'ann', mic: 1 }, { mid: '1', id: 'ben', mic: 2 }], retry: false },
   };
-  events = { onTrack: vi.fn(), onSending: vi.fn(), onTrouble: vi.fn(), onRefused: vi.fn() };
+  events = { onTrack: vi.fn(), onSending: vi.fn(), onTrouble: vi.fn(), onRefused: vi.fn(), onStrain: vi.fn() };
   t = new SfuTransport(ICE, ask as any, events as any);
 });
 afterEach(() => {
@@ -411,4 +411,50 @@ describe('while the server is out of reach', () => {
     await tick(1000);
     expect(events.onTrouble).toHaveBeenLastCalledWith(expect.stringContaining('Still trying'));
   });
+});
+
+describe('sound that gets lost', () => {
+  /** Of `n` packets since the last look, how many didn't make it; what we send is judged by the other side. */
+  const look = async (pc: FakePc, n: number, lost: number, sent?: number) => {
+    const s = (pc.stats[0] ??= { type: 'inbound-rtp', packetsReceived: 0, packetsLost: 0 }) as any;
+    s.packetsReceived += n - lost;
+    s.packetsLost += lost;
+    pc.stats[1] = sent === undefined ? { type: 'codec' } : { type: 'remote-inbound-rtp', fractionLost: sent };
+    await tick(5000);
+  };
+  it('is a strain when it goes on, and over once it has been fine for a while', async () => {
+    t.receive(both);
+    await tick();
+    const [pc] = FakePc.all;
+    await look(pc, 100, 50);
+    await look(pc, 100, 0);
+    await look(pc, 100, 50);
+    expect(events.onStrain).not.toHaveBeenCalled();
+    await look(pc, 100, 20);
+    expect(events.onStrain).toHaveBeenLastCalledWith(true);
+    // Too little to tell by.
+    await look(pc, 10, 9);
+    for (let i = 0; i < 4; i++) await look(pc, 100, 0);
+    expect(events.onStrain).toHaveBeenCalledTimes(1);
+    await look(pc, 100, 5);
+    expect(events.onStrain).toHaveBeenLastCalledWith(false);
+  });
+  it('also on the way out', async () => {
+    t.send(track());
+    await tick();
+    const [pc] = FakePc.all;
+    await look(pc, 0, 0, 0.3);
+    await look(pc, 0, 0, 0.1);
+    expect(events.onStrain).toHaveBeenLastCalledWith(true);
+  });
+});
+
+it('sends a microphone over a new connection when asked, at once', async () => {
+  t.replace();
+  t.send(track());
+  await tick();
+  t.replace();
+  await tick();
+  expect(FakePc.all.map((pc) => pc.connectionState)).toEqual(['closed', 'connected']);
+  expect(events.onTrouble).not.toHaveBeenCalled();
 });

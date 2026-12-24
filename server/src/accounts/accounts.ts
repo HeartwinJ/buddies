@@ -207,6 +207,12 @@ export class Accounts {
     }
   }
 
+  /** Sessions also just run out. Cheap enough to ask every few seconds. */
+  expire() {
+    const now = this.now();
+    if ([...this.io.sockets.sockets.values(), ...(this.awaySockets() as Iterable<S>)].some((s) => s.data.session && s.data.session.expiresAt <= now)) this.recheck();
+  }
+
   /** Have an account's open pages fetch who they are again (after a rename). */
   refreshPages(userId: string) {
     for (const s of this.io.sockets.sockets.values()) if (s.data.session?.userId === userId) s.emit('account:changed');

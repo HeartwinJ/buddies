@@ -5,6 +5,7 @@ import { IconCheck, IconLink, IconLayoutSidebarRight, IconLayoutSidebarRightFill
 import { getName, joinRoom, leaveRoom, setName, useNet, type RoomExit } from '../net.ts';
 import { useAccount } from '../account.ts';
 import { closePanel, leftRoom, useCallFact } from '../call/store.ts';
+import { coverTiles } from '../call/tiles.ts';
 import { navigate, toast } from '../ui.ts';
 import { LIMITS, type RoomView } from '../../../shared/protocol.ts';
 import { Lobby } from '../components/Lobby.tsx';
@@ -69,6 +70,14 @@ export function RoomPage({ code }: { code: string }) {
   const inCall = useCallFact((s) => s.phase === 'in');
   const canTalk = useCallFact((s) => s.canTalk);
   const callPanel = useCallFact((s) => s.panel);
+  const [grid, setGrid] = useState(false);
+  const lobbyGrid = grid && room?.status === 'lobby' && inCall && canTalk;
+  // Phones: the drawer lies over all cameras, and the panel over the large grid.
+  const covered = narrow && (drawer || (callPanel && lobbyGrid));
+  useEffect(() => {
+    coverTiles(covered);
+    return () => coverTiles(false);
+  }, [covered]);
   const here = room?.code === code;
   useEffect(() => (here ? leftRoom : undefined), [here]);
   // Phones: the panel takes the place of the game, so the drawer makes way, and the other way around.
@@ -78,7 +87,6 @@ export function RoomPage({ code }: { code: string }) {
   useEffect(() => {
     if (drawer) closePanel();
   }, [drawer]);
-  const [grid, setGrid] = useState(false);
   useEffect(() => {
     if (!inCall) setGrid(false);
   }, [inCall]);
@@ -246,7 +254,6 @@ export function RoomPage({ code }: { code: string }) {
     setCollapsed(callPanel ? false : !collapsed);
   };
   const panelLabel = `${panelVisible ? 'Hide' : 'Show'} players and chat${unread ? ` (${unread} unread)` : ''}`;
-  const lobbyGrid = grid && room.status === 'lobby' && inCall && canTalk;
   const rail = !narrow && !focus && collapsed && !callPanel && inCall && canTalk && !lobbyGrid;
 
   const focusExtra = hasCalls && !narrow && (
@@ -301,7 +308,7 @@ export function RoomPage({ code }: { code: string }) {
           </ActionIcon>
         </Tooltip>
       </header>
-      {narrow && inCall && <PhoneCallBar room={room} />}
+      {narrow && inCall && <PhoneCallBar room={room} focus={focus} inGrid={lobbyGrid} />}
       <main className="room-main" inert={narrow && callPanel}>
         {room.status === 'lobby' ? (
           <Lobby room={room} view={inCall && canTalk ? { grid, show: setGrid } : undefined} />
@@ -310,7 +317,7 @@ export function RoomPage({ code }: { code: string }) {
         )}
       </main>
       <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden />
-      <Sidebar room={room} onClose={() => setDrawer(false)} call={!narrow} callInGrid={lobbyGrid} />
+      <Sidebar room={room} onClose={() => setDrawer(false)} call={!narrow} callInGrid={lobbyGrid} tiles={!focus && !collapsed && !callPanel} />
       {rail && <CallRail room={room} />}
       {callPanel && <CallPanel room={room} />}
     </div>

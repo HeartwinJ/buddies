@@ -1,6 +1,6 @@
 /**
  * Lets a headless Chromium do the SFU's side of WebRTC for the fake SFU: one RTCPeerConnection per session, passing
- * received audio on. So the app's own browsers make real connections and carry real sound, without Cloudflare.
+ * received audio and video on. So the app's own browsers make real connections and carry real media, without Cloudflare.
  */
 import { chromium } from 'playwright';
 import type { Media } from './fake.ts';
@@ -21,6 +21,8 @@ export async function chromiumMedia(): Promise<{ media: Media; close: () => Prom
       if (!pc) {
         pcs.set(id, (pc = new RTCPeerConnection()));
         pc.onconnectionstatechange = () => pc!.connectionState === 'failed' && pc!.close();
+        // Browsers only allow so many, and the server's checks make sessions that nobody ever connects to.
+        setTimeout(() => pc!.remoteDescription || pc!.close(), 60_000);
       }
       return pc;
     };
@@ -34,7 +36,7 @@ export async function chromiumMedia(): Promise<{ media: Media; close: () => Prom
       const pc = pcOf(id);
       pc.ontrack = (e) => {
         // Chromium only runs a remote track that is being played.
-        const a = new Audio();
+        const a = document.createElement(e.track.kind as 'audio' | 'video');
         a.srcObject = new MediaStream([e.track]);
         a.muted = true;
         void a.play();
@@ -43,11 +45,21 @@ export async function chromiumMedia(): Promise<{ media: Media; close: () => Prom
       await pc.setLocalDescription();
       return gathered(pc);
     };
-    w.send = async (id: string, from: { session: string; mid: string }[]) => {
+    const scale = (rid?: string) => (rid === 'l' ? 2 : 1);
+    w.send = async (id: string, from: { session: string; mid: string; rid?: string }[]) => {
       const pc = pcOf(id);
-      const added = from.map((f) => pc.addTransceiver(at(pcOf(f.session), f.mid).receiver.track, { direction: 'sendonly' }));
+      const added = from.map((f) => {
+        const { track } = at(pcOf(f.session), f.mid).receiver;
+        return pc.addTransceiver(track, { direction: 'sendonly', ...(track.kind === 'video' && { sendEncodings: [{ scaleResolutionDownBy: scale(f.rid) }] }) });
+      });
       await pc.setLocalDescription();
       return { offer: await gathered(pc), mids: added.map((t) => t.mid!) };
+    };
+    w.setLayer = async (id: string, mid: string, rid: string) => {
+      const { sender } = at(pcOf(id), mid);
+      const p = sender.getParameters();
+      p.encodings[0].scaleResolutionDownBy = scale(rid);
+      await sender.setParameters(p);
     };
     w.empty = async (id: string, lines: boolean) => {
       const pc = pcOf(id);
@@ -87,6 +99,7 @@ export async function chromiumMedia(): Promise<{ media: Media; close: () => Prom
       send: (s, from) => call('send', s, from),
       empty: (s, lines) => call('empty', s, lines),
       finish: (s, answer) => call('finish', s, answer),
+      setLayer: (s, mid, rid) => call('setLayer', s, mid, rid),
       stop: (s, mid) => call('stop', s, mid),
       state: async (s) => {
         const state = await call<RTCPeerConnectionState>('state', s);

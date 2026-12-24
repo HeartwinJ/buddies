@@ -42,7 +42,10 @@ const io = new Server<ClientToServer, ServerToClient>(server, {
 
 const rooms = new RoomManager(io);
 const accounts = orStop(() => startAccounts(process.env, DATA_DIR, io));
-if (accounts) setInterval(() => accounts.prune(), 60 * 60_000).unref();
+if (accounts) {
+  setInterval(() => accounts.prune(), 60 * 60_000).unref();
+  setInterval(() => accounts.expire(), 5000).unref();
+}
 const calls = startCalls(process.env, io, accounts);
 registerSockets(io, rooms, accounts, calls);
 const persistence = setupPersistence(rooms);

@@ -14,7 +14,7 @@ setInterval(() => void sfu.sweep().catch((err) => console.error('[fake sfu]', er
 
 const server = createServer(async (req, res) => {
   const reply = (status: number, body: unknown) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
-  if (req.url === '/state') return reply(200, { publishing: sfu.publishing().map((t) => t.ufrag), sending: sfu.sending().length, passed: sfu.publishing().flatMap((t) => (t.passed ? [t.ufrag] : [])), overlaps: sfu.overlaps });
+  if (req.url === '/state') return reply(200, { publishing: sfu.publishing().map((t) => t.ufrag), sending: sfu.sending().length, passed: sfu.publishing().flatMap((t) => (t.passed ? [t.ufrag] : [])), watching: sfu.watching(), overlaps: sfu.overlaps });
   // /fail-next/<ufrag>/<lines|bare>: the next request for that microphone fails.
   const [, what, ufrag, shape] = req.url!.split('/');
   if (what === 'fail-next') {

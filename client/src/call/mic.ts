@@ -1,9 +1,10 @@
 /** Getting at a microphone, and measuring how loud it is. */
 import { SpeakingDetector, rmsDb } from './speaking.ts';
 
-export type MicTrouble = 'insecure' | 'blocked' | 'busy' | 'missing' | 'failed';
+/** What can be wrong with a microphone or camera. */
+export type DeviceTrouble = 'insecure' | 'blocked' | 'busy' | 'missing' | 'failed';
 
-export const MIC_TROUBLE: Record<MicTrouble, { title: string; hint: string }> = {
+export const MIC_TROUBLE: Record<DeviceTrouble, { title: string; hint: string }> = {
   insecure: { title: 'The microphone needs a secure page', hint: 'Browsers only allow it over HTTPS (or on localhost). Whoever runs this server can set that up.' },
   blocked: { title: 'The microphone is blocked', hint: 'Allow it for this site in your browser’s address bar or settings, then try again.' },
   busy: { title: 'The microphone is busy', hint: 'Another app may be using it. Close that, or pick another microphone.' },
@@ -11,7 +12,7 @@ export const MIC_TROUBLE: Record<MicTrouble, { title: string; hint: string }> = 
   failed: { title: 'The microphone didn’t start', hint: 'Try again, or pick another one.' },
 };
 
-function troubleOf(err: unknown): MicTrouble {
+export function troubleOf(err: unknown): DeviceTrouble {
   switch ((err as Error | null)?.name) {
     case 'NotAllowedError':
     case 'SecurityError':
@@ -28,7 +29,7 @@ function troubleOf(err: unknown): MicTrouble {
 }
 
 /** Open a microphone. If the one asked for is gone, the default one is used. */
-export async function openMic(deviceId: string | null): Promise<{ track: MediaStreamTrack } | { trouble: MicTrouble }> {
+export async function openMic(deviceId: string | null): Promise<{ track: MediaStreamTrack } | { trouble: DeviceTrouble }> {
   const devices = navigator.mediaDevices as MediaDevices | undefined;
   if (!devices?.getUserMedia) return { trouble: window.isSecureContext ? 'failed' : 'insecure' };
   const open = async (id: string | null) => {
@@ -46,12 +47,12 @@ export async function openMic(deviceId: string | null): Promise<{ track: MediaSt
   }
 }
 
-export interface MicChoice {
+export interface DeviceChoice {
   value: string;
   label: string;
 }
 /** The microphones there are. Browsers only name them once one has been allowed. */
-export async function listMics(): Promise<MicChoice[]> {
+export async function listMics(): Promise<DeviceChoice[]> {
   try {
     const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId);
     // Chrome lists the default one twice: as itself, and as "Default - …".

@@ -6,11 +6,12 @@ import { notifications } from '@mantine/notifications';
 
 vi.mock('../../net.ts', async () => (await import('../../test/fakeNet.ts')).fakeNetModule);
 
-import { closePanel, leftRoom, openPanel, setJoinMuted, setPtt, startJoining } from '../../call/store.ts';
+import { closePanel, leftRoom, openPanel, setJoinMuted, setPtt, pickCamera, startJoining, toggleCamera } from '../../call/store.ts';
 import { answers, asked, hello, member, requests, resetCall, said, stubPlayback, tell, view } from '../../test/fakeCall.ts';
 import { fakeApi } from '../../test/fakeApi.ts';
 import { makePlayer, makeRoom, resetFakeNet } from '../../test/fakeNet.ts';
-import { FakeAudioContext, domError, media, stubRtc } from '../../test/fakeRtc.ts';
+import { setPicture } from '../../call/tiles.ts';
+import { FakeAudioContext, domError, media, stubRtc, track } from '../../test/fakeRtc.ts';
 import { renderWithTheme } from '../../test/render.tsx';
 import { PlayerAvatar } from '../PlayerAvatar.tsx';
 import { CallPanel } from './CallPanel.tsx';
@@ -63,7 +64,7 @@ describe('getting into the call', () => {
       <div id="c">
         <CallSlot />
         <PhoneCallButton />
-        <CallSection room={room()} inGrid={false} />
+        <CallSection room={room()} inGrid={false} tiles />
       </div>,
     );
     expect(container.querySelector('#c')).toBeEmptyDOMElement();
@@ -134,12 +135,12 @@ describe('the panel', () => {
     renderWithTheme(<CallPanel room={room()} />);
     act(() => void openPanel());
     expect(button('Join 2 people')).toBeDisabled();
-    expect(screen.getByRole('combobox')).toHaveTextContent('Waiting for your browser…');
+    expect(screen.getByRole('combobox', { name: 'Microphone' })).toHaveTextContent('Waiting for your browser…');
     grant();
     await waitFor(() => expect(button('Join 2 people')).toBeEnabled());
     FakeAudioContext.level = 1;
     await waitFor(() => expect(document.querySelectorAll('.call-level i.on').length).toBe(24));
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'usb');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'usb');
     await userEvent.click(screen.getByRole('switch', { name: 'Join muted' }));
     await waitFor(() => expect(media.getUserMedia).toHaveBeenLastCalledWith({ audio: expect.objectContaining({ deviceId: { exact: 'usb' } }) }));
     await userEvent.click(button('Join 2 people'));
@@ -207,7 +208,7 @@ describe('the controls in the call', () => {
     await act(async () => live({ ok: true }));
     await waitFor(() => expect(document.querySelector('.call-btn .mantine-Loader-root')).not.toBeInTheDocument());
     await userEvent.click(button('Mute'));
-    expect(button('Unmute')).toHaveTextContent('Unmute');
+    expect(button('Unmute')).toHaveClass('off');
     await userEvent.click(button('Leave call'));
     expect(said('call:leave')).toHaveLength(1);
     expect(button(/^Join call/)).toBeInTheDocument();
@@ -222,7 +223,7 @@ describe('the controls in the call', () => {
     const held = () => b.getAttribute('aria-pressed') === 'true';
     fireEvent.pointerDown(b, { pointerId: 1 });
     expect(held()).toBe(true);
-    expect(b).toHaveTextContent('Talking');
+    expect(b).toHaveClass('live');
     fireEvent.pointerUp(b);
     expect(held()).toBe(false);
     fireEvent.pointerDown(b);
@@ -338,7 +339,7 @@ describe('the controls in the call', () => {
     renderWithTheme(
       <>
         <PhoneCallBar room={room()} />
-        <CallSection room={room()} inGrid={false} />
+        <CallSection room={room()} inGrid={false} tiles />
       </>,
     );
     expect(screen.getAllByText('Reconnecting…')).toHaveLength(2);
@@ -433,7 +434,7 @@ describe('who’s in the call', () => {
 
   it('the side panel’s part, for hosts', async () => {
     await join();
-    renderWithTheme(<CallSection room={room()} inGrid />);
+    renderWithTheme(<CallSection room={room()} inGrid tiles />);
     expect(screen.getByText('Everyone is in the large grid')).toBeInTheDocument();
     expect(screen.getByText('2 of 15')).toBeInTheDocument();
     await userEvent.click(button('Mute all'));
@@ -445,8 +446,8 @@ describe('who’s in the call', () => {
 
   it('and for guests', async () => {
     await hello({ canTalk: false, view: view([member('p2')]) });
-    renderWithTheme(<CallSection room={room(3, { manage: undefined })} inGrid={false} />);
-    expect(screen.getByText('Guests can listen. Sign in to talk.')).toBeInTheDocument();
+    renderWithTheme(<CallSection room={room(3, { manage: undefined })} inGrid={false} tiles />);
+    expect(screen.getByText('Guests can listen. Sign in to talk and see cameras.')).toBeInTheDocument();
     await userEvent.click(button('Sign in to talk'));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getAllByRole('button')[0]);
@@ -474,7 +475,7 @@ describe('who’s in the call', () => {
     );
     expect(within(screen.getByRole('complementary')).getAllByTitle(/./)).toHaveLength(4);
     const tiles = screen.getAllByRole('listitem');
-    expect(tiles.map((t) => t.title)).toEqual(['You, in the call', 'Bob, in the call', 'Cara, muted', 'Dan, listening']);
+    expect(tiles.map((t) => (t.firstElementChild as HTMLElement).title)).toEqual(['You, in the call', 'Bob, in the call', 'Cara, muted', 'Dan, listening']);
     expect(tiles[1].firstElementChild).toHaveClass('speaking');
     expect(within(tiles[1]).getByRole('button', { name: 'Options for Bob, in the call' })).toBeInTheDocument();
     expect(within(tiles[0]).queryByRole('button')).not.toBeInTheDocument();
@@ -485,5 +486,169 @@ describe('who’s in the call', () => {
     expect(fitTiles(2, 1000, 400)).toEqual({ w: 496, h: 400 });
     expect(fitTiles(15, 358, 640)).toEqual({ w: 114, h: 114 });
     expect(fitTiles(0, 100, 100)).toEqual({ w: 0, h: 0 });
+  });
+});
+
+describe('cameras', () => {
+  const withCam = (id: string, cam: number) => member(id, { cam });
+  const videos = () => [...document.querySelectorAll('video')];
+  const press = (key: string) => fireEvent.keyDown(document.body, { key });
+  /** Its picture has started. */
+  const plays = (v: HTMLVideoElement) => act(() => void fireEvent.playing(v));
+
+  it('the button and the key turn yours on and off', async () => {
+    await join();
+    renderWithTheme(
+      <>
+        <CallSlot />
+        <CallKeys />
+      </>,
+    );
+    const slot = within(screen.getByRole('group', { name: 'Call' }));
+    await userEvent.click(slot.getByRole('button', { name: 'Turn camera on' }));
+    expect(slot.getByRole('button', { name: 'Turn camera off' })).toHaveClass('live');
+    await settle();
+    press('v');
+    expect(slot.getByRole('button', { name: 'Turn camera on' })).toBeEnabled();
+    await tell('call:state', view([member('p1'), member('p2')], { cameras: 6 }));
+    expect(slot.getByRole('button', { name: 'Turn camera on' })).toHaveAttribute('aria-disabled', 'true');
+    press('v');
+    await userEvent.hover(slot.getByRole('button', { name: 'Turn camera on' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('6 cameras are already on');
+    expect(slot.queryByRole('button', { name: 'Turn camera off' })).not.toBeInTheDocument();
+  });
+
+  it('tiles in the side panel, the rest below; they can be hidden', async () => {
+    await join([withCam('p2', 7), member('p3')]);
+    renderWithTheme(<CallSection room={room()} inGrid={false} tiles />);
+    expect(document.querySelector('.call-tiles')).toHaveClass('n1');
+    expect(button('Options for Bob, in the call, camera on')).toHaveClass('call-tile');
+    const row = () => document.querySelector('.call-row')!;
+    expect(row().querySelectorAll('.call-face')).toHaveLength(2);
+    // The avatar stands in until there's a picture.
+    const [v] = videos();
+    expect(v).not.toHaveClass('on');
+    act(() => setPicture('p2', track('x')));
+    plays(v);
+    expect(v).toHaveClass('on');
+    expect(v).not.toHaveClass('mirrored');
+    act(() => setPicture('p2', null));
+    expect(v).not.toHaveClass('on');
+
+    await userEvent.click(button('Hide cameras'));
+    expect(videos()).toHaveLength(0);
+    expect(row().querySelectorAll('.call-face')).toHaveLength(3);
+    await userEvent.click(button('Show cameras'));
+    await tell('call:state', view([member('p1'), withCam('p2', 7)]));
+    act(() => toggleCamera());
+    await settle();
+    expect(document.querySelector('.call-tiles')).toHaveClass('n2');
+    expect(row()).toHaveTextContent('Everyone has their camera on');
+    const mine = within(screen.getByRole('group', { name: 'You, in the call, camera on' }));
+    expect(mine.getByText('You')).toBeInTheDocument();
+    expect(videos()[0]).toHaveClass('mirrored');
+  });
+
+  it('a video held back by the browser starts with the next touch', async () => {
+    await join([withCam('p2', 7)]);
+    renderWithTheme(<CallSection room={room()} inGrid={false} tiles />);
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    play.mockRejectedValue(domError('NotAllowedError'));
+    act(() => setPicture('p2', track('x')));
+    const before = play.mock.calls.length;
+    const v = videos()[0];
+    expect(v.muted).toBe(true);
+    vi.spyOn(v, 'paused', 'get').mockReturnValue(true);
+    fireEvent.pointerUp(window);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(play.mock.calls.length).toBe(before + 2);
+    vi.spyOn(v, 'paused', 'get').mockReturnValue(false);
+    fireEvent.pointerUp(window);
+    expect(play.mock.calls.length).toBe(before + 2);
+  });
+
+  it('no tiles in the large grid’s place, in full screen, or for guests', async () => {
+    await join([withCam('p2', 7)]);
+    const { unmount } = renderWithTheme(<CallSection room={room()} inGrid tiles />);
+    expect(button('Hide cameras')).toBeDisabled();
+    expect(videos()).toHaveLength(0);
+    unmount();
+    renderWithTheme(<CallSection room={room()} inGrid={false} tiles={false} />);
+    expect(screen.queryByRole('button', { name: /cameras$/ })).not.toBeInTheDocument();
+    expect(videos()).toHaveLength(0);
+    await tell('call:can-talk', false);
+    expect(videos()).toHaveLength(0);
+  });
+
+  it('the rail: cameras first, then faces', async () => {
+    await join([withCam('p2', 7), withCam('p3', 8)]);
+    renderWithTheme(<CallRail room={room()} />);
+    const rail = screen.getByRole('complementary', { name: 'Call' });
+    expect(rail.querySelectorAll('.call-tile')).toHaveLength(2);
+    expect(rail.querySelectorAll('.call-face')).toHaveLength(1);
+    act(() => toggleCamera());
+    await settle();
+    expect(rail.querySelectorAll('.call-tile')).toHaveLength(3);
+    expect(rail.querySelectorAll('.call-face')).toHaveLength(0);
+  });
+
+  it('phones open them below the bar; full screen closes them', async () => {
+    await join([withCam('p2', 7), withCam('p3', 8)]);
+    const { rerender } = renderWithTheme(<PhoneCallBar room={room()} />);
+    expect(videos()).toHaveLength(0);
+    await userEvent.click(button('Show 2 cameras'));
+    expect(videos()).toHaveLength(2);
+    expect(button('Hide 2 cameras')).toHaveAttribute('aria-expanded', 'true');
+    rerender(<PhoneCallBar room={room()} focus />);
+    expect(videos()).toHaveLength(0);
+    rerender(<PhoneCallBar room={room()} inGrid />);
+    expect(button('Show 2 cameras')).toBeDisabled();
+    await tell('call:state', view([member('p1'), withCam('p2', 7)]));
+    expect(button('Show 1 camera')).toBeInTheDocument();
+  });
+
+  it('the panel: a preview, off at first', async () => {
+    await hello({ view: view([member('p2')]) });
+    // From some other time, and gone since.
+    act(() => pickCamera('gone'));
+    await act(() => openPanel());
+    renderWithTheme(<CallPanel room={room()} />);
+    expect(screen.getByText('Your camera is off')).toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: 'Camera' });
+    expect(select).toHaveTextContent('Default camera');
+    await userEvent.click(button('Turn camera on'));
+    await settle();
+    plays(videos()[0]);
+    expect(videos()[0]).toHaveClass('on', 'mirrored');
+    // The one on the back of a phone is shown as it is.
+    media.getUserMedia.mockImplementationOnce(async () => {
+      const back = track('back');
+      back.settings = { facingMode: 'environment' };
+      return { getVideoTracks: () => [back] };
+    });
+    await userEvent.selectOptions(select, 'back');
+    await settle();
+    expect(select).toHaveValue('back');
+    expect(select).not.toHaveTextContent('Default camera');
+    expect(videos()[0]).not.toHaveClass('mirrored');
+    await userEvent.click(button('Turn camera off'));
+    expect(videos()).toHaveLength(0);
+
+    media.getUserMedia.mockRejectedValueOnce(domError('NotAllowedError'));
+    await userEvent.click(button('Turn camera on'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The camera is blocked');
+    expect(button('Join 1 person')).toBeEnabled();
+    await tell('call:state', view([member('p2')], { cameras: 6 }));
+    expect(button('6 cameras are already on')).toBeDisabled();
+  });
+
+  it('hosts turn someone’s off from the menu', async () => {
+    await join([withCam('p2', 7), member('p3')]);
+    renderWithTheme(<CallSection room={room()} inGrid={false} tiles />);
+    await userEvent.click(button('Options for Bob, in the call, camera on'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Turn camera off' }));
+    expect(asked('call:moderate')).toMatchObject({ playerId: 'p2', action: 'camera' });
+    await userEvent.click(button('Options for Cara, in the call'));
+    expect(await screen.findByRole('menuitem', { name: 'Turn camera off' })).toBeDisabled();
   });
 });

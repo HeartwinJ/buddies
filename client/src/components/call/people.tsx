@@ -1,22 +1,33 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ActionIcon, Button, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconHeadphones, IconMicrophoneOff, IconSettings } from '@tabler/icons-react';
+import { IconChevronDown, IconChevronUp, IconHeadphones, IconMicrophoneOff, IconSettings } from '@tabler/icons-react';
 import { CALL_MAX, type CallMember } from '../../../../shared/calls.ts';
 import type { PlayerPublic, RoomView } from '../../../../shared/protocol.ts';
 import { canModerate } from '../../../../shared/roles.ts';
-import { closePanel, muteAll, openPanel, useAnySpeaking, useCall, useMembers, voiceOf } from '../../call/store.ts';
+import { closePanel, muteAll, openPanel, useAnySpeaking, useCall, useCameras, useMembers, voiceOf } from '../../call/store.ts';
 import { SignInDialog } from '../account/SignInDialog.tsx';
 import { PersonMenu } from '../PersonMenu.tsx';
 import { PlayerAvatar } from '../PlayerAvatar.tsx';
+import { CameraPicture } from './CameraPicture.tsx';
 import './call.css';
 
 const VOICE_TEXT = { listening: 'listening', muted: 'muted', speaking: 'in the call', quiet: 'in the call' };
 
+interface Person {
+  m: CallMember;
+  p: PlayerPublic;
+  /** There's a camera of theirs to see. */
+  cam: boolean;
+  label: string;
+}
+
 /** Everyone in the call, with their name and colour. */
-function useCallers(room: RoomView): { m: CallMember; p: PlayerPublic; label: string }[] {
+function useCallers(room: RoomView): Person[] {
+  const cameras = useCameras();
   return useMembers().flatMap((m) => {
     const p = room.players.find((x) => x.id === m.id);
-    return p ? [{ m, p, label: `${p.id === room.you ? 'You' : p.name}, ${VOICE_TEXT[voiceOf(m)]}` }] : [];
+    const cam = cameras.has(m.id);
+    return p ? [{ m, p, cam, label: `${p.id === room.you ? 'You' : p.name}, ${VOICE_TEXT[voiceOf(m)]}${cam ? ', camera on' : ''}` }] : [];
   });
 }
 
@@ -43,9 +54,60 @@ function Caller({ room, p, label, size, menu }: { room: RoomView; p: PlayerPubli
   );
 }
 
-/** Avatars in one line; those that don't fit become a "+3", which lights up when one of them speaks. */
-export function AvatarRow({ room, max, size, menu }: { room: RoomView; max: number; size: number; menu?: boolean }) {
-  const callers = useCallers(room);
+/** Someone's tile: their camera, or their avatar until (or unless) there's one. Hosts can click it as well. */
+function Tile({ room, person: { m, p, cam, label }, face }: { room: RoomView; person: Person; face: number }) {
+  const voice = voiceOf(m);
+  const you = p.id === room.you;
+  const inside = (
+    <>
+      <PlayerAvatar name={p.name} color={p.color} size={face} />
+      {cam && <CameraPicture id={p.id} own={you} />}
+      <span className="call-name">
+        {voice === 'muted' && <IconMicrophoneOff size={12} className="off" aria-hidden />}
+        {voice === 'listening' && <IconHeadphones size={12} aria-hidden />}
+        <span className="ellipsis">{you ? 'You' : p.name}</span>
+      </span>
+    </>
+  );
+  const cls = `call-tile ${voice === 'speaking' ? 'speaking' : ''}`;
+  if (!room.manage || !canModerate(room, room.you, p.id)) {
+    return (
+      <div className={cls} title={label} role="group" aria-label={label}>
+        {inside}
+      </div>
+    );
+  }
+  return (
+    <PersonMenu
+      room={room}
+      person={p}
+      target={
+        <UnstyledButton className={cls} title={label} aria-label={`Options for ${label}`}>
+          {inside}
+        </UnstyledButton>
+      }
+    />
+  );
+}
+
+/** Up to six cameras in a box of a fixed height, whatever their number. */
+export function CameraTiles({ room }: { room: RoomView }) {
+  const seen = useCallers(room).filter((c) => c.cam);
+  return (
+    <div className={`call-tiles n${seen.length}`}>
+      {seen.map((c) => (
+        <Tile key={c.p.id} room={room} person={c} face={40} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Avatars in one line; those that don't fit become a "+3", which lights up when one of them speaks. `rest`: only people
+ * without a camera, as the others are in a tile.
+ */
+export function AvatarRow({ room, max, size, menu, rest }: { room: RoomView; max: number; size: number; menu?: boolean; rest?: boolean }) {
+  const callers = useCallers(room).filter((c) => !rest || !c.cam);
   const shown = callers.length > max ? callers.slice(0, max - 1) : callers;
   return (
     <div className="call-row">
@@ -69,13 +131,17 @@ export function More({ people, size, className = '' }: { people: PlayerPublic[];
   );
 }
 
-/** The call at the top of the side panel: who's in it, whether you are or not. */
-export function CallSection({ room, inGrid }: { room: RoomView; inGrid: boolean }) {
+/** The call at the top of the side panel: who's in it, whether you are or not. `tiles`: it may show cameras. */
+export function CallSection({ room, inGrid, tiles }: { room: RoomView; inGrid: boolean; tiles: boolean }) {
   const s = useCall();
+  const cameras = useCameras().size;
+  const [hidden, setHidden] = useState(false);
   const [signIn, setSignIn] = useState(false);
   const n = s.view.members.length;
   if (!s.available || !n) return null;
   const inCall = s.phase === 'in';
+  const show = tiles && !hidden && !inGrid && cameras > 0;
+  const toggle = `${hidden ? 'Show' : 'Hide'} cameras`;
   return (
     <section className="call-section" aria-label="Call">
       <div className="call-head">
@@ -92,11 +158,23 @@ export function CallSection({ room, inGrid }: { room: RoomView; inGrid: boolean 
             </ActionIcon>
           </Tooltip>
         )}
+        {inCall && s.canTalk && tiles && (
+          <Tooltip label={toggle} withArrow>
+            <ActionIcon variant="subtle" color="gray" size={28} disabled={!cameras || inGrid} onClick={() => setHidden(!hidden)} aria-label={toggle}>
+              {hidden ? <IconChevronDown size={16} /> : <IconChevronUp size={16} />}
+            </ActionIcon>
+          </Tooltip>
+        )}
       </div>
-      {inGrid ? <div className="call-row muted small">Everyone is in the large grid</div> : <AvatarRow room={room} max={9} size={28} menu />}
+      {show && <CameraTiles room={room} />}
+      {inGrid || (show && cameras === n) ? (
+        <div className="call-row muted small">{inGrid ? 'Everyone is in the large grid' : 'Everyone has their camera on'}</div>
+      ) : (
+        <AvatarRow room={room} max={9} size={28} menu rest={show} />
+      )}
       {!s.canTalk && (
         <div className="call-guest">
-          <span>{s.view.guests ? 'Guests can listen. Sign in to talk.' : 'Only people with an account can join.'}</span>
+          <span>{s.view.guests ? 'Guests can listen. Sign in to talk and see cameras.' : 'Only people with an account can join.'}</span>
           <Button variant="default" size="xs" onClick={() => setSignIn(true)}>
             Sign in{s.view.guests ? ' to talk' : ''}
           </Button>
@@ -117,14 +195,20 @@ export function MuteAll({ room, wide }: { room: RoomView; wide?: boolean }) {
   );
 }
 
-/** In place of the collapsed side panel while you're in the call. */
+/** In place of the collapsed side panel while you're in the call: cameras in a column, then everyone else. */
 export function CallRail({ room }: { room: RoomView }) {
   const callers = useCallers(room);
+  const others = callers.filter((c) => !c.cam);
   return (
     <aside className="call-rail" aria-label="Call">
-      {callers.map(({ p, label }) => (
-        <Caller key={p.id} room={room} p={p} label={label} size={28} menu />
-      ))}
+      {callers.map((c) => c.cam && <Tile key={c.p.id} room={room} person={c} face={32} />)}
+      {others.length > 0 && (
+        <div>
+          {others.map(({ p, label }) => (
+            <Caller key={p.id} room={room} p={p} label={label} size={28} menu />
+          ))}
+        </div>
+      )}
     </aside>
   );
 }
@@ -163,37 +247,11 @@ export function CallGrid({ room }: { room: RoomView }) {
   return (
     <div className="call-grid" ref={box}>
       <ul style={{ ['--w' as string]: `${w}px`, ['--h' as string]: `${h}px`, ['--under' as string]: `${under}px` }}>
-        {callers.map(({ m, p, label }) => {
-          const voice = voiceOf(m);
-          const inside: ReactNode = (
-            <>
-              <PlayerAvatar name={p.name} color={p.color} size={face} />
-              <span className="call-name">
-                {voice === 'muted' && <IconMicrophoneOff size={12} className="off" aria-hidden />}
-                {voice === 'listening' && <IconHeadphones size={12} aria-hidden />}
-                <span className="ellipsis">{p.id === room.you ? 'You' : p.name}</span>
-              </span>
-            </>
-          );
-          const cls = `call-tile ${voice === 'speaking' ? 'speaking' : ''}`;
-          return (
-            <li key={p.id} title={label}>
-              {room.manage && canModerate(room, room.you, p.id) ? (
-                <PersonMenu
-                  room={room}
-                  person={p}
-                  target={
-                    <UnstyledButton className={cls} aria-label={`Options for ${label}`}>
-                      {inside}
-                    </UnstyledButton>
-                  }
-                />
-              ) : (
-                <div className={cls}>{inside}</div>
-              )}
-            </li>
-          );
-        })}
+        {callers.map((c) => (
+          <li key={c.p.id}>
+            <Tile room={room} person={c} face={face} />
+          </li>
+        ))}
       </ul>
     </div>
   );

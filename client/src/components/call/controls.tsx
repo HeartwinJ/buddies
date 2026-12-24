@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Button, Indicator, Loader, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconHeadphones, IconHeadset, IconMicrophone, IconMicrophoneOff, IconPhoneOff } from '@tabler/icons-react';
-import { CALL_MAX } from '../../../../shared/calls.ts';
+import { IconChevronDown, IconChevronUp, IconHeadphones, IconHeadset, IconMicrophone, IconMicrophoneOff, IconPhoneOff, IconVideo, IconVideoOff } from '@tabler/icons-react';
+import { CALL_MAX, CAMERA_MAX } from '../../../../shared/calls.ts';
 import type { RoomView } from '../../../../shared/protocol.ts';
-import { closePanel, hold, isThrough, leaveCall, openPanel, silent, startJoining, startTalking, toggleMute, useCall, type CallState } from '../../call/store.ts';
+import { camerasFull, closePanel, hold, isOnAir, isThrough, leaveCall, openPanel, silent, startJoining, startTalking, toggleCamera, toggleMute, useCall, useCameras, type CallState } from '../../call/store.ts';
 import { fromTextField } from '../../games/arcade.tsx';
 import { SignInDialog } from '../account/SignInDialog.tsx';
-import { AvatarRow } from './people.tsx';
+import { AvatarRow, CameraTiles } from './people.tsx';
 import './call.css';
 
 /** What the one button for getting into the call says and does. */
@@ -22,7 +22,7 @@ function entry(s: CallState): { label: string; count?: number; disabled?: boolea
 
 const press = (signIn: () => void, s: CallState) => (entry(s).signIn ? signIn() : s.panel ? closePanel() : startJoining());
 
-/** The call's controls on wide screens: one button to get in, or the microphone and the way out. The same size always. */
+/** The call's controls on wide screens: one button to get in, or the microphone, the camera and the way out. The same size always. */
 export function CallSlot() {
   const s = useCall();
   const [signIn, setSignIn] = useState(false);
@@ -31,7 +31,10 @@ export function CallSlot() {
     return (
       <div className="call-slot" role="group" aria-label="Call">
         {s.canTalk ? (
-          <MicButton s={s} wide />
+          <>
+            <MicButton s={s} />
+            <CameraButton s={s} />
+          </>
         ) : (
           <span className="call-btn wide listening">
             <IconHeadphones size={14} aria-hidden />
@@ -64,23 +67,17 @@ export function CallSlot() {
 }
 
 /** Mute and unmute; or hold it to talk, with push-to-talk on; or get a microphone, if you're listening. */
-function MicButton({ s, wide = false }: { s: CallState; wide?: boolean }) {
+function MicButton({ s }: { s: CallState }) {
   const off = silent(s);
   const press = useHold();
-  const [label, hint] = !s.talks
-    ? ['Talk', 'Turn on your microphone']
-    : s.ptt
-      ? [s.holding ? 'Talking' : 'Hold', 'Hold to talk (T)']
-      : off
-        ? ['Unmute', 'Unmute (M)']
-        : ['Mute', 'Mute (M)'];
+  const hint = !s.talks ? 'Turn on your microphone' : s.ptt ? 'Hold to talk (T)' : off ? 'Unmute (M)' : 'Mute (M)';
   const connecting = s.talks && !off && !isThrough(s);
   const ptt = s.talks && s.ptt;
   const Icon = s.talks && off ? IconMicrophoneOff : IconMicrophone;
   return (
     <Tooltip label={connecting ? 'Connecting your microphone…' : hint} withArrow>
       <UnstyledButton
-        className={`call-btn ${wide ? 'wide' : ''} ${s.talks && off && !s.ptt ? 'off' : ''} ${s.holding ? 'live' : ''}`}
+        className={`call-btn ${s.talks && off && !s.ptt ? 'off' : ''} ${s.holding ? 'live' : ''}`}
         aria-label={ptt ? 'Hold to talk' : hint.replace(' (M)', '')}
         aria-pressed={ptt ? s.holding : undefined}
         onClick={ptt ? undefined : () => (s.talks ? toggleMute() : void startTalking())}
@@ -95,11 +92,26 @@ function MicButton({ s, wide = false }: { s: CallState; wide?: boolean }) {
         })}
       >
         {connecting ? <Loader size={18} color="currentColor" /> : <Icon size={18} aria-hidden />}
-        {wide && label}
       </UnstyledButton>
     </Tooltip>
   );
 }
+function CameraButton({ s }: { s: CallState }) {
+  const on = s.camera !== 'off';
+  const full = camerasFull(s);
+  const connecting = on && !isOnAir(s);
+  const hint = `Turn camera ${on ? 'off' : 'on'}`;
+  const Icon = on ? IconVideo : IconVideoOff;
+  return (
+    <Tooltip label={full ? `${CAMERA_MAX} cameras are already on` : connecting ? 'Connecting your camera…' : `${hint} (V)`} withArrow>
+      {/* Not `disabled`, which would keep the reason from showing up. */}
+      <UnstyledButton className={`call-btn ${on ? 'live' : ''}`} aria-label={hint} aria-disabled={full || undefined} onClick={toggleCamera}>
+        {connecting ? <Loader size={18} color="currentColor" /> : <Icon size={18} aria-hidden />}
+      </UnstyledButton>
+    </Tooltip>
+  );
+}
+
 const isPress = (e: { key: string }) => e.key === ' ' || e.key === 'Enter';
 
 /**
@@ -165,28 +177,59 @@ export function PhoneCallButton() {
   );
 }
 
-/** Phones, while in the call: who's there and your controls, under the top bar (or above the game in full screen). */
-export function PhoneCallBar({ room }: { room: RoomView }) {
+/**
+ * Phones, while in the call: who's there and your controls, under the top bar (or above the game in full screen). The
+ * cameras open below it on request, pushing the game down; full screen starts with them closed.
+ */
+export function PhoneCallBar({ room, focus = false, inGrid = false }: { room: RoomView; focus?: boolean; inGrid?: boolean }) {
   const s = useCall();
+  const cameras = useCameras().size;
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (focus) setOpen(false);
+  }, [focus]);
+  const tray = open && cameras > 0 && !inGrid;
+  const Chevron = tray ? IconChevronUp : IconChevronDown;
   const [signIn, setSignIn] = useState(false);
   return (
     <section className="call-bar" aria-label="Call">
-      <AvatarRow room={room} max={5} size={24} />
-      <span className="call-trouble">{s.trouble && 'Reconnecting…'}</span>
-      {s.canTalk ? (
-        <MicButton s={s} />
-      ) : (
-        <Button variant="default" size="xs" className="call-signin" onClick={() => setSignIn(true)}>
-          Sign in to talk
-        </Button>
+      <div className="call-bar-row">
+        {s.trouble ? <span className="call-row call-trouble">Reconnecting…</span> : <AvatarRow room={room} max={5} size={24} />}
+        <span className="spacer" />
+        {s.canTalk ? (
+          <>
+            <UnstyledButton
+              className={`call-btn cams ${tray ? 'live' : ''}`}
+              disabled={!cameras || inGrid}
+              aria-expanded={tray}
+              aria-label={`${tray ? 'Hide' : 'Show'} ${cameras} ${cameras === 1 ? 'camera' : 'cameras'}`}
+              onClick={() => setOpen(!tray)}
+            >
+              <IconVideo size={16} aria-hidden />
+              {cameras}
+              <Chevron size={12} aria-hidden />
+            </UnstyledButton>
+            <MicButton s={s} />
+            <CameraButton s={s} />
+          </>
+        ) : (
+          <Button variant="default" size="xs" className="call-signin" onClick={() => setSignIn(true)}>
+            Sign in to talk
+          </Button>
+        )}
+        <LeaveButton />
+      </div>
+      {tray && (
+        <div className="call-tray">
+          <CameraTiles room={room} />
+        </div>
       )}
-      <LeaveButton />
       <SignInDialog opened={signIn} onClose={() => setSignIn(false)} />
     </section>
   );
 }
 
-/** M mutes, T is held for push-to-talk. Not while typing, in a dialog or menu, or together with another key. */
+/** M mutes, V turns the camera on and off, T is held for push-to-talk. Not while typing, in a dialog or menu, or together with another key. */
 export function CallKeys() {
   const s = useCall();
   const latest = useRef(s);
@@ -196,8 +239,10 @@ export function CallKeys() {
       e.ctrlKey || e.metaKey || e.altKey || fromTextField(e) || !!document.querySelector('[data-portal] :is([role="menu"], [role="dialog"])');
     const down = (e: KeyboardEvent) => {
       const { phase, talks, ptt } = latest.current;
-      if (phase !== 'in' || !talks || e.repeat || elsewhere(e)) return;
+      if (phase !== 'in' || e.repeat || elsewhere(e)) return;
       const key = e.key.toLowerCase();
+      if (key === 'v') toggleCamera();
+      if (!talks) return;
       if (key === 'm' && !ptt) toggleMute();
       if (key === 't') hold(true);
     };

@@ -10,8 +10,9 @@ import { ConfirmHost } from './Confirm.tsx';
 import { removalWarning } from './PersonMenu.tsx';
 import { GAME_METAS } from '../../../shared/games/registry.ts';
 import { fakeNet, makeMsg, makePlayer, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
-import { asked, hello, member, resetCall, view } from '../test/fakeCall.ts';
-import { leftRoom } from '../call/store.ts';
+import { asked, hello, member, resetCall, tell, view } from '../test/fakeCall.ts';
+import { joinFromPanel, leftRoom } from '../call/store.ts';
+import { stubRtc } from '../test/fakeRtc.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import type { RoomView } from '../../../shared/protocol.ts';
 
@@ -375,4 +376,35 @@ describe('the call', () => {
     await user.click(remove);
     expect(asked('call:moderate')).toMatchObject({ playerId: 'p4', action: 'remove' });
   });
+
+  it('shows whose camera is on, to people in the call', async () => {
+    resetCall();
+    stubRtc();
+    const { user } = setup(makeRoom({ players: [1, 2, 3].map((i) => makePlayer(i)) }));
+    await user.click(peopleTab());
+    await hello({ view: view([member('p2', { cam: 7 }), member('p3')]) });
+    expect(screen.queryByRole('img', { name: 'Camera on' })).not.toBeInTheDocument();
+    await act(() => joinFromPanel(false));
+    expect(screen.getAllByRole('img', { name: 'Camera on' })).toHaveLength(1);
+    // The others keep its space, so that the icons line up.
+    expect(document.querySelectorAll('.call-voice.cam')).toHaveLength(3);
+    vi.unstubAllGlobals();
+  });
+});
+
+it('doesn’t render again because someone speaks', async () => {
+  resetCall();
+  const room = makeRoom();
+  const { players } = room;
+  let looks = 0;
+  Object.defineProperty(room, 'players', { get: () => (looks++, players) });
+  await hello({ view: view([member('p2')]) });
+  renderWithTheme(<Sidebar room={room} onClose={() => {}} call={false} />);
+  await userEvent.setup().click(peopleTab());
+  await tell('call:state', view([member('p2', { cam: 7 })]));
+  const before = looks;
+  expect(before).toBeGreaterThan(0);
+  for (const on of [true, false, true]) await tell('call:speaking', { id: 'p2', on });
+  expect(looks).toBe(before);
+  act(() => leftRoom());
 });

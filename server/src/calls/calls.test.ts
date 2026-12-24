@@ -1,4 +1,4 @@
-// Voice calls over real sockets, against the fake SFU: who may do what, and that audio really stops.
+// Calls over real sockets, against the fake SFU: who may do what, and that audio and video really stop.
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,10 +57,10 @@ beforeEach(async () => {
   sfu.connectWaitMs = 20;
   sfu.emptyWaitMs = 300;
   timeoutMs = 8000;
-  const lazy = { newSession: 0, publish: 0, pull: 0, answer: 0, close: 0, openTracks: 0 };
+  const lazy = { newSession: 0, publish: 0, pull: 0, answer: 0, close: 0, openTracks: 0, setLayers: 0 };
   // Built per request, so a test can change the time limit.
   const api = Object.fromEntries(Object.keys(lazy).map((k) => [k, (...a: unknown[]) => (new Sfu({ appId: sfu.app.id, appSecret: sfu.app.secret }, sfu.fetch, timeoutMs) as any)[k](...a)]));
-  calls = new Calls({ io: io as any, sfu: api as any, ice: new IceServers(null), hasAccount: (s) => !!accounts.accountOf(s as any) });
+  calls = new Calls({ io: io as any, sfu: api as any, ice: new IceServers(null), hasAccount: (s) => !!accounts.accountOf(s as any), accountId: (s) => accounts.accountOf(s as any)?.id ?? null });
   registerSockets(io as any, rooms, accounts as any, calls);
 });
 afterEach(async () => {
@@ -95,7 +95,7 @@ async function open(token = `token-${++seq}-${'x'.repeat(16)}`): Promise<Client>
   s.on('call:hello', (h: CallHello) => ((c.hello = h), (c.view = h.view)));
   s.on('call:state', (v: CallView) => (c.view = v));
   s.on('call:speaking', (p: any) => c.got.push(['speaking', p]));
-  s.onAny((ev, p) => /^call:(can-talk|muted|ended|lost)$|^room:kicked$/.test(ev) && c.got.push([ev, p]));
+  s.onAny((ev, p) => /^call:(can-talk|muted|ended|lost|cam-off)$|^room:kicked$/.test(ev) && c.got.push([ev, p]));
   await new Promise<void>((r) => s.on('connect', () => r()));
   c.socketId = s.id!;
   return c;
@@ -169,9 +169,9 @@ describe('being in a call', () => {
     expect(sfu.publishing()).toHaveLength(2);
     expect(sfu.sending()).toHaveLength(4);
     expect(guest.view!.members).toEqual([
-      { id: host.id, listening: false, muted: false, speaking: false, mic: expect.any(Number) },
-      { id: bob.id, listening: false, muted: false, speaking: false, mic: expect.any(Number) },
-      { id: guest.id, listening: true, muted: false, speaking: false, mic: null },
+      { id: host.id, listening: false, muted: false, speaking: false, mic: expect.any(Number), cam: null },
+      { id: bob.id, listening: false, muted: false, speaking: false, mic: expect.any(Number), cam: null },
+      { id: guest.id, listening: true, muted: false, speaking: false, mic: null, cam: null },
     ]);
     // Everyone has what there is, so there's nothing to negotiate.
     expect(await pull(guest)).toEqual({ ok: true, tracks: [], retry: false });
@@ -281,9 +281,10 @@ describe('refusals', () => {
 
   it('survives any payload on any event', async () => {
     const { host, bob } = await trio();
-    const events = ['join', 'leave', 'publish', 'live', 'unpublish', 'pull', 'answer', 'mute', 'speaking', 'moderate', 'mute-all'].map((e) => `call:${e}`);
+    const events = ['join', 'leave', 'publish', 'live', 'unpublish', 'pull', 'answer', 'mute', 'speaking', 'moderate', 'mute-all', 'cam-publish', 'cam-live', 'cam-unpublish', 'cam-watch', 'cam-answer'].map((e) => `call:${e}`);
     const poison = { toString: 1, valueOf: null };
     for (const ev of events) for (const p of [undefined, null, 0, 'x', [], { session: poison, playerId: poison, action: poison }, { session: null }]) bob.s.emit(ev, p);
+    for (const want of [null, {}, [null, 5, poison, { cam: poison, high: poison }]]) bob.s.emit('call:cam-watch', { session: bob.session, want, fresh: true });
     await bob.ack('call:mute', {});
     expect((console.error as any).mock.calls).toEqual([]);
     expect(host.view!.members).toHaveLength(3);
@@ -718,7 +719,7 @@ describe('when Cloudflare has trouble', () => {
   it('a receiving connection is replaced before it gets unwieldy', async () => {
     const { host, bob, code } = await trio();
     const ear = (calls as any).calls.get(code).members.get(host.id).ear;
-    for (let i = 0; i < 60; i++) ear.has.add(-i);
+    ear.used = 60;
     expect(await pull(host)).toMatchObject({ reason: 'replaced' });
     expect(await listen(host)).toMatchObject([{ id: bob.id }]);
   });
@@ -966,8 +967,8 @@ it('someone whose connections never get through can’t pile them up', async () 
   media.state = async () => 'connecting';
   const replies = [];
   for (let i = 0; i < 10; i++) replies.push(await publish(bob));
-  // With the one before, that makes eight that linger, and one more every two minutes.
-  expect(replies.filter((r) => r.ok)).toHaveLength(8);
+  // With the one before, that makes eight that linger once the last is given up, and one more every two minutes.
+  expect(replies.filter((r) => r.ok)).toHaveLength(9);
   expect(replies.at(-1)).toMatchObject({ ok: false, reason: 'wait' });
   expect(await pull(bob, true)).toMatchObject({ reason: 'wait' });
   await until(() => host.view!.members[1].mic === null);
@@ -975,6 +976,568 @@ it('someone whose connections never get through can’t pile them up', async () 
   expect(await pull(guest, true)).toMatchObject({ ok: true });
   // Nor is Bob, once those are settled.
   media.state = async () => 'connected';
-  await until(() => sfu.publishing().length === 1);
+  await until(() => sfu.publishing().length === 2);
   expect(await publish(bob)).toMatchObject({ ok: true });
 }, 10_000);
+
+it('someone removed is cut off however late they connect, and forgotten when there’s nothing left to hear or see', async () => {
+  const { host, bob, guest, code } = await trio();
+  const media = (sfu as any).media;
+  // Neither of these ever connects, as far as Cloudflare can tell.
+  const hidden = new Set<string>();
+  media.state = async (s: string) => (hidden.has(s) ? 'connecting' : 'connected');
+  const links = () => [...(calls as any).links].filter(([l, of]: any) => of.id === guest.id && l.watched).length;
+  hidden.add(memberOf(code, guest).ear.link.sessionId);
+  const given = sfu.sending().length;
+  await host.ack('call:moderate', { playerId: guest.id, action: 'remove' });
+  await until(() => links() === 1);
+  expect(sfu.sending()).toHaveLength(given);
+  // Everyone's microphone is closed: there's nothing to watch over.
+  for (const c of [host, bob]) c.s.emit('call:leave', { session: c.session });
+  await until(() => links() === 0);
+  expect((calls as any).links.size).toBe(0);
+}, 10_000);
+
+describe('connections that never got through, in numbers', () => {
+  /** What takes these many ms takes a moment. */
+  const hurry = (...long: number[]) => {
+    const real = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms: number, ...a: []) => real(f, long.some((l) => Math.abs(l - ms) < 1000) ? 60 : ms, ...a)) as typeof setTimeout);
+  };
+  const refresh = { settle: 8000, page: 20_000 };
+  const idle = new Set<string>();
+  const waiting = (what: 'lingering' | 'watched' = 'lingering') => [...(calls as any).links.keys()].filter((l: any) => l[what]).length;
+  const renewals = (c: Client) => {
+    const got: any[] = [];
+    c.s.on('call:renew', (p) => got.push(p));
+    return got;
+  };
+  beforeEach(() => {
+    idle.clear();
+    sfu.connectWaitMs = 50;
+    (sfu as any).media.state = async (s: string) => (idle.has(s) ? 'connecting' : 'connected');
+  });
+  afterEach(() => idle.clear());
+  /** Someone's receiving connection that's answered and never connects, `n` times. The last one stays in use. */
+  const hoard = async (c: Client, code: string, n: number) => {
+    let ok = 0;
+    for (; ok < n; ok++) {
+      if (!(await pull(c, true)).ok) break;
+      idle.add(memberOf(code, c).ear.link.sessionId);
+      await answer(c);
+    }
+    return ok;
+  };
+  /** Throwaway guests who do nothing else, until they're refused. */
+  const troll = async (code: string) => {
+    let all = 0;
+    for (let i = 0; i < 12; i++) {
+      const g = await person(code, { guest: true });
+      await join(g, { talk: false });
+      const got = await hoard(g, code, 9);
+      all += got;
+      g.s.emit('room:leave');
+      g.s.disconnect();
+      if (!got) break;
+    }
+    return all;
+  };
+
+  it('guests, however many they are, only use up what guests have; then everyone sends anew, and it’s over', async () => {
+    hurry(refresh.settle);
+    const { host, bob, code } = await trio();
+    const [toHost, toBob] = [renewals(host), renewals(bob)];
+    const cam = await camera(bob);
+    const mics = sfu.publishing().filter((t) => t.kind === 'audio').map((t) => t.trackName);
+    (calls as any).refreshes.set(rooms.get(code), { at: Date.now(), least: 20, timer: null });
+    expect(await troll(code)).toBeGreaterThanOrEqual(40);
+    expect(waiting()).toBeLessThanOrEqual(42);
+    const guest = await person(code, { guest: true });
+    await join(guest);
+    expect(await pull(guest, true)).toMatchObject({ reason: 'wait' });
+    // Everyone with an account goes on as if nothing had happened, newcomers too.
+    await listen(host);
+    await republish(host);
+    expect(await publish(await joined(code))).toMatchObject({ ok: true });
+    expect(toHost).toEqual([]);
+
+    // Its time has come. Only what the old connections were given has to be sent anew.
+    (calls as any).refreshes.get(rooms.get(code)).at = 0;
+    clearTimeout((calls as any).refreshes.get(rooms.get(code)).timer);
+    (calls as any).refreshes.get(rooms.get(code)).timer = null;
+    expect(await pull(guest, true)).toMatchObject({ reason: 'wait' });
+    await until(() => toBob.length === 1);
+    expect(toBob).toEqual([{ mic: true, cam: false }]);
+    await republish(bob);
+    await until(() => waiting('watched') === 0);
+    expect(me(bob)!.cam).toBe(cam);
+    expect(sfu.publishing().filter((t) => mics.includes(t.trackName))).toEqual([]);
+    expect(await listen(guest)).toHaveLength(2);
+  }, 30_000);
+
+  it.each(['locks the room', 'keeps guests out', 'blocks someone'])('a host who %s also gets rid of them', async (what) => {
+    hurry(refresh.settle);
+    const { host, bob, guest, code } = await trio();
+    const toBob = renewals(bob);
+    const eve = await person(code, { guest: true });
+    await join(eve);
+    await hoard(eve, code, 3);
+    eve.s.emit('call:leave', { session: eve.session });
+    await until(() => waiting() === 3);
+    if (what === 'blocks someone') await host.ack('room:kick', { playerId: eve.id, block: true });
+    else await host.ack('room:settings', what === 'locks the room' ? { locked: true } : { callGuests: false });
+    await until(() => toBob.length === 1);
+    for (const c of [host, bob]) await republish(c);
+    await until(() => waiting('watched') === 0);
+    if (what !== 'keeps guests out') expect(await listen(guest)).toHaveLength(2);
+    // Again, with nobody waiting: no reason to.
+    await host.ack('room:settings', { locked: what !== 'locks the room' });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(toBob).toHaveLength(1);
+  }, 15_000);
+
+  it('a page that doesn’t send anew is cut off', async () => {
+    hurry(refresh.settle, refresh.page);
+    const { host, bob, guest, code } = await trio();
+    const cam = await camera(bob);
+    await see(host, [cam], { fresh: true });
+    for (const side of ['ear', 'eye']) idle.add(memberOf(code, host)[side].link.sessionId);
+    const lost = vi.fn();
+    bob.s.on('call:lost', lost);
+    host.s.emit('call:leave', { session: host.session });
+    await until(() => waiting() === 2);
+    await host.ack('room:settings', { locked: true });
+    await until(() => sfu.publishing().length === 0 && camOff(bob).length === 1 && lost.mock.calls.length === 1);
+    await until(() => waiting('watched') === 0);
+    expect(me(bob)).toMatchObject({ mic: null, cam: null });
+    void guest;
+  }, 15_000);
+
+  it('nobody loses what works for something they can’t have', async () => {
+    const { host, bob, guest, code } = await trio();
+    const cam = await camera(bob);
+    await see(host, [cam], { fresh: true });
+    vi.spyOn(calls as any, 'mustWait').mockReturnValue(true);
+    const before = { ...memberOf(code, bob) };
+    expect(await publish(bob)).toMatchObject({ reason: 'wait' });
+    expect(await film(bob)).toMatchObject({ reason: 'wait' });
+    expect(await pull(guest, true)).toMatchObject({ reason: 'wait' });
+    expect(await watch(host, [cam], { fresh: true })).toMatchObject({ reason: 'wait' });
+    expect(memberOf(code, bob)).toMatchObject({ mic: before.mic, cam: before.cam });
+    expect(sfu.publishing()).toHaveLength(3);
+    // The one connection still works.
+    expect(await pull(guest)).toMatchObject({ ok: true });
+    expect(await watch(host, [cam])).toMatchObject({ ok: true });
+  });
+
+  it('an account has its own limit, wherever it’s used', async () => {
+    const { host, bob, guest, code } = await trio();
+    const all = (calls as any).links as Map<any, any>;
+    const add = (n: number, of: object) => {
+      const added = Array.from({ length: n }, () => ({ watched: true, lingering: false, gone: true, end: async () => {} }));
+      for (const l of added) all.set(l, { video: false, room: rooms.get(code), id: 'x', ...of });
+      return () => added.forEach((l) => all.delete(l));
+    };
+    const clear = [add(40, { who: `user-${bob.socketId}`, room: {} }), add(40, { who: `guests of ${code}` })];
+    expect(await publish(bob)).toMatchObject({ reason: 'wait' });
+    expect(await pull(guest, true)).toMatchObject({ reason: 'wait' });
+    expect(await publish(host)).toMatchObject({ ok: true });
+    expect(await film(bob)).toMatchObject({ ok: true });
+    for (const c of clear) c();
+    expect(await publish(bob)).toMatchObject({ ok: true });
+    expect(await pull(guest, true)).toMatchObject({ ok: true });
+  });
+});
+
+// ---------- cameras ----------
+
+const VIDEO = 'v=0\r\nm=video 9 X 96\r\na=mid:0\r\na=rid:h send\r\na=rid:l send\r\na=simulcast:send h;l\r\n';
+const VIDEO_ANSWER = 'v=0\r\nm=audio 0 X 0\r\nm=video 9 X 96\r\n';
+const film = (c: Client, p: object = {}) => c.ack('call:cam-publish', { session: c.session, sdp: VIDEO, mid: '0', offs: 0, ...p });
+const filming = (c: Client, cam: number) => c.ack('call:cam-live', { session: c.session, cam });
+/** A camera that the others can get. */
+async function camera(c: Client, p: object = {}) {
+  const r = await film(c, p);
+  expect(r).toMatchObject({ ok: true });
+  expect(await filming(c, r.cam)).toEqual({ ok: true });
+  await until(() => me(c)?.cam === r.cam);
+  return r.cam as number;
+}
+const watch = (c: Client, cams: number[], { fresh = false, high = [] as number[] } = {}) =>
+  c.ack('call:cam-watch', { session: c.session, fresh, want: cams.map((cam) => ({ cam, high: high.includes(cam) })) });
+/** Show these cameras, and no others. */
+async function see(c: Client, cams: number[], p: { fresh?: boolean; high?: number[] } = {}) {
+  const r = await watch(c, cams, p);
+  expect(r).toMatchObject({ ok: true, retry: false });
+  if (r.sdp) expect(await c.ack('call:cam-answer', { session: c.session, sdp: VIDEO_ANSWER })).toEqual({ ok: true });
+  return r.tracks as { id: string; cam: number; mid: string }[];
+}
+const cameras = () => sfu.publishing().filter((t) => t.kind === 'video');
+const videos = () => sfu.watching().length;
+const camOff = (c: Client) => c.got.filter(([ev]) => ev === 'call:cam-off').map(([, p]) => p);
+/** Six people with their cameras on, and a seventh without. */
+async function seven() {
+  const host = await person(null);
+  const all = [host, ...(await Promise.all(Array.from({ length: 6 }, () => person(host.code))))];
+  for (const c of all) await join(c, { talk: false });
+  return all;
+}
+
+describe('cameras', () => {
+  it('are seen by people with an account, each only as asked for, and stop when they’re no longer shown', async () => {
+    const { host, bob } = await trio();
+    const [a, b] = [await camera(host), await camera(bob)];
+    expect(host.view!.cameras).toBe(2);
+    const zoe = await person(host.code);
+    await join(zoe);
+    expect(await see(zoe, [a, b], { fresh: true, high: [a] })).toEqual([
+      { id: host.id, cam: a, mid: expect.any(String) },
+      { id: bob.id, cam: b, mid: expect.any(String) },
+    ]);
+    expect(sfu.watching().map((w) => w.rid)).toEqual(['h', 'l']);
+    // Another size: no new offer, just the other quality.
+    expect(await see(zoe, [a, b], { high: [b] })).toEqual([]);
+    expect(sfu.watching().map((w) => w.rid)).toEqual(['l', 'h']);
+    expect(sfu.count('update')).toBe(1);
+    // One of them is hidden, …
+    expect(await see(zoe, [b], { high: [b] })).toEqual([]);
+    expect(videos()).toBe(1);
+    // … shown again, …
+    expect(await see(zoe, [a, b])).toMatchObject([{ cam: a }]);
+    expect(videos()).toBe(2);
+    // … and then all of them.
+    expect(await see(zoe, [])).toEqual([]);
+    await until(() => videos() === 0);
+    expect(await watch(zoe, [a])).toMatchObject({ reason: 'replaced' });
+    // Nobody's voice was touched.
+    expect(sfu.sending().filter((t) => t.kind === 'audio')).toHaveLength(4);
+    expect(sfu.overlaps).toBe(0);
+  });
+
+  it('nobody gets their own, one that isn’t there, or one from another room', async () => {
+    const { host } = await trio();
+    const other = await person(null);
+    await join(other);
+    const [mine, theirs] = [await camera(host), await camera(other)];
+    expect(await watch(host, [mine, theirs, 999], { fresh: true })).toEqual({ ok: true, tracks: [], retry: false });
+    expect(videos()).toBe(0);
+  });
+
+  it('a guest gets no video, whatever their client asks for', async () => {
+    const { host, guest } = await trio();
+    const cam = await camera(host);
+    expect(await film(guest)).toMatchObject({ reason: 'account' });
+    expect(await watch(guest, [cam], { fresh: true })).toMatchObject({ reason: 'account' });
+    expect(await guest.ack('call:cam-answer', { session: guest.session, sdp: VIDEO_ANSWER })).toMatchObject({ reason: 'replaced' });
+    // Hearing gives microphones only, also when asked for a camera.
+    const r = await guest.ack('call:pull', { session: guest.session, fresh: true, want: [{ cam, high: true }] });
+    expect(r.tracks).toHaveLength(2);
+    expect(r.tracks.map((t: any) => t.mic)).not.toContain(cam);
+    expect(videos()).toBe(0);
+    expect(cameras()).toHaveLength(1);
+  });
+
+  it('signing in brings video; losing the account ends it both ways at once', async () => {
+    const { host, bob, guest } = await trio();
+    const a = await camera(host);
+    accounts.set(guest, true);
+    await until(() => guest.got.some(([ev]) => ev === 'call:can-talk'));
+    await see(guest, [a], { fresh: true });
+    const g = await camera(guest);
+    await see(bob, [a, g], { fresh: true });
+    expect(videos()).toBe(3);
+    accounts.disable(guest);
+    await until(() => cameras().length === 1 && videos() === 1);
+    expect(host.view!.cameras).toBe(1);
+    expect(await watch(guest, [a], { fresh: true })).toMatchObject({ reason: 'account' });
+    expect(await film(guest)).toMatchObject({ reason: 'account' });
+    // Still listening.
+    expect(ended(guest)).toEqual([]);
+    expect(sfu.sending().filter((t) => t.kind === 'audio' && t.open)).toHaveLength(4);
+  });
+
+  it('an account that’s lost while Cloudflare is at it gets nothing', async () => {
+    const { host, bob } = await trio();
+    const a = await camera(host);
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    sfu.trouble = (op, body) => (op === 'publish' || (op === 'pull' && body.tracks.length && sfu.count('pull') > 0 && body.tracks[0].simulcast) ? held : null);
+    const [published, watched] = [film(bob), watch(bob, [a], { fresh: true })];
+    await until(() => sfu.log.filter((l) => l.op === 'publish').length === 4);
+    // Without word of it from the accounts module.
+    accounts.signedIn.delete(bob.socketId);
+    go();
+    expect(await published).toMatchObject({ ok: false });
+    expect(await watched).toMatchObject({ ok: false });
+    await until(() => cameras().length === 1 && videos() === 0);
+  });
+
+  it('there are six at most, and a place that’s free can be had', async () => {
+    const all = await seven();
+    for (const c of all.slice(0, 6)) await camera(c);
+    const last = all[6];
+    expect(last.view!.cameras).toBe(6);
+    expect(await film(last)).toEqual({ ok: false, error: '6 cameras are already on', reason: 'cameras' });
+    // One of the six can still start over.
+    await camera(all[0]);
+    expect(cameras()).toHaveLength(6);
+    all[1].s.emit('call:cam-unpublish', { session: all[1].session });
+    all[1].s.emit('call:cam-unpublish', { session: all[1].session });
+    await until(() => last.view!.cameras === 5);
+    await camera(last);
+    expect(await film(all[1])).toMatchObject({ reason: 'cameras' });
+    // Leaving frees one as well.
+    all[2].s.emit('call:leave', { session: all[2].session });
+    await until(() => last.view!.cameras === 5);
+    await camera(all[1]);
+    // Someone can see at most the others' five; asking for more than there can be is refused.
+    expect(await see(last, all.flatMap((c) => (c === last ? [] : (me(c)?.cam ?? []))), { fresh: true })).toHaveLength(5);
+    expect(await watch(last, [1, 2, 3, 4, 5, 6, 7])).toMatchObject({ reason: 'bad' });
+  });
+
+  it('there are six at most when everyone turns theirs on in the same moment', async () => {
+    const all = await seven();
+    const slow = new Promise((r) => setTimeout(r, 100));
+    sfu.trouble = (op) => (op === 'publish' ? slow : null);
+    const r = await Promise.all(all.flatMap((c) => [film(c)]));
+    expect(r.filter((x) => x.ok)).toHaveLength(6);
+    expect(r.filter((x) => x.reason === 'cameras')).toHaveLength(1);
+    expect(cameras()).toHaveLength(6);
+  });
+
+  it('only as one video track; the qualities are optional', async () => {
+    const { host, bob } = await trio();
+    const bad = { ok: false, error: 'Bad request', reason: 'bad' };
+    for (const sdp of [`${VIDEO}m=video 9 X 96\r\na=mid:1\r\n`, `${VIDEO}m=audio 9 X 111\r\n`, `${VIDEO}m=application 9 X y\r\n`, SDP, '', null, VIDEO + 'x'.repeat(200_001)]) expect(await film(host, { sdp })).toEqual(bad);
+    expect(await film(host, { mid: 'a b' })).toEqual(bad);
+    // Nor in place of a microphone.
+    expect(await publish(host, { sdp: VIDEO })).toEqual(bad);
+    expect(await bob.ack('call:cam-watch', { session: bob.session, want: 'all' })).toEqual(bad);
+    expect(cameras()).toHaveLength(0);
+    const plain = await camera(host, { sdp: 'v=0\r\nm=video 9 X 96\r\n' });
+    await see(bob, [plain], { fresh: true });
+    await see(bob, [plain], { high: [plain] });
+    expect(sfu.watching().map((w) => w.rid)).toEqual([undefined]);
+    expect(await bob.ack('call:cam-answer', { session: bob.session, sdp: `${VIDEO_ANSWER}m=application 9 X y\r\n` })).toEqual(bad);
+  });
+
+  it('nothing for someone who isn’t in the call', async () => {
+    const a = await person(null);
+    for (const ev of ['cam-publish', 'cam-live', 'cam-watch', 'cam-answer']) expect(await a.ack(`call:${ev}`, { session: a.session, sdp: VIDEO, mid: '0', want: [] })).toMatchObject({ reason: 'gone' });
+  });
+
+  it('showing no cameras is possible however often it’s been changed', async () => {
+    const { host, bob } = await trio();
+    const cam = await camera(host);
+    await see(bob, [cam], { fresh: true });
+    await Promise.all(Array.from({ length: 300 }, () => bob.ack('call:cam-watch', { session: 'x' })));
+    expect(await watch(bob, [cam])).toMatchObject({ reason: 'busy' });
+    expect(await watch(bob, [])).toMatchObject({ ok: true });
+    await until(() => videos() === 0);
+  });
+});
+
+describe('hosts and cameras', () => {
+  const off = (by: Client, who: Client) => by.ack('call:moderate', { playerId: who.id, action: 'camera' });
+
+  it('a host turns someone’s camera off, and it stops for everyone; only its owner can turn it on', async () => {
+    const { host, bob, guest } = await trio();
+    const cam = await camera(bob);
+    await see(host, [cam], { fresh: true });
+    expect(await off(guest, bob)).toMatchObject({ ok: false, error: NOT_ALLOWED });
+    expect(await off(bob, host)).toMatchObject({ ok: false, error: NOT_ALLOWED });
+    expect(await off(host, bob)).toEqual({ ok: true });
+    await until(() => cameras().length === 0 && videos() === 0);
+    expect(camOff(bob)).toEqual([{ by: 'host', offs: 1 }]);
+    expect(host.view!.cameras).toBe(0);
+    // Their voice goes on.
+    expect(me(bob)).toMatchObject({ muted: false, mic: expect.any(Number), cam: null });
+    expect(await filming(bob, cam)).toMatchObject({ reason: 'replaced' });
+    await camera(bob, { offs: 1 });
+  });
+
+  it('also between two tries at sending it', async () => {
+    const { host, bob } = await trio();
+    sfu.trouble = (op) => (op === 'publish' ? { status: 500, code: 'internal_error' } : null);
+    expect(await film(bob)).toMatchObject({ reason: 'sfu' });
+    expect(bob.view!.cameras).toBe(0);
+    expect(await off(host, bob)).toEqual({ ok: true });
+    await until(() => camOff(bob).length === 1);
+    sfu.trouble = () => null;
+    // The next try was on its way before they heard.
+    expect(await film(bob)).toMatchObject({ reason: 'replaced' });
+    await camera(bob, { offs: 1 });
+  });
+
+  it('co-hosts can’t do that to each other or the host', async () => {
+    const { host, bob } = await trio();
+    const zoe = await person(host.code);
+    await join(zoe);
+    for (const c of [bob, zoe]) await host.ack('room:cohost', { playerId: c.id, on: true });
+    await camera(host);
+    await camera(zoe);
+    expect(await off(bob, zoe)).toMatchObject({ error: NOT_ALLOWED });
+    expect(await off(bob, host)).toMatchObject({ error: NOT_ALLOWED });
+    expect(cameras()).toHaveLength(2);
+  });
+
+  it('one that’s being connected, or sent again before they heard of it, doesn’t get through', async () => {
+    const { host, bob } = await trio();
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    sfu.trouble = (op) => (op === 'publish' ? held : null);
+    const first = film(bob);
+    await until(() => host.view!.cameras === 1);
+    // In the same instant as the host's click, their page tries once more.
+    const [clicked, again] = [off(host, bob), film(bob)];
+    expect(await clicked).toEqual({ ok: true });
+    go();
+    sfu.trouble = () => null;
+    expect(await first).toMatchObject({ reason: 'replaced' });
+    const r = await again;
+    if (r.ok) {
+      // It got there before the click, which then took it down.
+      expect(await filming(bob, r.cam)).toMatchObject({ reason: 'replaced' });
+    } else expect(r).toMatchObject({ reason: 'replaced' });
+    await until(() => cameras().length === 0);
+    expect(await film(bob)).toMatchObject({ reason: 'replaced' });
+    expect(cameras()).toHaveLength(0);
+    expect(host.view!.cameras).toBe(0);
+  });
+
+  it('works while their page is away, and lasts', async () => {
+    const { host, bob, code } = await trio();
+    await camera(bob);
+    bob.s.disconnect();
+    await until(() => isAway(code, bob));
+    expect(cameras()).toHaveLength(1);
+    expect(await off(host, bob)).toEqual({ ok: true });
+    await until(() => cameras().length === 0);
+    // A short drop, and the same page comes back.
+    const back = Object.assign(await person(code, { token: bob.token }), { session: bob.session });
+    expect(await join(back)).toMatchObject({ ok: true, resumed: true, publishing: true, camera: false, filming: false, offs: 1 });
+    expect(await film(back, { offs: 0 })).toMatchObject({ reason: 'replaced' });
+  });
+
+  it('removing someone, or closing the room, ends their video both ways', async () => {
+    const { host, bob } = await trio();
+    const [a, b] = [await camera(host), await camera(bob)];
+    await see(host, [b], { fresh: true });
+    await see(bob, [a], { fresh: true });
+    await host.ack('call:moderate', { playerId: bob.id, action: 'remove' });
+    await until(() => cameras().length === 1 && videos() === 0);
+    await host.ack('room:close');
+    await until(() => sfu.publishing().length === 0 && sfu.sending().length === 0);
+  });
+});
+
+describe('cameras and trouble', () => {
+  it('a short drop keeps the camera; a reload or another tab ends it', async () => {
+    const { host, bob, code } = await trio();
+    const cam = await camera(bob);
+    await see(host, [cam], { fresh: true });
+    bob.s.disconnect();
+    await until(() => isAway(code, bob));
+    const back = Object.assign(await person(code, { token: bob.token }), { session: bob.session });
+    expect(await join(back)).toMatchObject({ resumed: true, camera: true, filming: true, offs: 0 });
+    expect(videos()).toBe(1);
+    // Signed out meanwhile.
+    accounts.signedIn.delete(back.socketId);
+    expect(await join(back)).toMatchObject({ resumed: true, camera: false });
+    accounts.signedIn.add(back.socketId);
+    await camera(back);
+    const tab = await person(code, { token: bob.token });
+    expect(await join(tab)).toMatchObject({ resumed: false, camera: false });
+    await until(() => cameras().length === 0);
+    expect(host.view!.cameras).toBe(0);
+  });
+
+  it('one that never connects gives its place back', async () => {
+    const { host, bob } = await trio();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const r = await film(bob);
+    expect(host.view!.cameras).toBe(1);
+    expect(me(bob)!.cam).toBeNull();
+    vi.advanceTimersByTime(21_000);
+    vi.useRealTimers();
+    await until(() => host.view!.cameras === 0 && cameras().length === 0);
+    expect(await filming(bob, r.cam)).toMatchObject({ reason: 'replaced' });
+    expect(me(bob)!.mic).not.toBeNull();
+  });
+
+  it('one whose picture never arrives is turned off, and nobody waits for it', async () => {
+    const { bob } = await trio();
+    vi.spyOn(sfu as any, 'unavailable').mockImplementation(async (_s: any, t: any) => (t?.kind === 'video' ? 'not_found_track_error' : null));
+    const r = await film(bob);
+    await filming(bob, r.cam);
+    await vi.waitFor(() => expect(camOff(bob)).toEqual([{ by: 'trouble', offs: 1 }]), { timeout: 6000 });
+    expect(cameras()).toHaveLength(0);
+    expect(me(bob)!.mic).not.toBeNull();
+  }, 10_000);
+
+  it('video that Cloudflare refuses, or won’t stop, leaves the voices alone', async () => {
+    const { host, bob } = await trio();
+    const a = await camera(host);
+    sfu.trouble = (op, body) => (op === 'publish' || (op === 'pull' && body.tracks[0].simulcast && body.tracks[0].simulcast.preferredRid === 'h') ? { status: 500, code: 'internal_error' } : null);
+    expect(await film(bob)).toMatchObject({ reason: 'sfu' });
+    expect(host.view!.cameras).toBe(1);
+    expect(await watch(bob, [a], { fresh: true, high: [a] })).toMatchObject({ reason: 'sfu' });
+    sfu.trouble = () => null;
+    const zoe = await person(host.code);
+    await join(zoe);
+    const z = await camera(zoe);
+    await see(bob, [a, z], { fresh: true });
+    // Hiding one fails: then the whole connection ends, which is tried until it works.
+    let closing = 0;
+    sfu.trouble = (op) => (op === 'close' && ++closing < 3 ? { status: 500, code: 'internal_error' } : null);
+    expect(await watch(bob, [z])).toMatchObject({ reason: 'replaced' });
+    await until(() => videos() === 0);
+    // The same for one that stays open.
+    sfu.trouble = () => null;
+    await see(bob, [a, z], { fresh: true });
+    vi.spyOn(sfu as any, 'close').mockResolvedValueOnce({ status: 200, body: { tracks: [] } });
+    expect(await watch(bob, [z])).toMatchObject({ reason: 'replaced' });
+    await until(() => videos() === 0);
+    // Or a quality that can't be changed.
+    await see(bob, [a], { fresh: true });
+    vi.spyOn(sfu as any, 'update').mockReturnValueOnce({ status: 200, body: { tracks: [{ mid: '0', errorCode: 'update_track_error' }] } });
+    expect(await watch(bob, [a], { high: [a] })).toMatchObject({ reason: 'replaced' });
+    await until(() => videos() === 0);
+    expect(sfu.sending().filter((t) => t.kind === 'audio')).toHaveLength(4);
+    expect(sfu.publishing().filter((t) => t.kind === 'audio')).toHaveLength(2);
+  });
+
+  it('hiding everything doesn’t wait for a request that’s under way', async () => {
+    const { host, bob } = await trio();
+    const [a, b] = [await camera(host), await camera(await joined(host.code))];
+    await see(bob, [a, b], { fresh: true });
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    sfu.trouble = (op) => (op === 'close' ? held : null);
+    const hiding = watch(bob, [a]);
+    await until(() => sfu.count('close') > 0);
+    // Everything is hidden before the first is done.
+    expect(await watch(bob, [])).toMatchObject({ ok: true });
+    go();
+    expect(await hiding).toMatchObject({ reason: 'replaced' });
+    await until(() => videos() === 0);
+  });
+
+  it('connections that never got through count apart from the voice’s', async () => {
+    const { bob } = await trio();
+    // Not one of these gets connected.
+    const state = vi.spyOn((sfu as any).media, 'state').mockResolvedValue('connecting');
+    for (let i = 0; i < 10; i++) expect(await film(bob)).toMatchObject({ ok: true });
+    // The tenth has used up the extra one. It isn't given up for one that can't be.
+    expect(await film(bob)).toMatchObject({ reason: 'wait' });
+    expect(bob.view!.cameras).toBe(1);
+    expect(await publish(bob)).toMatchObject({ ok: true });
+    state.mockRestore();
+  });
+});
+
+async function joined(code: string) {
+  const c = await person(code);
+  await join(c);
+  return c;
+}

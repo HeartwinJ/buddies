@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionIcon, Badge, Tabs, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconCrown, IconHeadphones, IconInfoCircle, IconMessage, IconMessageOff, IconMicrophone, IconMicrophoneOff, IconPencil, IconSend2, IconShieldFilled, IconUsers, IconX } from '@tabler/icons-react';
+import { IconCrown, IconHeadphones, IconInfoCircle, IconMessage, IconMessageOff, IconMicrophone, IconMicrophoneOff, IconPencil, IconSend2, IconShieldFilled, IconUsers, IconVideo, IconX } from '@tabler/icons-react';
 import type { ChatMessage, RoomView } from '../../../shared/protocol.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { canModerate, chatRefusal, isCoHost } from '../../../shared/roles.ts';
-import { useCallFact, useVoice } from '../call/store.ts';
+import { useCallFact, useCameras, useVoice } from '../call/store.ts';
 import { renameSelf, sendChat, useNet } from '../net.ts';
 import { toast } from '../ui.ts';
 import { AccountMenu } from './account/AccountMenu.tsx';
@@ -12,8 +12,8 @@ import { CallSection } from './call/people.tsx';
 import { PlayerAvatar } from './PlayerAvatar.tsx';
 import { PersonMenu } from './PersonMenu.tsx';
 
-/** `call`: with the call on top, except on phones, where it has its own bar. */
-export function Sidebar({ room, onClose, call = true, callInGrid = false }: { room: RoomView; onClose: () => void; call?: boolean; callInGrid?: boolean }) {
+/** `call`: with the call on top, except on phones, where it has its own bar. `tiles`: and its cameras. */
+export function Sidebar({ room, onClose, call = true, callInGrid = false, tiles = false }: { room: RoomView; onClose: () => void; call?: boolean; callInGrid?: boolean; tiles?: boolean }) {
   const [tab, setTab] = useState<string | null>('chat');
   const { chat } = useNet();
   // Unread dot on the Chat tab while People is open.
@@ -27,7 +27,7 @@ export function Sidebar({ room, onClose, call = true, callInGrid = false }: { ro
 
   return (
     <aside className="sidebar" aria-label="Players and chat">
-      {call && <CallSection room={room} inGrid={callInGrid} />}
+      {call && <CallSection room={room} inGrid={callInGrid} tiles={tiles} />}
       <Tabs value={tab} onChange={setTab} className="side-tabs" keepMounted={false}>
         <div className="side-tabs-head">
           <Tabs.List grow className="side-tabs-list">
@@ -57,6 +57,7 @@ export function Sidebar({ room, onClose, call = true, callInGrid = false }: { ro
 function Players({ room }: { room: RoomView }) {
   const gameScores = room.game ? room.scores[room.game.id] ?? {} : {};
   const hasCalls = useCallFact((s) => s.available);
+  const cameras = useCameras();
   const showScores = room.game && Object.keys(gameScores).length > 0;
   return (
     <ul className="players">
@@ -70,6 +71,11 @@ function Players({ room }: { room: RoomView }) {
               <span className="pname-text">{p.name}</span>
               <Marks room={room} id={p.id} />
               {!p.connected && <span className="pname-sub">away</span>}
+            </span>
+          )}
+          {cameras.size > 0 && (
+            <span className="call-voice cam" {...(cameras.has(p.id) && { role: 'img', 'aria-label': 'Camera on', title: 'Camera on' })}>
+              {cameras.has(p.id) && <IconVideo size={16} />}
             </span>
           )}
           {hasCalls && <VoiceIcon id={p.id} />}

@@ -1,9 +1,10 @@
 import { report } from './report.ts';
-import { SfuError, type Sfu, type TrackRef } from './sfu.ts';
+import { SfuError, type Sfu, type TrackRef, type TrackWish } from './sfu.ts';
 
 /**
- * How long we keep trying to close tracks. It has to be longer than a browser that hasn't connected yet still could:
- * one that did later would be heard, or hear others, after it was removed. (Measured: it can after 6 minutes.)
+ * How long we keep trying to close a microphone or camera that nobody was ever given. That's only to be tidy: with its
+ * link ended nobody will be, so it can't be heard or seen even if its browser connects later. All else is watched for as
+ * long as it matters, see `matters`: a browser can still connect after an hour (measured), and there's no known limit.
  */
 const GIVE_UP_MS = 60 * 60_000;
 /** Waits between tries while Cloudflare has trouble: quick at first, then twice a minute. */
@@ -17,23 +18,37 @@ const IDLE_DELAY_MS = 2000;
 const GONE_MS = 40_000;
 const isGone = (err: SfuError | null) => err?.status === 410 || err?.status === 404;
 
-/** Lets a number of requests through at a time, in turn. Shared by all links that wait for a browser to connect. */
+/**
+ * Lets a number of requests through at a time. Shared by all links that wait for a browser to connect. People take
+ * turns, however many requests each of them has waiting.
+ */
 export class Slots {
-  private queue: (() => void)[] = [];
+  private queues = new Map<string, (() => void)[]>();
   constructor(private free = 100) {}
 
-  async run<T>(request: () => Promise<T>): Promise<T> {
+  async run<T>(whose: string, request: () => Promise<T>): Promise<T> {
     if (this.free) this.free--;
-    else await new Promise<void>((r) => this.queue.push(r));
+    else await new Promise<void>((r) => this.queues.set(whose, [...(this.queues.get(whose) ?? []), r]));
     try {
       return await request();
     } finally {
-      const next = this.queue.shift();
-      if (next) next();
-      else this.free++;
+      this.next();
     }
   }
+
+  private next() {
+    const [first] = this.queues;
+    if (!first) return void this.free++;
+    const [whose, [go, ...rest]] = first;
+    // To the back of the line.
+    this.queues.delete(whose);
+    if (rest.length) this.queues.set(whose, rest);
+    go();
+  }
 }
+
+/** Where to get a track, and which link publishes it. */
+type Source = { by?: Link };
 
 /**
  * One SFU session: one WebRTC connection of one person. Requests on it go out one at a time, as Cloudflare requires.
@@ -51,6 +66,13 @@ export class Link {
   /** Both sides' descriptions have been exchanged. Before that no browser can connect, so there's nothing to stop. */
   private connectable = false;
   private ending: Promise<void> | null = null;
+  /** Ended, and nothing of it can be heard or seen any more. */
+  private over = false;
+  /** Someone could get what it publishes. */
+  private given = false;
+  /** The links whose tracks it was given, maybe closed since. */
+  private sources = new Set<Link>();
+  private receives = false;
 
   /** Being closed. */
   private pending = false;
@@ -62,6 +84,7 @@ export class Link {
   constructor(
     private readonly sfu: Sfu,
     private readonly slots = new Slots(),
+    private readonly whose = '',
   ) {}
 
   /** Run a request after the ones before it. Not at all if the link has ended by then. */
@@ -78,22 +101,43 @@ export class Link {
     return run;
   }
 
-  /** Publish a microphone. Returns the answer, and where others can get it. */
-  publish(offer: string, mid: string, trackName: string): Promise<{ answer: string; track: TrackRef }> {
+  /** Publish a microphone or camera. Returns the answer, and where others can get it. */
+  publish(offer: string, mid: string, trackName: string): Promise<{ answer: string; track: TrackRef & Source }> {
     return this.next(async (sessionId) => {
       const answer = await this.sfu.publish(sessionId, offer, mid, trackName);
       this.mids.add(mid);
       this.connectable = true;
-      return { answer, track: { sessionId, trackName } };
+      return { answer, track: { sessionId, trackName, by: this } };
     });
   }
 
-  pull(tracks: TrackRef[]) {
+  pull(tracks: (TrackWish & Source)[]) {
     return this.next(async (sessionId) => {
+      // Also if no reply comes.
+      for (const { by } of tracks) if (by) this.sources.add(by);
+      this.receives ||= this.sources.size > 0;
+      for (const s of this.sources) if (s.over) this.sources.delete(s);
       const r = await this.sfu.pull(sessionId, tracks);
-      for (const mid of r.mids) if (mid !== null) this.mids.add(mid);
+      r.mids.forEach((mid, i) => {
+        if (mid === null) return;
+        this.mids.add(mid);
+        if (tracks[i].by) tracks[i].by.given = true;
+      });
       return r;
     });
+  }
+
+  /** Stop receiving some of it. Throws if that didn't work for all; then `end` is the way to make sure. */
+  stop(mids: string[]) {
+    return this.next(async (sessionId) => {
+      const left = await this.sfu.close(sessionId, mids);
+      for (const mid of mids) if (!left.includes(mid)) this.mids.delete(mid);
+      if (left.length) throw new SfuError('still_open');
+    });
+  }
+
+  setLayers(tracks: { mid: string; high: boolean }[]) {
+    return this.next((sessionId) => this.sfu.setLayers(sessionId, tracks));
   }
 
   answer(sdp: string) {
@@ -111,35 +155,57 @@ export class Link {
   /** Resolves when nothing is flowing any more (or can't be stopped). */
   end(): Promise<void> {
     // What we know of goes right away; a request still under way may add to it.
-    this.ending ??= Promise.all([this.closeAll(), this.last]).then(() => this.closeAll());
+    this.ending ??= Promise.all([this.closeAll(), this.last])
+      .then(() => this.closeAll())
+      .then(() => {
+        this.over = true;
+      });
     return this.ending;
   }
 
+  /** Ended, and still being watched, for whatever reason. */
+  get watched() {
+    return this.pending && !this.gone;
+  }
   /** Ended, and not yet clear whether its browser ever connected. */
   get lingering() {
-    return this.pending && !this.failures && !this.gone;
+    return this.watched && !this.failures;
+  }
+  /** The links it was given something from that are still open. */
+  get waitsFor(): Link[] {
+    return [...this.sources].filter((s) => !s.over);
   }
   /** Its browser has disconnected; we only make sure that it stays that way. */
   get gone() {
     return this.goneAt !== null;
   }
 
+  /**
+   * Whether its browser could still hear, see, or be heard. For one that receives, that's until everything it was given
+   * has been closed at its source, by when there's nothing left to receive. New microphones and cameras are new tracks,
+   * which it was never given.
+   */
+  private matters(since: number): boolean {
+    if (this.receives) return this.waitsFor.length > 0;
+    return this.given || Date.now() - since < GIVE_UP_MS;
+  }
+
   private async closeAll(): Promise<void> {
     if (!this.sessionId || !this.connectable) return;
-    const until = Date.now() + GIVE_UP_MS;
+    const since = Date.now();
     this.pending = true;
     let idle = false;
     while (this.mids.size || this.unsure) {
-      const err: SfuError | null = await (idle ? this.slots.run(() => this.tryClosing()) : this.tryClosing());
+      const err: SfuError | null = await (idle ? this.slots.run(this.whose, () => this.tryClosing()) : this.tryClosing());
       if (!this.mids.size && !this.unsure) break;
       if (!isGone(err)) this.goneAt = null;
       else if (Date.now() - (this.goneAt ??= Date.now()) >= GONE_MS) break;
       // Nothing flows without a connection, but it must not start to.
       idle = isGone(err) || err?.status === 425;
-      if (err && !idle) report('could not stop someone’s audio at Cloudflare yet; trying again', err.message);
+      if (err && !idle) report('could not stop someone’s audio or video at Cloudflare yet; trying again', err.message);
       const wait = idle ? IDLE_DELAY_MS : troubleDelay(this.failures++);
-      if (Date.now() + wait > until) break;
       await new Promise((r) => setTimeout(r, wait).unref());
+      if (!this.matters(since)) break;
     }
     this.mids.clear();
     this.unsure = this.pending = false;

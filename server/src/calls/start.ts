@@ -9,5 +9,5 @@ import { Sfu } from './sfu.ts';
 export function startCalls(env: Record<string, string | undefined>, io: Server, accounts: Accounts | null): Calls | null {
   const config = callsConfig(env, !!accounts);
   if (!config || !accounts) return null;
-  return new Calls({ io, sfu: new Sfu(config), ice: new IceServers(config.turn), hasAccount: (socket) => !!accounts.accountOf(socket) });
+  return new Calls({ io, sfu: new Sfu(config), ice: new IceServers(config.turn), hasAccount: (socket) => !!accounts.accountOf(socket), accountId: (socket) => accounts.accountOf(socket)?.id ?? null });
 }
