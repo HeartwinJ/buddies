@@ -1,6 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import type { Ack, ClientToServer, ServerToClient } from '../../shared/protocol.ts';
 import { canManage } from '../../shared/roles.ts';
+import type { Accounts } from './accounts/accounts.ts';
 import { NOT_ALLOWED, RoomManager, cleanName, playerIdFromToken, type Room } from './rooms.ts';
 
 type IO = Server<ClientToServer, ServerToClient>;
@@ -10,8 +11,22 @@ const noop = () => {};
 /** Handlers get what the client sent, unchecked, and an ack that is always callable. */
 type Reply = (r: any) => void;
 
-export function registerSockets(io: IO, rooms: RoomManager) {
+/** `accounts` is null when the server runs without them; everyone is a guest then. */
+export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts | null = null) {
+  if (accounts) {
+    // Signing in or out mid-room: the person keeps their place, the room only notes the account (for blocks).
+    accounts.onSocketAccount = (socket, account) => {
+      const { code, playerId } = socket.data;
+      const room = rooms.get(code);
+      if (!room || !playerId) return;
+      // Another tab of theirs may still be signed in.
+      const other = [...io.sockets.sockets.values()].filter((s) => s.data.code === code && s.data.playerId === playerId).map((s) => accounts.accountOf(s));
+      room.setAccount(playerId, account?.id ?? other.find((a) => a)?.id);
+    };
+  }
+
   io.on('connection', (socket: S) => {
+    accounts?.connect(socket);
     const current = (): Room | undefined => (socket.data.code ? rooms.get(socket.data.code) : undefined);
 
     const leaveCurrent = () => {
@@ -28,10 +43,11 @@ export function registerSockets(io: IO, rooms: RoomManager) {
       if (typeof token !== 'string' || token.length < 16) return { ok: false, error: 'Bad token' };
       const id = playerIdFromToken(token);
       // Checked first, so being refused doesn't cost you the room you're in.
-      const refused = room.refusal(id);
+      const account = accounts?.accountOf(socket)?.id;
+      const refused = room.refusal(id, account);
       if (refused) return { ok: false, ...refused };
       if (socket.data.code && socket.data.code !== room.code) leaveCurrent();
-      room.addSocket(id, cleanName(name), socket.id);
+      room.addSocket(id, cleanName(name), socket.id, account);
       socket.data.code = room.code;
       socket.data.playerId = id;
       socket.join(room.channel);
@@ -127,6 +143,7 @@ export function registerSockets(io: IO, rooms: RoomManager) {
     });
 
     on('room:resign', (_, ack) => withRoom('member', (room, id) => room.resign(id))(ack));
+    on('account:attach', (p, ack) => ack(accounts?.attach(socket, p?.ticket) ? { ok: true } : { ok: false, error: 'Could not sign in' }));
     on('game:action', (action, ack) => withRoom('member', (room, id) => room.action(id, action))(ack));
 
     on('chat:send', (text) => {
@@ -141,7 +158,9 @@ export function registerSockets(io: IO, rooms: RoomManager) {
 
     socket.on('disconnect', () => {
       try {
+        // First, whatever happens with the rest: nobody may be left behind in a room as connected.
         leaveCurrent();
+        accounts?.disconnected(socket);
       } catch (e) {
         console.error('[socket] disconnect error', e);
       }

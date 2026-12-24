@@ -5,6 +5,11 @@ vi.mock('./net.ts', async () => (await import('./test/fakeNet.ts')).fakeNetModul
 vi.mock('./pages/Home.tsx', () => ({ Home: () => <div>home page</div> }));
 vi.mock('./pages/RoomPage.tsx', () => ({ RoomPage: ({ code }: { code: string }) => <div>room {code}</div> }));
 
+vi.mock('./pages/LinkPages.tsx', () => ({
+  LinkPage: ({ kind }: { kind: string }) => <div>{kind} link</div>,
+}));
+vi.mock('./pages/admin/AdminPage.tsx', () => ({ AdminPage: () => <div>admin page</div> }));
+
 import { App } from './App.tsx';
 import { fakeNet, resetFakeNet } from './test/fakeNet.ts';
 import { renderWithTheme } from './test/render.tsx';
@@ -24,6 +29,20 @@ describe('App', () => {
     expect(screen.getByText('room ABCD')).toBeInTheDocument();
     act(() => navigate('/r/abcde'));
     expect(screen.getByText('home page')).toBeInTheDocument();
+  });
+
+  it('routes invite and reset links and the admin page', () => {
+    renderWithTheme(<App />);
+    for (const [path, text] of [
+      ['/invite#a-B_9', 'invite link'],
+      ['/reset/#xyz', 'reset link'],
+      ['/admin', 'admin page'],
+      ['/invites', 'home page'],
+      ['/administrator', 'home page'],
+    ]) {
+      act(() => navigate(path));
+      expect(screen.getByText(text), path).toBeInTheDocument();
+    }
   });
 
   it('shows "Connecting…" only after a second without a first connection', () => {

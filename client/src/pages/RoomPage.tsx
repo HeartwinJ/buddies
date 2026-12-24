@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionIcon, Avatar, Button, Indicator, Loader, Paper, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Avatar, Button, Indicator, Loader, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconLink, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLock, IconLogout, IconMessageCircle } from '@tabler/icons-react';
 import { getName, joinRoom, leaveRoom, setName, useNet, type RoomExit } from '../net.ts';
+import { useAccount } from '../account.ts';
 import { navigate, toast } from '../ui.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { Lobby } from '../components/Lobby.tsx';
@@ -10,6 +11,8 @@ import { RoomSettings } from '../components/RoomSettings.tsx';
 import { Sidebar } from '../components/Sidebar.tsx';
 import { GameView } from '../components/GameView.tsx';
 import { Brand, BrandMark } from '../components/Brand.tsx';
+import { Centered } from '../components/Centered.tsx';
+import { AccountMenu } from '../components/account/AccountMenu.tsx';
 import { PlayerAvatar } from '../components/PlayerAvatar.tsx';
 import { markPlayed } from '../myGames.ts';
 
@@ -37,6 +40,11 @@ export function RoomPage({ code }: { code: string }) {
   const [focusPref, setFocusPref] = useState(false);
   const { room, exit, chat, historyRev } = useNet();
   const me = room?.you;
+  // Signing in on the nickname card fills an empty nickname (see account.ts).
+  const { user } = useAccount();
+  useEffect(() => {
+    if (user) setNameState((typed) => typed || getName());
+  }, [user]);
 
   useEffect(() => {
     if (!hasName) return;
@@ -176,6 +184,7 @@ export function RoomPage({ code }: { code: string }) {
             Join
           </Button>
         </form>
+        <AccountMenu />
       </Centered>
     );
   }
@@ -345,15 +354,5 @@ function InviteButton({ code }: { code: string }) {
         {copied && <span className="invite-copied">Copied</span>}
       </span>
     </Button>
-  );
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="centered">
-      <Paper className="centered-card" radius="xl" withBorder>
-        {children}
-      </Paper>
-    </main>
   );
 }

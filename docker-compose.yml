@@ -5,9 +5,17 @@ services:
     restart: unless-stopped
     environment:
       - PORT=3000
+      # Optional accounts, off while ADMIN_PASSWORD is empty (see .env.example)
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - ACTIVITY_DAYS=${ACTIVITY_DAYS:-365}
+      # cloudflared reaches the app from Docker's private network, so it may say who the visitor is
+      - TRUST_PROXY=${TRUST_PROXY:-uniquelocal}
     volumes:
       - buddies-data:/app/data
-    # Uncomment to also reach it directly on your LAN:
+    # Uncomment to also reach it directly on your LAN. People there can then fake the address that sign-in limits and
+    # the activity log go by, because they arrive from Docker's private network too:
     # ports:
     #   - "3000:3000"
 

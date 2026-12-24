@@ -24,6 +24,10 @@ import { RoomPage } from './RoomPage.tsx';
 import { fakeNet, makeMsg, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import { reloadMyGames } from '../myGames.ts';
+import { fakeNetModule } from '../test/fakeNet.ts';
+import { fakeApi } from '../test/fakeApi.ts';
+
+const connect = (fakeNetModule.socket.on.mock.calls as unknown as [string, () => void][]).find(([ev]) => ev === 'connect')![1];
 
 const setHidden = (hidden: boolean) => Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
 
@@ -68,6 +72,23 @@ function inRoom(room: RoomView = makeRoom(), chat = [] as ReturnType<typeof make
 const panelToggle = () => screen.getByRole('button', { name: /players and chat/ });
 
 describe('RoomPage gates', () => {
+  it('signing in on the nickname card fills it in, without joining for you', async () => {
+    fakeNet.getName.mockReturnValue('');
+    const session = { accounts: true, user: null as object | null };
+    fakeApi({ 'GET /session': () => ({ ...session }) });
+    setup();
+    await act(async () => connect());
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    fakeNet.getName.mockReturnValue('sam');
+    session.user = { username: 'sam', owner: false };
+    await act(async () => connect());
+    expect(screen.getByRole('textbox', { name: 'Your nickname' })).toHaveValue('sam');
+    expect(fakeNet.joinRoom).not.toHaveBeenCalled();
+    Object.assign(session, { accounts: false, user: null });
+    await act(async () => connect());
+    vi.unstubAllGlobals();
+  });
+
   it('asks for a nickname first when none is saved', async () => {
     fakeNet.getName.mockReturnValue('');
     const { user } = setup();

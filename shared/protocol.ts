@@ -121,6 +121,8 @@ export interface ClientToServer {
   'room:close': (ack: (r: Ack) => void) => void;
   /** Change your own nickname (same cleaning as join). Broadcasts state + a system chat line. */
   'room:rename': (p: { name: string }, ack: (r: Ack<{ name: string }>) => void) => void;
+  /** Sign this socket in to the account the page has just signed in to, with a code from POST /api/account/ticket. */
+  'account:attach': (p: { ticket: string }, ack: (r: Ack) => void) => void;
   'game:action': (action: unknown, ack: (r: Ack) => void) => void;
   'chat:send': (text: string) => void;
   /** Fire-and-forget pointer position (seated players during a game; throttled server-side). */
@@ -131,6 +133,8 @@ export interface ServerToClient {
   'room:state': (room: RoomView) => void;
   'room:kicked': (p: { blocked: boolean }) => void;
   'room:closed': () => void;
+  /** Your account changed, or you've been signed out: ask the server who you are again. */
+  'account:changed': () => void;
   'game:event': (data: unknown) => void;
   'chat:history': (msgs: ChatMessage[]) => void;
   'chat:message': (msg: ChatMessage) => void;

@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Button, TextInput, UnstyledButton } from '@mantine/core';
 import { IconArrowRight, IconDoorEnter, IconHistory } from '@tabler/icons-react';
 import { createRoom, getLastRoom, getName, roomExists, setName } from '../net.ts';
+import { useAccount } from '../account.ts';
 import { navigate, playerCountLabel, toast } from '../ui.ts';
 import { GAME_GROUPS, GAME_METAS } from '../../../shared/games/registry.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { Brand } from '../components/Brand.tsx';
+import { AccountMenu } from '../components/account/AccountMenu.tsx';
 
 export function Home() {
   const [name, setNameState] = useState(getName());
@@ -25,6 +27,12 @@ export function Home() {
       cancelled = true;
     };
   }, []);
+
+  // Signing in fills an empty nickname (see account.ts).
+  const { user } = useAccount();
+  useEffect(() => {
+    if (user) setNameState((typed) => typed || getName());
+  }, [user]);
 
   const create = async () => {
     if (!name.trim()) return toast('Pick a nickname first');
@@ -52,12 +60,13 @@ export function Home() {
     <div className="page">
       <header className="appbar">
         <Brand />
+        <AccountMenu />
       </header>
       <main className="home">
         <section className="hero">
           <div className="hero-main">
             <h1>Little games for you and your people.</h1>
-            <p>No accounts. Make a room, share the link, play.</p>
+            <p>No sign-up needed. Make a room, share the link, play.</p>
             <div className="hero-create">
               <TextInput
                 label="Your nickname"
