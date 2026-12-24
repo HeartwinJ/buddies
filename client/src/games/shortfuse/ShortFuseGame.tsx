@@ -5,6 +5,7 @@ import { actVolatile, onGameEvent, serverNow } from '../../net.ts';
 import { useCountdown } from '../common.tsx';
 import type { GameProps } from '../types.ts';
 import { sfx } from './sfx.ts';
+import { VoiceMark } from '../../components/call/VoiceMark.tsx';
 import './shortfuse.css';
 
 const TIER_NAMES = ['', 'common', 'uncommon', 'rare'] as const;
@@ -260,7 +261,10 @@ export default function ShortFuseGame({ view, room, me, send, nameOf }: GameProp
                 style={{ ['--a' as string]: `${a}deg`, ['--cc' as string]: colourOf(p) } as CSSProperties}
               >
                 <div className="sf-seat-in" aria-label={`${nameOf(p)}${holding ? ', holding the fuse' : ''}${out ? ', out' : ''}`}>
-                  <span className="sf-avatar">{[...nameOf(p).trim()][0]?.toUpperCase() ?? '?'}</span>
+                  <span className="sf-avatar">
+                    {[...nameOf(p).trim()][0]?.toUpperCase() ?? '?'}
+                    <VoiceMark id={p} />
+                  </span>
                   <span className="sf-name">
                     {nameOf(p)}
                     {p === me && <span className="sf-you"> (you)</span>}

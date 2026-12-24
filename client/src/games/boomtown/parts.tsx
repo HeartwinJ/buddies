@@ -21,6 +21,7 @@ import {
 import { useCountdown } from '../common.tsx';
 import { bsfx } from './sfx.ts';
 import { PIPS, cellOf, cubeRest } from './fx.ts';
+import { VoiceMark } from '../../components/call/VoiceMark.tsx';
 
 export type Who = { name: string; color: string };
 export type WhoFn = (id: string) => Who;
@@ -102,10 +103,12 @@ export function problemText(p: TradeProblem, who: WhoFn, me: string) {
 
 // ---------- small pieces ----------
 
-export function Token({ who, size }: { who: Who; size?: 'sm' | 'md' }) {
+/** `voice`: the player's id, to show how they're doing in the call. */
+export function Token({ who, size, voice }: { who: Who; size?: 'sm' | 'md'; voice?: string }) {
   return (
     <span className={`bt-tok${size ? ' ' + size : ''}`} style={{ ['--pc' as string]: who.color }} title={who.name} aria-hidden>
       {initial(who)}
+      {voice && <VoiceMark id={voice} />}
     </span>
   );
 }
@@ -483,7 +486,7 @@ export function Players({
               style={{ ['--pc' as string]: w.color }}
             >
               <button type="button" className="bt-pl-main" onClick={() => onSpot(spot === p.id ? null : p.id)} aria-pressed={spot === p.id} aria-label={`${w.name}: show what they own`}>
-                <Token who={w} size="sm" />
+                <Token who={w} size="sm" voice={p.id} />
                 <span className="bt-pl-name">
                   <span className="n">
                     {w.name}
@@ -560,7 +563,7 @@ export function Strip({ v, me, who, onOpen }: { v: BView; me: string; who: WhoFn
             onClick={() => onOpen(p.id)}
             aria-label={`${w.name}${p.id === me ? ' (you)' : ''}, ${$(p.cash)}`}
           >
-            <Token who={w} size="sm" />
+            <Token who={w} size="sm" voice={p.id} />
             {w.name}
             {p.bankrupt ? <span className="bt-worth">out</span> : <Cash value={p.cash} />}
             <Badge n={n} />

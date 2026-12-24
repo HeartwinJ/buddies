@@ -10,6 +10,11 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - SESSION_SECRET=${SESSION_SECRET:-}
       - ACTIVITY_DAYS=${ACTIVITY_DAYS:-365}
+      # Optional voice calls, off without the SFU pair (see .env.example)
+      - CF_SFU_APP_ID=${CF_SFU_APP_ID:-}
+      - CF_SFU_APP_SECRET=${CF_SFU_APP_SECRET:-}
+      - CF_TURN_KEY_ID=${CF_TURN_KEY_ID:-}
+      - CF_TURN_API_TOKEN=${CF_TURN_API_TOKEN:-}
       # cloudflared reaches the app from Docker's private network, so it may say who the visitor is
       - TRUST_PROXY=${TRUST_PROXY:-uniquelocal}
     volumes:

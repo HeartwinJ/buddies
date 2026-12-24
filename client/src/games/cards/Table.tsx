@@ -1,6 +1,7 @@
 /** Table furniture shared by the card games: player seats around the table and a short action log. */
 import type { ReactNode } from 'react';
 import type { RoomView } from '../../../../shared/protocol.ts';
+import { VoiceMark } from '../../components/call/VoiceMark.tsx';
 import './table.css';
 
 export function Seat({
@@ -35,6 +36,7 @@ export function Seat({
     <>
       <span className="ct-av" aria-hidden>
         {(name.trim()[0] ?? '?').toUpperCase()}
+        <VoiceMark id={id} />
       </span>
       <span className="ct-seat-main">
         <span className="ct-name">

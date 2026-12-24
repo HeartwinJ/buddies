@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 // Unit tests. Two projects: `node` (shared game rules + server) and `client` (React components in happy-dom).
 // Browser end-to-end tests live in e2e/ and run with Playwright against a built server (npm run e2e).
 export default defineConfig({
+  // Tests never read .env: it can hold real keys.
+  envDir: false,
   plugins: [react()],
   test: {
     projects: [

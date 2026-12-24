@@ -20,7 +20,7 @@ if (await fetch(`http://localhost:${PORT}/api/health`).then(() => true, () => fa
   console.error(`✖ port ${PORT} is already in use — stop whatever is running there, or set SMOKE_PORT`);
   process.exit(1);
 }
-const server = spawn('node', ['server/dist/index.js'], { env: { ...process.env, PORT, DATA_DIR: 'data-test' }, stdio: 'ignore' });
+const server = spawn('node', ['server/dist/index.js'], { env: { ...process.env, CF_SFU_APP_ID: '', CF_SFU_APP_SECRET: '', PORT, DATA_DIR: 'data-test' }, stdio: 'ignore' });
 // run() exits the process on failure, which skips `finally`: make sure the server never outlives this script
 // (an orphan keeps the port, and the next run would silently test the old server).
 process.on('exit', () => server.kill());

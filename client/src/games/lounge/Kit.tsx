@@ -14,6 +14,7 @@ import { onAudioChange } from '../../sound.ts';
 import { serverNow } from '../../net.ts';
 import { PlayingCard, cardName } from '../cards/Cards.tsx';
 import { setLoungeAmbience } from './sfx.ts';
+import { VoiceMark } from '../../components/call/VoiceMark.tsx';
 import './lounge.css';
 
 export interface Pt {
@@ -282,6 +283,7 @@ export function Plate({
       <span className="lg-av" aria-hidden>
         {(name.trim()[0] ?? '?').toUpperCase()}
         {active && <Ring clock={clock ?? null} />}
+        <VoiceMark id={id} />
       </span>
       <span className="lg-plate-txt">
         <span className="lg-name">{me ? 'You' : name}</span>

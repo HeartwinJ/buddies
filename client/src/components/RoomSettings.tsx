@@ -3,6 +3,7 @@ import { ActionIcon, Button, Modal, SegmentedControl, Switch, Tooltip } from '@m
 import { IconSettings } from '@tabler/icons-react';
 import type { PersonRef, RoomView } from '../../../shared/protocol.ts';
 import type { ChatMode } from '../../../shared/roles.ts';
+import { useCallFact } from '../call/store.ts';
 import { closeRoom, kick, setCoHost, unblock, updateRoom } from '../net.ts';
 import { confirmAction } from './Confirm.tsx';
 import { attempt } from './PersonMenu.tsx';
@@ -10,6 +11,9 @@ import { attempt } from './PersonMenu.tsx';
 /** Top-bar button + panel with the room's settings, for the host and co-hosts (whoever gets `room.manage`). */
 export function RoomSettings({ room }: { room: RoomView }) {
   const [opened, setOpened] = useState(false);
+  const hasCalls = useCallFact((s) => s.available);
+  const calls = useCallFact((s) => s.view.on);
+  const callGuests = useCallFact((s) => s.view.guests);
   // Escape in the confirm dialog on top must not close this panel too.
   const [confirming, setConfirming] = useState(false);
   // Losing the role closes the panel for good, so it isn't open again if you get the role back.
@@ -67,6 +71,24 @@ export function RoomSettings({ room }: { room: RoomView }) {
               aria-labelledby="rs-chat"
             />
           </div>
+          {hasCalls && (
+            <>
+              <div className="rs-row">
+                <div className="rs-text">
+                  <strong id="rs-calls">Voice calls</strong>
+                  <p>Turning them off ends the call for everyone.</p>
+                </div>
+                <Switch checked={calls} onChange={(e) => void attempt(updateRoom({ calls: e.currentTarget.checked }))} aria-labelledby="rs-calls" />
+              </div>
+              <div className="rs-row">
+                <div className="rs-text">
+                  <strong id="rs-guests">Guests can listen</strong>
+                  <p>Only people with an account can talk.</p>
+                </div>
+                <Switch checked={callGuests} disabled={!calls} onChange={(e) => void attempt(updateRoom({ callGuests: e.currentTarget.checked }))} aria-labelledby="rs-guests" />
+              </div>
+            </>
+          )}
           {awayCoHosts.length > 0 && (
             <div className="rs-block">
               <strong id="rs-away">Co-hosts who are away</strong>

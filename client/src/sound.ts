@@ -66,7 +66,8 @@ function unlock() {
     out.gain.value = 0.55;
     out.connect(comp).connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  // Suspended until a click, or interrupted by a phone call or a microphone starting (iOS).
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
 
 if (typeof window !== 'undefined') {
@@ -160,7 +161,7 @@ const SOUNDS: Record<SoundName, () => void> = {
 export function play(name: 'click' | 'move' | 'capture' | 'snap' | 'turn' | 'win' | 'lose' | 'draw' | 'chat'): void {
   if (muted || !ctx || ctx.state !== 'running') {
     // A suspended context (e.g. after the tab was backgrounded on mobile) may resume for the next one.
-    if (!muted && ctx?.state === 'suspended') void ctx.resume().catch(() => {});
+    if (!muted && ctx && ctx.state !== 'closed') void ctx.resume().catch(() => {});
     return;
   }
   try {
@@ -183,7 +184,7 @@ let watching = false;
 export function audioBus(): { ctx: AudioContext; out: AudioNode; verb: AudioNode } | null {
   if (muted || !ctx || !out) return null;
   if (ctx.state !== 'running') {
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    if (ctx.state !== 'closed') void ctx.resume().catch(() => {});
     return null;
   }
   if (!verb) {

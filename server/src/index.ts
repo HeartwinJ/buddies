@@ -12,6 +12,7 @@ import { trustProxy } from './accounts/config.ts';
 import { limitKey } from './accounts/limits.ts';
 import { accountRoutes } from './accounts/routes.ts';
 import { startAccounts } from './accounts/start.ts';
+import { startCalls } from './calls/start.ts';
 import { securityHeaders } from './headers.ts';
 import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload, startImageCleanup } from './images.ts';
 
@@ -42,7 +43,8 @@ const io = new Server<ClientToServer, ServerToClient>(server, {
 const rooms = new RoomManager(io);
 const accounts = orStop(() => startAccounts(process.env, DATA_DIR, io));
 if (accounts) setInterval(() => accounts.prune(), 60 * 60_000).unref();
-registerSockets(io, rooms, accounts);
+const calls = startCalls(process.env, io, accounts);
+registerSockets(io, rooms, accounts, calls);
 const persistence = setupPersistence(rooms);
 try {
   ensureImageDir();
@@ -108,12 +110,16 @@ if (existsSync(CLIENT_DIST)) {
   console.log('[server] client/dist not found — run the Vite dev server for the UI');
 }
 
-server.listen(PORT, () => console.log(`[server] listening on :${PORT}, accounts ${accounts ? 'on' : 'off'}`));
+server.listen(PORT, () => console.log(`[server] listening on :${PORT}, accounts ${accounts ? 'on' : 'off'}, calls ${calls ? 'on' : 'off'}`));
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(sig, () => {
+  process.on(sig, async () => {
     console.log(`[server] ${sig}, shutting down`);
     persistence.saveAll();
+    // Only takes as long as Cloudflare needs to stop the calls, which is a moment. Docker kills us after 10 s.
+    // It can take longer for someone who is just connecting, or while Cloudflare has trouble. Then it's up to the
+    // browsers, which end the call after 20 s without us (client/src/call/store.ts).
+    await Promise.race([calls?.close(), new Promise((r) => setTimeout(r, calls ? 6000 : 0))]);
     io.close();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();

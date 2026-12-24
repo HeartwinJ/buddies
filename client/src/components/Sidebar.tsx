@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionIcon, Badge, Tabs, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconCrown, IconInfoCircle, IconMessage, IconMessageOff, IconPencil, IconSend2, IconShieldFilled, IconUsers, IconX } from '@tabler/icons-react';
+import { IconCrown, IconHeadphones, IconInfoCircle, IconMessage, IconMessageOff, IconMicrophone, IconMicrophoneOff, IconPencil, IconSend2, IconShieldFilled, IconUsers, IconX } from '@tabler/icons-react';
 import type { ChatMessage, RoomView } from '../../../shared/protocol.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { canModerate, chatRefusal, isCoHost } from '../../../shared/roles.ts';
+import { useCallFact, useVoice } from '../call/store.ts';
 import { renameSelf, sendChat, useNet } from '../net.ts';
 import { toast } from '../ui.ts';
 import { AccountMenu } from './account/AccountMenu.tsx';
+import { CallSection } from './call/people.tsx';
 import { PlayerAvatar } from './PlayerAvatar.tsx';
 import { PersonMenu } from './PersonMenu.tsx';
 
-export function Sidebar({ room, onClose }: { room: RoomView; onClose: () => void }) {
+/** `call`: with the call on top, except on phones, where it has its own bar. */
+export function Sidebar({ room, onClose, call = true, callInGrid = false }: { room: RoomView; onClose: () => void; call?: boolean; callInGrid?: boolean }) {
   const [tab, setTab] = useState<string | null>('chat');
   const { chat } = useNet();
   // Unread dot on the Chat tab while People is open.
@@ -24,6 +27,7 @@ export function Sidebar({ room, onClose }: { room: RoomView; onClose: () => void
 
   return (
     <aside className="sidebar" aria-label="Players and chat">
+      {call && <CallSection room={room} inGrid={callInGrid} />}
       <Tabs value={tab} onChange={setTab} className="side-tabs" keepMounted={false}>
         <div className="side-tabs-head">
           <Tabs.List grow className="side-tabs-list">
@@ -52,12 +56,13 @@ export function Sidebar({ room, onClose }: { room: RoomView; onClose: () => void
 
 function Players({ room }: { room: RoomView }) {
   const gameScores = room.game ? room.scores[room.game.id] ?? {} : {};
+  const hasCalls = useCallFact((s) => s.available);
   const showScores = room.game && Object.keys(gameScores).length > 0;
   return (
     <ul className="players">
       {room.players.map((p) => (
         <li key={p.id} className={p.connected ? '' : 'offline'}>
-          <PlayerAvatar name={p.name} color={p.color} size={32} online={p.connected} />
+          <PlayerAvatar name={p.name} color={p.color} size={32} online={p.connected} voice={p.id} />
           {p.id === room.you ? (
             <MyName name={p.name} marks={<Marks room={room} id={p.id} />} />
           ) : (
@@ -67,12 +72,25 @@ function Players({ room }: { room: RoomView }) {
               {!p.connected && <span className="pname-sub">away</span>}
             </span>
           )}
+          {hasCalls && <VoiceIcon id={p.id} />}
           {showScores && <span className="score">{gameScores[p.id] ?? 0}</span>}
           {/* Rows without a menu keep its space, so the scores line up. */}
           {room.manage && (canModerate(room, room.you, p.id) ? <PersonMenu room={room} person={p} /> : <span className="person-menu-gap" />)}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** How someone is doing in the call. Keeps its space when they aren't in it. */
+function VoiceIcon({ id }: { id: string }) {
+  const voice = useVoice(id);
+  if (!voice) return <span className="call-voice" />;
+  const [label, Icon] = voice === 'listening' ? (['Listening', IconHeadphones] as const) : voice === 'muted' ? (['Muted in the call', IconMicrophoneOff] as const) : (['In the call', IconMicrophone] as const);
+  return (
+    <span className={`call-voice ${voice}`} role="img" aria-label={label} title={label}>
+      <Icon size={16} />
+    </span>
   );
 }
 

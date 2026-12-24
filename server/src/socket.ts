@@ -1,7 +1,10 @@
 import type { Server, Socket } from 'socket.io';
 import type { Ack, ClientToServer, ServerToClient } from '../../shared/protocol.ts';
+import type { CallClientToServer } from '../../shared/calls.ts';
 import { canManage } from '../../shared/roles.ts';
 import type { Accounts } from './accounts/accounts.ts';
+import { Budgets } from './calls/budgets.ts';
+import type { Calls } from './calls/calls.ts';
 import { NOT_ALLOWED, RoomManager, cleanName, playerIdFromToken, type Room } from './rooms.ts';
 
 type IO = Server<ClientToServer, ServerToClient>;
@@ -11,25 +14,35 @@ const noop = () => {};
 /** Handlers get what the client sent, unchecked, and an ack that is always callable. */
 type Reply = (r: any) => void;
 
-/** `accounts` is null when the server runs without them; everyone is a guest then. */
-export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts | null = null) {
+const TOO_FAST = { ok: false, error: 'Slow down a little', reason: 'busy' };
+
+/** `accounts` is null when the server runs without them; everyone is a guest then. `calls` likewise: no voice calls. */
+export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts | null = null, calls: Calls | null = null) {
+  rooms.calls = calls;
+  const budgets = new Budgets();
+
   if (accounts) {
     // Signing in or out mid-room: the person keeps their place, the room only notes the account (for blocks).
     accounts.onSocketAccount = (socket, account) => {
       const { code, playerId } = socket.data;
       const room = rooms.get(code);
-      if (!room || !playerId) return;
-      // Another tab of theirs may still be signed in.
-      const other = [...io.sockets.sockets.values()].filter((s) => s.data.code === code && s.data.playerId === playerId).map((s) => accounts.accountOf(s));
-      room.setAccount(playerId, account?.id ?? other.find((a) => a)?.id);
+      if (room && playerId) {
+        // Another tab of theirs may still be signed in.
+        const other = [...io.sockets.sockets.values()].filter((s) => s.data.code === code && s.data.playerId === playerId).map((s) => accounts.accountOf(s));
+        room.setAccount(playerId, account?.id ?? other.find((a) => a)?.id);
+      }
+      calls?.accountChanged(socket);
     };
+    if (calls) accounts.awaySockets = () => calls.awaySockets();
   }
 
   io.on('connection', (socket: S) => {
     accounts?.connect(socket);
     const current = (): Room | undefined => (socket.data.code ? rooms.get(socket.data.code) : undefined);
 
-    const leaveCurrent = () => {
+    /** Out of the room as far as this connection goes. `forGood`: it's going to be in another room, or someone else. */
+    const leaveCurrent = (forGood = false) => {
+      calls?.socketGone(socket, forGood);
       const room = current();
       if (room && socket.data.playerId) {
         socket.leave(room.channel);
@@ -46,13 +59,14 @@ export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts |
       const account = accounts?.accountOf(socket)?.id;
       const refused = room.refusal(id, account);
       if (refused) return { ok: false, ...refused };
-      if (socket.data.code && socket.data.code !== room.code) leaveCurrent();
+      if (socket.data.code && (socket.data.code !== room.code || socket.data.playerId !== id)) leaveCurrent(true);
       room.addSocket(id, cleanName(name), socket.id, account);
       socket.data.code = room.code;
       socket.data.playerId = id;
       socket.join(room.channel);
       socket.join(room.personal(id));
       socket.emit('chat:history', room.chat);
+      calls?.hello(socket, room);
       room.broadcast();
       return { ok: true };
     };
@@ -102,6 +116,7 @@ export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts |
     on('room:leave', () => {
       const room = current();
       const id = socket.data.playerId;
+      calls?.socketGone(socket, true);
       if (room && id) {
         const name = room.players.get(id)?.name ?? 'Someone';
         socket.leave(room.channel);
@@ -145,6 +160,32 @@ export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts |
     on('room:resign', (_, ack) => withRoom('member', (room, id) => room.resign(id))(ack));
     on('account:attach', (p, ack) => ack(accounts?.attach(socket, p?.ticket) ? { ok: true } : { ok: false, error: 'Could not sign in' }));
     on('game:action', (action, ack) => withRoom('member', (room, id) => room.action(id, action))(ack));
+
+    // ---------- voice calls ----------
+
+    /** Like withRoom, for call events: refused without calls, outside a room, or when there are too many. */
+    const onCall = (event: keyof CallClientToServer, handler: (calls: Calls, room: Room, id: string, payload: any) => unknown) =>
+      on(event, async (p, ack) => {
+        const room = current();
+        const id = socket.data.playerId;
+        if (!calls || !room || !id) return ack({ ok: false, error: calls ? 'Not in a room' : 'This server has no calls' });
+        if (!budgets.allow(event, id, p)) return ack(TOO_FAST);
+        ack(await handler(calls, room, id, p));
+      });
+    const done = (err: string | null) => (err ? { ok: false, error: err } : { ok: true });
+
+    onCall('call:join', (c, room, id, p) => c.join(room, socket, id, p));
+    onCall('call:leave', (c, room, _, p) => c.leave(room, socket, p?.session));
+    onCall('call:ice', (c, room, _, p) => c.ice(room, socket, p?.session));
+    onCall('call:publish', (c, room, _, p) => c.publish(room, socket, p));
+    onCall('call:live', (c, room, _, p) => c.live(room, socket, p));
+    onCall('call:unpublish', (c, room, _, p) => c.unpublish(room, socket, p?.session));
+    onCall('call:pull', (c, room, _, p) => c.pull(room, socket, p));
+    onCall('call:answer', (c, room, _, p) => c.answer(room, socket, p));
+    onCall('call:mute', (c, room, _, p) => c.setMuted(room, socket, p));
+    onCall('call:speaking', (c, room, _, p) => c.speaking(room, socket, p));
+    onCall('call:moderate', (c, room, id, p) => done(c.moderate(room, id, p)));
+    onCall('call:mute-all', (c, room, id) => done(c.muteAll(room, id)));
 
     on('chat:send', (text) => {
       const room = current();

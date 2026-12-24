@@ -5,6 +5,7 @@ import { play } from '../sound.ts';
 import type { GameProps } from './types.ts';
 import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound } from './common.tsx';
+import { VoiceMark } from '../components/call/VoiceMark.tsx';
 import './quiz.css';
 
 /** Answer tiles: colour + shape + letter, so they stay distinguishable without colour. */
@@ -32,7 +33,8 @@ const whoFrom = (room: RoomView) => (id: string): Who => {
   return p ? { name: p.name, color: p.color, connected: p.connected } : { name: '?', color: '#888', connected: false };
 };
 
-function Avatar({ who, done, size = 'md', title }: { who: Who; done?: boolean; size?: 'sm' | 'md' | 'lg'; title?: string }) {
+/** `voice`: the player's id, to show how they're doing in the call. */
+function Avatar({ who, done, size = 'md', title, voice }: { who: Who; done?: boolean; size?: 'sm' | 'md' | 'lg'; title?: string; voice?: string }) {
   return (
     <span
       className={`qz-av qz-av-${size}${who.connected ? '' : ' away'}`}
@@ -46,6 +48,7 @@ function Avatar({ who, done, size = 'md', title }: { who: Who; done?: boolean; s
           ✓
         </span>
       )}
+      {voice && <VoiceMark id={voice} badge={!done} />}
     </span>
   );
 }
@@ -96,7 +99,7 @@ function Leaderboard({ view, who, me, animate }: { view: QuizView; who: (id: str
             style={{ ['--from' as string]: from }}
           >
             <span className="qz-lb-rank">{s.rank}</span>
-            <Avatar who={w} size="sm" />
+            <Avatar who={w} size="sm" voice={s.id} />
             <span className="qz-lb-name">
               {w.name}
               {s.id === me && <span className="qz-you"> (you)</span>}
@@ -316,7 +319,7 @@ export function Quiz({ view, room, me, send }: GameProps<QuizView>) {
         </div>
         <div className="qz-answered" aria-label="Who has answered">
           {view.eligible.map((id) => (
-            <Avatar key={id} who={who(id)} done={view.answered.includes(id)} title={`${who(id).name}${view.answered.includes(id) ? ' has answered' : ''}`} />
+            <Avatar key={id} who={who(id)} voice={id} done={view.answered.includes(id)} title={`${who(id).name}${view.answered.includes(id) ? ' has answered' : ''}`} />
           ))}
           <span className="qz-status muted small" aria-live="polite">
             {status}

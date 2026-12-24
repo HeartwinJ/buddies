@@ -55,7 +55,7 @@
 /* ---------- turn banner (shared by the 2-player games) ---------- */
 .turn-banner { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px; }
 .turn-player {
-  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; min-width: 0;
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; min-width: 0;
   border: 1px solid var(--border); background: var(--surface-1); transition: border-color 0.2s, box-shadow 0.2s;
 }
 .turn-player.active { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc), 0 0 0 5px color-mix(in srgb, var(--pc) 18%, transparent); }

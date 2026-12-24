@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Server } from 'socket.io';
-import type { PersonRef, ChatMessage, ClientToServer, JoinRefusal, PlayerPublic, PointerMsg, PointerRelay, RoomManageView, RoomStatus, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import type { PersonRef, ChatMessage, ClientToServer, JoinRefusal, PlayerPublic, PointerMsg, PointerRelay, RoomManageView, RoomSettings, RoomStatus, RoomView, ServerToClient } from '../../shared/protocol.ts';
 import { LIMITS } from '../../shared/protocol.ts';
 import { GAME_BY_ID, defaultOptions } from '../../shared/games/registry.ts';
 import type { ActionReturn, GameEvent, GameModule, GameResult, PlayerId } from '../../shared/games/types.ts';
@@ -11,7 +11,7 @@ import { PREPARE } from './hooks.ts';
 type IO = Server<ClientToServer, ServerToClient>;
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const COLORS = ['#e8505b', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#06b6d4', '#8b5cf6', '#64748b'];
+const COLORS = ['#e8505b', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#06b6d4', '#8b5cf6', '#64748b', '#a1662f', '#d946ef', '#15803d'];
 
 const LOBBY_GRACE_MS = 60_000;
 const GAME_GRACE_MS = 5 * 60_000;
@@ -94,6 +94,9 @@ export interface RoomAccess {
   chatMode: ChatMode;
   /** The accounts of the host and co-hosts, by player id. */
   accounts?: [PlayerId, string][];
+  /** Voice calls and guests listening in: on when missing. */
+  calls?: boolean;
+  callGuests?: boolean;
 }
 
 /** left: on purpose · timeout: their seat expired while they were away · removed: by a host. */
@@ -105,7 +108,15 @@ const REFUSALS: Record<Exclude<JoinRefusal, 'not-found'>, string> = {
   full: 'Room is full',
 };
 
+/** The rooms' voice calls, if the server has them (see calls/calls.ts). None of these throw. */
+export interface RoomCalls {
+  memberGone(room: Room, id: PlayerId): void;
+  roomGone(room: Room): void;
+  settingsChanged(room: Room): void;
+}
+
 export interface RoomHooks {
+  calls?: () => RoomCalls | null;
   onEmpty: (room: Room) => void;
   /** Status changed (game began, ended, or went back to the lobby). */
   onStatus?: (room: Room) => void;
@@ -124,6 +135,8 @@ export class Room {
   coHostIds: PlayerId[] = [];
   locked = false;
   chatMode: ChatMode = 'everyone';
+  calls = true;
+  callGuests = true;
   private blocked = new Map<PlayerId, { name: string; account?: string }>();
   /**
    * The account (id) members and away role holders are signed in to, so that a block can cover it. Only for the server:
@@ -263,6 +276,7 @@ export class Room {
     if (!p) return;
     if (p.leaveTimer) clearTimeout(p.leaveTimer);
     this.detach(p);
+    this.hooks.calls?.()?.memberGone(this, id);
     this.players.delete(id);
     this.pointers.delete(id);
     if (how === 'timeout' && canManage(this, id)) this.roleNames.set(id, p.name);
@@ -494,7 +508,7 @@ export class Room {
     return null;
   }
 
-  updateSettings(actor: PlayerId, s: { locked?: unknown; chatMode?: unknown }): string | null {
+  updateSettings(actor: PlayerId, s: { [K in keyof RoomSettings]: unknown }): string | null {
     const me = this.players.get(actor);
     if (!me || !canManage(this, actor)) return NOT_ALLOWED;
     if (typeof s.locked === 'boolean' && s.locked !== this.locked) {
@@ -506,9 +520,25 @@ export class Room {
       this.chatMode = s.chatMode;
       this.system(s.chatMode === 'hosts' ? `${me.name} limited chat to hosts` : `${me.name} opened chat to everyone`);
     }
+    this.updateCalls(me.name, s);
     this.settingsChanged();
     this.broadcast();
     return null;
+  }
+
+  private updateCalls(by: string, s: { calls?: unknown; callGuests?: unknown }) {
+    const calls = this.hooks.calls?.();
+    if (!calls) return;
+    const before = [this.calls, this.callGuests];
+    if (typeof s.calls === 'boolean' && s.calls !== this.calls) {
+      this.calls = s.calls;
+      this.system(`${by} turned calls ${s.calls ? 'on' : 'off'}`);
+    }
+    if (typeof s.callGuests === 'boolean' && s.callGuests !== this.callGuests) {
+      this.callGuests = s.callGuests;
+      this.system(s.callGuests ? `${by} let guests listen to calls` : `${by} limited calls to people with an account`);
+    }
+    if (before[0] !== this.calls || before[1] !== this.callGuests) calls.settingsChanged(this);
   }
 
   /** End the room for everyone. Deleting it also drops its snapshot, so it doesn't come back after a restart. */
@@ -687,6 +717,8 @@ export class Room {
         muted: [...this.muted],
         chatMode: this.chatMode,
         accounts: [...this.accounts].filter(([id]) => canManage(this, id)),
+        calls: this.calls,
+        callGuests: this.callGuests,
       },
       savedAt: Date.now(),
     };
@@ -725,6 +757,8 @@ export class Room {
       this.muted = new Set(a.muted);
       this.chatMode = a.chatMode;
       this.accounts = new Map(a.accounts);
+      this.calls = a.calls !== false;
+      this.callGuests = a.callGuests !== false;
       if (this.hostId) this.startHostTimer();
     }
     this.scheduleTick();
@@ -905,10 +939,12 @@ export class RoomManager {
   onStatus?: (room: Room) => void;
   onSettings?: (room: Room) => void;
   onDelete?: (room: Room) => void;
+  /** Voice calls, on servers that have them. */
+  calls: RoomCalls | null = null;
   constructor(private readonly io: IO) {}
 
   private make(code: string): Room {
-    const room = new Room(code, this.io, { onEmpty: (r) => this.delete(r), onStatus: (r) => this.onStatus?.(r), onSettings: (r) => this.onSettings?.(r) });
+    const room = new Room(code, this.io, { calls: () => this.calls, onEmpty: (r) => this.delete(r), onStatus: (r) => this.onStatus?.(r), onSettings: (r) => this.onSettings?.(r) });
     this.rooms.set(code, room);
     return room;
   }
@@ -947,6 +983,7 @@ export class RoomManager {
 
   private delete(room: Room) {
     room.dispose();
+    this.calls?.roomGone(room);
     this.rooms.delete(room.code);
     this.onDelete?.(room);
     console.log(`[rooms] deleted ${room.code} (${this.rooms.size} active)`);

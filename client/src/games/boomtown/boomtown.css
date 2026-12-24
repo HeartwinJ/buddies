@@ -180,7 +180,7 @@ button.bt-sq { cursor: pointer; }
 /* ---------- tokens: circles with an initial ---------- */
 .bt-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 .bt-tok {
-  display: inline-grid; place-items: center; flex: 0 0 auto; width: 3.3cqi; height: 3.3cqi; min-width: 16px; min-height: 16px; border-radius: 50%;
+  position: relative; display: inline-grid; place-items: center; flex: 0 0 auto; width: 3.3cqi; height: 3.3cqi; min-width: 16px; min-height: 16px; border-radius: 50%;
   background: var(--pc); color: #fff; font-weight: 800; font-size: max(8px, 1.6cqi); line-height: 1; border: 2px solid #fff;
   box-shadow: 0 2px 6px rgb(0 0 0 / 50%); text-shadow: 0 1px 1px rgb(0 0 0 / 35%);
 }
@@ -188,7 +188,7 @@ button.bt-sq { cursor: pointer; }
 .bt-tok.md { width: 30px; height: 30px; font-size: 13px; }
 .bt-ptok { position: absolute; left: 0; top: 0; will-change: transform; transition: transform 0.25s var(--ease); }
 .bt-ptok[data-moving] { transition: none; }
-.bt-ptok .bt-tok { position: relative; }
+.bt-tok .voice-ring { inset: -1.5px; }
 .bt-ptok.turn .bt-tok::before { content: ''; position: absolute; inset: -0.9cqi; border-radius: 50%; border: 0.25cqi solid var(--pc); animation: bt-ping 1.6s ease-out infinite; }
 @keyframes bt-ping { from { transform: scale(0.7); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
 .bt-ptok.me .bt-tok::after { content: ''; position: absolute; left: 50%; top: -1.3cqi; transform: translateX(-50%); border: 0.6cqi solid transparent; border-top: 0.75cqi solid var(--accent-text); border-bottom: 0; }

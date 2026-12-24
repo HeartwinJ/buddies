@@ -1,7 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { useSyncExternalStore } from 'react';
-import type { Ack, ChatMessage, ClientToServer, JoinRefusal, PointerMsg, PointerRelay, RoomView, ServerToClient } from '../../shared/protocol.ts';
-import type { ChatMode } from '../../shared/roles.ts';
+import type { Ack, ChatMessage, ClientToServer, JoinRefusal, PointerMsg, PointerRelay, RoomSettings, RoomView, ServerToClient } from '../../shared/protocol.ts';
 import { play } from './sound.ts';
 
 // ---------- identity (no accounts: a random secret token + nickname in localStorage) ----------
@@ -222,7 +221,7 @@ export const unblock = (playerId: string) => ask<Ack>((s, ack) => s.emit('room:u
 export const muteChat = (playerId: string, on: boolean) => ask<Ack>((s, ack) => s.emit('room:mute', { playerId, on }, ack));
 export const setCoHost = (playerId: string, on: boolean) => ask<Ack>((s, ack) => s.emit('room:cohost', { playerId, on }, ack));
 export const makeHost = (playerId: string) => ask<Ack>((s, ack) => s.emit('room:transfer', { playerId }, ack));
-export const updateRoom = (settings: { locked?: boolean; chatMode?: ChatMode }) => ask<Ack>((s, ack) => s.emit('room:settings', settings, ack));
+export const updateRoom = (settings: RoomSettings) => ask<Ack>((s, ack) => s.emit('room:settings', settings, ack));
 export const closeRoom = () => ask<Ack>((s, ack) => s.emit('room:close', ack));
 
 /** Send a game action and wait for the server to accept/reject it. */

@@ -35,6 +35,8 @@ export const publicUser = (u: User): SessionUser => ({ username: u.username, own
 export class Accounts {
   /** A socket's account changed, or its session ended (null). Set by socket.ts to keep the room up to date. */
   onSocketAccount: (socket: Socket, account: User | null) => void = () => {};
+  /** Connections that are gone but still stand for someone: calls keep a place for people who reload. */
+  awaySockets: () => Iterable<Socket> = () => [];
   /** Single-use codes that sign a live socket in (see `ticket`). */
   private tickets = new Map<string, { session: Session; expiresAt: number }>();
   private touchAgainAt = 0;
@@ -192,7 +194,7 @@ export class Accounts {
    * in its room, and its page is told to look again.
    */
   recheck() {
-    for (const s of this.io.sockets.sockets.values()) {
+    for (const s of [...this.io.sockets.sockets.values(), ...(this.awaySockets() as Iterable<S>)]) {
       try {
         // Not accountOf: a database that doesn't answer is no reason to sign people out for good.
         if (!s.data.session || this.check(s.data.session)) continue;

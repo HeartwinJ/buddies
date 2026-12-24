@@ -3,6 +3,7 @@
  * how the fallen fell and any role you're entitled to see; when it's your move you pick by tapping a token.
  */
 import type { ReactNode } from 'react';
+import { VoiceMark } from '../../components/call/VoiceMark.tsx';
 
 export type TagKind = 'ready' | 'sel' | 'ban' | 'dead' | 'note' | 'bad' | 'good' | 'win';
 
@@ -120,6 +121,7 @@ export function Square({ title, tokens, bottom, onPick, center, lines, hint }: P
                 {t.face ?? t.name.slice(0, 1).toUpperCase()}
                 {t.badge && <span className="nf-av-badge">{t.badge}</span>}
                 {t.lamp && <Lamp />}
+                <VoiceMark id={t.id} />
               </span>
               <span className="nf-nm">
                 {t.name}

@@ -1,11 +1,12 @@
 import type { GameResult, PlayerId } from './games/types.ts';
 import type { ChatMode } from './roles.ts';
+import type { CallClientToServer, CallServerToClient } from './calls.ts';
 
 export const LIMITS = {
   nameLength: 20,
   chatLength: 300,
   chatHistory: 100,
-  maxPlayersPerRoom: 12,
+  maxPlayersPerRoom: 15,
   /** Minimum gap between relayed pointer moves per player (≈20 Hz; clients send at ≈16 Hz). */
   pointerMinMs: 40,
 } as const;
@@ -61,6 +62,15 @@ export interface RoomManageView {
   awayCoHosts?: PersonRef[];
 }
 
+/** What the host and co-hosts can change about a room. */
+export interface RoomSettings {
+  locked?: boolean;
+  chatMode?: ChatMode;
+  /** Voice calls on or off, and whether guests may listen (only on servers that have calls). */
+  calls?: boolean;
+  callGuests?: boolean;
+}
+
 export interface PersonRef {
   id: PlayerId;
   name: string;
@@ -98,7 +108,7 @@ export type JoinRefusal = 'not-found' | 'blocked' | 'locked' | 'full';
 
 export type Ack<T = {}> = ({ ok: true } & T) | { ok: false; error: string; reason?: JoinRefusal };
 
-export interface ClientToServer {
+export interface ClientToServer extends CallClientToServer {
   'room:create': (p: { name: string; token: string }, ack: (r: Ack<{ code: string }>) => void) => void;
   'room:join': (p: { code: string; name: string; token: string }, ack: (r: Ack) => void) => void;
   'room:leave': () => void;
@@ -116,7 +126,7 @@ export interface ClientToServer {
   'room:cohost': (p: { playerId: PlayerId; on: boolean }, ack: (r: Ack) => void) => void;
   /** Host only: hand the room over; the old host becomes a co-host. */
   'room:transfer': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
-  'room:settings': (p: { locked?: boolean; chatMode?: ChatMode }, ack: (r: Ack) => void) => void;
+  'room:settings': (p: RoomSettings, ack: (r: Ack) => void) => void;
   /** End the room for everyone. */
   'room:close': (ack: (r: Ack) => void) => void;
   /** Change your own nickname (same cleaning as join). Broadcasts state + a system chat line. */
@@ -129,7 +139,7 @@ export interface ClientToServer {
   'pointer:move': (p: PointerMsg) => void;
 }
 
-export interface ServerToClient {
+export interface ServerToClient extends CallServerToClient {
   'room:state': (room: RoomView) => void;
   'room:kicked': (p: { blocked: boolean }) => void;
   'room:closed': () => void;

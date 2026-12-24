@@ -674,6 +674,20 @@ describe('when the database fails', () => {
     expect(page.changed).toBe(0);
   });
 
+  it('also ends what someone’s account was good for on a connection that’s gone', async () => {
+    const page = await (await member()).open();
+    const socket = io.sockets.sockets.get(page.s.id!)!;
+    page.s.disconnect();
+    await until(() => !io.sockets.sockets.has(socket.id));
+    accounts.awaySockets = () => [socket];
+    const changed = vi.spyOn(accounts, 'onSocketAccount');
+    accounts.recheck();
+    expect(changed).not.toHaveBeenCalled();
+    accounts.db.exec('UPDATE users SET disabled = 1');
+    accounts.recheck();
+    expect(changed).toHaveBeenCalledExactlyOnceWith(socket, null);
+  });
+
   it('when only writing fails (a full disk, a lock), signing in still works', async () => {
     const b = await member();
     const db = breakDb(/^(INSERT|UPDATE|DELETE)/);

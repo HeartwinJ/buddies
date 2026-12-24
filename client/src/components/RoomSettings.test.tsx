@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetModule);
@@ -7,6 +7,8 @@ vi.mock('../net.ts', async () => (await import('../test/fakeNet.ts')).fakeNetMod
 import { RoomSettings } from './RoomSettings.tsx';
 import { ConfirmHost } from './Confirm.tsx';
 import { fakeNet, makeRoom, resetFakeNet } from '../test/fakeNet.ts';
+import { hello, resetCall, view } from '../test/fakeCall.ts';
+import { leftRoom } from '../call/store.ts';
 import { renderWithTheme } from '../test/render.tsx';
 import type { RoomView } from '../../../shared/protocol.ts';
 
@@ -93,5 +95,25 @@ describe('RoomSettings', () => {
     expect(fakeNet.closeRoom).toHaveBeenCalled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Room settings' })).not.toBeInTheDocument());
+  });
+});
+
+describe('the call’s settings', () => {
+  it('are only there on a server with calls', async () => {
+    await open();
+    expect(screen.queryByRole('switch', { name: 'Voice calls' })).not.toBeInTheDocument();
+  });
+
+  it('turn calls and guests on and off', async () => {
+    resetCall();
+    await hello();
+    const { user } = await open();
+    await user.click(screen.getByRole('switch', { name: 'Voice calls' }));
+    expect(fakeNet.updateRoom).toHaveBeenLastCalledWith({ calls: false });
+    await user.click(screen.getByRole('switch', { name: 'Guests can listen' }));
+    expect(fakeNet.updateRoom).toHaveBeenLastCalledWith({ callGuests: false });
+    await hello({ view: view([], { on: false }) });
+    expect(screen.getByRole('switch', { name: 'Guests can listen' })).toBeDisabled();
+    act(() => leftRoom());
   });
 });
