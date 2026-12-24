@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 import { CATEGORIES } from './oddoneout-words.ts';
 
 /**
@@ -442,7 +443,7 @@ export const oddoneout: GameModule<OddState, OddAction, OddView> = {
     const now = clock.now();
     const r = s.r;
     const inRound = r.order.includes(pid);
-    const isHost = !!ctx && ctx.hostId === pid;
+    const isHost = canManage(ctx, pid);
     switch (a?.type) {
       case 'ready': {
         if (!['deal', 'discuss', 'reveal'].includes(s.phase)) return { error: 'Nothing to get ready for' };

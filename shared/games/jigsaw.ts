@@ -481,6 +481,7 @@ export const jigsaw: GameModule<JigsawState, JigsawAction, JigsawView> = {
     minPlayers: 1,
     maxPlayers: 12,
     joinMidGame: true,
+    outlivesPlayers: true,
     persistent: true,
     options: [
       {

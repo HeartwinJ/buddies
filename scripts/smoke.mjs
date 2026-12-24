@@ -70,9 +70,11 @@ assert(stateA.game.seats[0] === seats[1], 'starter alternates');
   await wait(100);
   const zoe = stZ.you, yuri = stY.you;
   assert(!stZ.game.seats.includes(zoe), 'late joiner watches a 2-player game');
-  sx.disconnect(); // the host drops off; Yuri (next in join order) becomes host
+  assert((await ack(sx, 'room:cohost', { playerId: yuri, on: true })).ok, 'host adds a co-host');
+  const xena = stX.you;
+  sx.disconnect(); // the host drops off: she stays host for a while, and the co-host can run things
   await wait(150);
-  assert(stY.hostId === yuri, 'host passes to a connected player');
+  assert(stY.hostId === xena, 'a host who drops off keeps the role for the grace period');
   assert((await ack(sy, 'room:resign')).ok, 'game ends');
   assert((await ack(sy, 'room:rematch')).ok, 'rematch with the old host away');
   await wait(100);
@@ -120,6 +122,49 @@ assert(stateB.hostId === stateB.you && stateB.status === 'lobby', 'host transfer
   };
   assert(!(await late('boomtown', 'hgn')), 'boomtown: mid-game joiner spectates (not seated)');
   assert(await late('findmatch', 'ijk'), 'findmatch: mid-game joiner is seated');
+}
+// host controls: permissions, block, lock, close
+{
+  const [h, g, n] = [mk(), mk(), mk()];
+  let sth, stg, closed = 0, kicked = null;
+  h.on('room:state', (s) => (sth = s));
+  g.on('room:state', (s) => (stg = s));
+  g.on('room:kicked', (p) => (kicked = p));
+  h.on('room:closed', () => closed++);
+  const rc = await ack(h, 'room:create', { name: 'Hana', token: tok('A') });
+  const join = (s, name, t) => ack(s, 'room:join', { code: rc.code, name, token: tok(t) });
+  await join(g, 'Gus', 'B');
+  await wait(100);
+  assert(!(await ack(g, 'room:settings', { locked: true })).ok, 'a member cannot lock');
+  assert(!stg.manage, 'a member is not sent the moderation lists');
+  assert((await ack(h, 'room:settings', { locked: true })).ok, 'the host locks');
+  assert((await join(n, 'Nia', 'C')).reason === 'locked', 'a locked room refuses newcomers');
+  await ack(h, 'room:settings', { locked: false });
+  assert((await ack(h, 'room:kick', { playerId: stg.you, block: true })).ok, 'the host blocks');
+  await wait(100);
+  assert(kicked?.blocked && (await join(g, 'Gus', 'B')).reason === 'blocked', 'a blocked person is refused');
+  assert(sth.manage.blocked[0].name === 'Gus', 'the host sees who is blocked');
+  assert((await ack(h, 'room:close')).ok, 'the host closes the room');
+  await wait(100);
+  assert(closed === 1 && (await join(n, 'Nia', 'C')).reason === 'not-found', 'a closed room is gone');
+  [h, g, n].forEach((s) => s.close());
+}
+// Payloads that used to end the server process
+{
+  const s = mk();
+  const evil = { toString: 1 };
+  for (const [ev, ...args] of [
+    ['room:join', { code: evil }, () => {}],
+    ['room:create', { name: evil, token: tok('E') }, 'no ack'],
+    ['room:rename', { name: evil }, 'no ack'],
+    ['chat:send', evil],
+    ['pointer:move', evil],
+    ['error', evil],
+  ]) s.emit(ev, ...args);
+  await wait(200);
+  const alive = await fetch(`${URL}/api/health`).then((r) => r.ok, () => false);
+  assert(alive, 'the server survives malformed payloads');
+  s.close();
 }
 console.log('\nALL PASSED');
 process.exit(0);

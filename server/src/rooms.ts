@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Server } from 'socket.io';
-import type { ChatMessage, ClientToServer, PlayerPublic, PointerMsg, PointerRelay, RoomStatus, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import type { PersonRef, ChatMessage, ClientToServer, JoinRefusal, PlayerPublic, PointerMsg, PointerRelay, RoomManageView, RoomStatus, RoomView, ServerToClient } from '../../shared/protocol.ts';
 import { LIMITS } from '../../shared/protocol.ts';
 import { GAME_BY_ID, defaultOptions } from '../../shared/games/registry.ts';
 import type { ActionReturn, GameEvent, GameModule, GameResult, PlayerId } from '../../shared/games/types.ts';
 import { isError, validOptionValue } from '../../shared/games/types.ts';
+import { canManage, canModerate, chatRefusal, isCoHost, type ChatMode } from '../../shared/roles.ts';
 import { PREPARE } from './hooks.ts';
 
 type IO = Server<ClientToServer, ServerToClient>;
@@ -14,6 +15,8 @@ const COLORS = ['#e8505b', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6'
 
 const LOBBY_GRACE_MS = 60_000;
 const GAME_GRACE_MS = 5 * 60_000;
+/** How long a host who dropped off (without leaving) keeps the role. */
+const HOST_GRACE_MS = 60_000;
 const EMPTY_ROOM_MS = 30 * 60_000;
 const EMPTY_PERSISTENT_ROOM_MS = 7 * 24 * 60 * 60_000;
 
@@ -22,7 +25,8 @@ export function playerIdFromToken(token: string): PlayerId {
 }
 
 export function cleanName(name: unknown): string {
-  return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.nameLength) || 'Player';
+  // Straight from clients: String() on an arbitrary object can throw.
+  return (typeof name === 'string' || typeof name === 'number' ? String(name) : '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.nameLength) || 'Player';
 }
 
 const POINTER_KEY = /^[\w:.-]{1,40}$/;
@@ -71,17 +75,57 @@ export interface RoomSnapshot {
   options: Record<string, string | number>;
   scores: Record<string, Record<PlayerId, number>>;
   game: { id: string; state: unknown; seats: PlayerId[]; result: GameResult | null };
+  /** Roles and moderation. Missing in snapshots written before host controls existed. */
+  access?: RoomAccess;
   savedAt: number;
 }
+
+export interface RoomAccess {
+  hostId: PlayerId;
+  coHostIds: PlayerId[];
+  /** Nicknames of the host and co-hosts, for when they aren't members any more. */
+  roleNames: PersonRef[];
+  blocked: PersonRef[];
+  locked: boolean;
+  /** Who may come in while the room is locked. */
+  allowed: PlayerId[];
+  muted: PlayerId[];
+  chatMode: ChatMode;
+}
+
+/** left: on purpose · timeout: their seat expired while they were away · removed: by a host. */
+type Departure = 'left' | 'timeout' | 'removed';
+
+const REFUSALS: Record<Exclude<JoinRefusal, 'not-found'>, string> = {
+  blocked: 'You’ve been blocked from this room',
+  locked: 'This room is locked',
+  full: 'Room is full',
+};
 
 export interface RoomHooks {
   onEmpty: (room: Room) => void;
   /** Status changed (game began, ended, or went back to the lobby). */
   onStatus?: (room: Room) => void;
+  /** A role or moderation setting changed. */
+  onSettings?: (room: Room) => void;
 }
 
+const HOST_ONLY = 'Only the host can do that';
+/** For things the host and co-hosts can do. */
+export const NOT_ALLOWED = 'Only the host or a co-host can do that';
+
 export class Room {
+  /** '' while nobody holds the role; the next person to come in then takes it. */
   hostId: PlayerId = '';
+  /** Kept while a co-host is away, even after their seat expires; lost when they leave or are removed. */
+  coHostIds: PlayerId[] = [];
+  locked = false;
+  chatMode: ChatMode = 'everyone';
+  private blocked = new Map<PlayerId, string>();
+  private allowed = new Set<PlayerId>();
+  private muted = new Set<PlayerId>();
+  /** Nicknames of role holders whose seat has expired. */
+  private roleNames = new Map<PlayerId, string>();
   players = new Map<PlayerId, Player>();
   status: RoomStatus = 'lobby';
   selectedGame: string | null = null;
@@ -92,10 +136,12 @@ export class Room {
   /** Bumped on every game state change (lets snapshots skip unchanged rooms). */
   revision = 0;
   private preparing = false;
+  private hadHost = false;
   disposed = false;
   private chatSeq = 0;
   private emptyTimer?: NodeJS.Timeout;
   private tickTimer?: NodeJS.Timeout;
+  private hostTimer?: NodeJS.Timeout;
   /** Pointer relay throttle per player: when the last move was relayed, and whether it's currently hidden. */
   private pointers = new Map<PlayerId, { movedAt: number; hidden: boolean }>();
 
@@ -118,19 +164,32 @@ export class Room {
 
   // ---------- membership ----------
 
-  addSocket(id: PlayerId, name: string, socketId: string): Player | { error: string } {
+  /** Why this person can't come in right now, or null. Members always can (another tab, a reconnect). */
+  refusal(id: PlayerId): { error: string; reason: JoinRefusal } | null {
+    if (this.players.has(id)) return null;
+    const refuse = (reason: keyof typeof REFUSALS) => ({ error: REFUSALS[reason], reason });
+    if (this.blocked.has(id)) return refuse('blocked');
+    if (this.locked && !this.allowed.has(id) && !canManage(this, id)) return refuse('locked');
+    if (this.players.size >= LIMITS.maxPlayersPerRoom) return refuse('full');
+    return null;
+  }
+
+  addSocket(id: PlayerId, name: string, socketId: string): Player | { error: string; reason: JoinRefusal } {
+    const refused = this.refusal(id);
+    if (refused) return refused;
     let p = this.players.get(id);
     if (!p) {
-      if (this.players.size >= LIMITS.maxPlayersPerRoom) return { error: 'Room is full' };
       const used = new Set([...this.players.values()].map((x) => x.color));
       const color = COLORS.find((c) => !used.has(c)) ?? COLORS[this.players.size % COLORS.length];
       p = { id, name, color, connected: true, sockets: new Set() };
       this.players.set(id, p);
-      if (!this.hostId) this.hostId = id;
-      this.system(`${name} joined`);
+      // A muted person's lines would let them write through their nickname.
+      if (!this.muted.has(id)) this.system(`${name} joined`);
     } else if (p.name !== name) {
       p.name = name;
     }
+    if (!this.hostId) this.setHost(id);
+    else if (this.hostId === id) this.stopHostTimer();
     const wasAway = !p.connected;
     // Join-mid-game games seat newcomers, and members who weren't seated (e.g. offline when the game started),
     // unless the game has late joiners watch (they then stay unseated, i.e. spectators, until the next game).
@@ -150,7 +209,6 @@ export class Room {
     }
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     this.emptyTimer = undefined;
-    if (!this.players.get(this.hostId)?.connected) this.hostId = id;
     return p;
   }
 
@@ -165,7 +223,7 @@ export class Room {
     p.renamedAt = now;
     const old = p.name;
     p.name = name;
-    this.system(`${old} is now ${name}`);
+    if (!this.chatRefused(id)) this.system(`${old} is now ${name}`);
     this.broadcast();
     return null;
   }
@@ -180,26 +238,23 @@ export class Room {
     if (seated && this.status === 'playing' && this.game?.module.playerDisconnected) {
       this.applyOutcome(id, this.game.module.playerDisconnected(this.game.state, id), false);
     }
-    p.leaveTimer = setTimeout(() => this.removePlayer(id, `${p.name} disconnected`), seated ? GAME_GRACE_MS : LOBBY_GRACE_MS);
-    this.reassignHostIfNeeded();
+    p.leaveTimer = this.after(() => this.removePlayer(id, `${p.name} disconnected`, 'timeout'), seated ? GAME_GRACE_MS : LOBBY_GRACE_MS);
+    if (id === this.hostId) this.startHostTimer();
     this.checkEmpty();
     this.broadcast();
   }
 
-  removePlayer(id: PlayerId, reason: string) {
+  removePlayer(id: PlayerId, reason: string, how: Departure = 'left') {
     const p = this.players.get(id);
     if (!p) return;
     if (p.leaveTimer) clearTimeout(p.leaveTimer);
-    for (const sid of p.sockets) {
-      const s = this.io.sockets.sockets.get(sid);
-      if (!s) continue;
-      s.leave(this.channel);
-      s.leave(this.personal(id));
-      s.data.code = undefined;
-    }
+    this.detach(p);
     this.players.delete(id);
     this.pointers.delete(id);
-    this.system(reason);
+    if (how === 'timeout' && canManage(this, id)) this.roleNames.set(id, p.name);
+    if (how !== 'timeout') this.dropCoHost(id);
+    if (how === 'removed') this.allowed.delete(id);
+    if (how === 'removed' || !this.muted.has(id)) this.system(reason);
 
     if (this.game && this.game.seats.includes(id)) {
       const mod = this.game.module;
@@ -207,11 +262,12 @@ export class Room {
         this.game.seats = this.game.seats.filter((s) => s !== id);
         if (mod.playerLeft) this.applyOutcome(id, mod.playerLeft(this.game.state, id), false);
       } else if (this.status === 'playing') {
-        this.system(`Game stopped — ${p.name} left`);
+        this.system(`Game stopped — ${this.muted.has(id) ? 'a player' : p.name} left`);
         this.toLobby();
       }
     }
-    this.reassignHostIfNeeded();
+    if (id === this.hostId) this.passHost(how === 'timeout');
+    else if (how !== 'timeout') this.settingsChanged();
     // Persistent games (jigsaw) keep their room alive while empty; checkEmpty schedules the long expiry.
     if (this.players.size === 0 && !(this.status === 'playing' && this.game?.module.meta.persistent)) {
       this.onEmpty(this);
@@ -221,27 +277,197 @@ export class Room {
     this.broadcast();
   }
 
-  private reassignHostIfNeeded() {
-    const host = this.players.get(this.hostId);
-    if (host?.connected) return;
-    const next = [...this.players.values()].find((p) => p.connected) ?? [...this.players.values()][0];
-    if (next && next.id !== this.hostId) {
-      this.hostId = next.id;
-      this.system(`${next.name} is now the host`);
+  /** Take a member's sockets out of the room. */
+  private detach(p: Player) {
+    for (const sid of p.sockets) {
+      const s = this.io.sockets.sockets.get(sid);
+      if (!s) continue;
+      s.leave(this.channel);
+      s.leave(this.personal(p.id));
+      s.data.code = undefined;
     }
+  }
+
+  /** setTimeout whose callback can't take the process down (it may run game code). */
+  private after(fn: () => void, ms: number) {
+    return setTimeout(() => {
+      try {
+        fn();
+      } catch (err) {
+        console.error(`[${this.code}] timer error`, err);
+      }
+    }, ms);
+  }
+
+  // ---------- roles ----------
+
+  private nameOf(id: PlayerId): string {
+    return this.players.get(id)?.name ?? this.roleNames.get(id) ?? 'Someone';
+  }
+
+  private dropCoHost(id: PlayerId) {
+    this.coHostIds = this.coHostIds.filter((c) => c !== id);
+    this.roleNames.delete(id);
+  }
+
+  private setHost(id: PlayerId) {
+    this.stopHostTimer();
+    this.hostId = id;
+    this.dropCoHost(id);
+    this.muted.delete(id); // nobody could unmute them
+    // The very first host needs no announcement.
+    if (this.hadHost) this.system(`${this.players.get(id)!.name} is now the host`);
+    this.hadHost = true;
+    this.settingsChanged();
+  }
+
+  private startHostTimer() {
+    this.stopHostTimer();
+    this.hostTimer = this.after(() => {
+      this.passHost(true);
+      this.broadcast();
+    }, HOST_GRACE_MS);
+  }
+
+  private stopHostTimer() {
+    if (this.hostTimer) clearTimeout(this.hostTimer);
+    this.hostTimer = undefined;
+  }
+
+  /**
+   * The host left, or didn't come back in time: the longest-standing connected co-host takes over, else the
+   * longest-standing connected member (`players` is in join order), else whoever comes in next. A host who only
+   * lost their connection stays on as a co-host, like after a transfer.
+   */
+  private passHost(droppedOff: boolean) {
+    this.stopHostTimer();
+    if (droppedOff) this.coHostIds.push(this.hostId);
+    this.hostId = '';
+    const here = [...this.players.values()].filter((p) => p.connected);
+    const next = here.find((p) => isCoHost(this, p.id)) ?? here[0];
+    if (next) this.setHost(next.id);
+    else this.settingsChanged();
+  }
+
+  /** Roles and moderation settings are saved right away, so a restart can't undo a block or a lock. */
+  private settingsChanged() {
+    this.revision++;
+    this.hooks.onSettings?.(this);
+  }
+
+  // ---------- moderation (each checks that `actor` is allowed to; returns an error or null) ----------
+
+  /** The person `actor` wants to act on (a member, or a co-host whose seat has expired), or why they can't. */
+  private target(actor: PlayerId, id: PlayerId, verb: string): { name: string; connected: boolean } | string {
+    const p = this.players.get(id);
+    if ((!p && !isCoHost(this, id)) || id === actor) return `Cannot ${verb} that player`;
+    return canModerate(this, actor, id) ? { name: this.nameOf(id), connected: !!p?.connected } : NOT_ALLOWED;
+  }
+
+  kick(actor: PlayerId, id: PlayerId, block = false): string | null {
+    const p = this.target(actor, id, 'kick');
+    if (typeof p === 'string') return p;
+    if (block) this.blocked.set(id, p.name);
+    this.io.to(this.personal(id)).emit('room:kicked', { blocked: block });
+    const line = `${p.name} was removed${block ? ' and blocked' : ''}`;
+    if (this.players.has(id)) {
+      this.removePlayer(id, line, 'removed');
+      return null;
+    }
+    // A co-host who is no longer a member: take away the role and the way back in.
+    this.dropCoHost(id);
+    this.allowed.delete(id);
+    this.system(line);
+    this.settingsChanged();
+    this.broadcast();
+    return null;
+  }
+
+  unblock(actor: PlayerId, id: PlayerId): string | null {
+    if (!canManage(this, actor)) return NOT_ALLOWED;
+    const name = this.blocked.get(id);
+    if (name === undefined) return 'That person isn’t blocked';
+    this.blocked.delete(id);
+    this.system(`${name} was unblocked`);
+    this.settingsChanged();
+    this.broadcast();
+    return null;
+  }
+
+  mute(actor: PlayerId, id: PlayerId, on: boolean): string | null {
+    const p = this.target(actor, id, 'mute');
+    if (typeof p === 'string') return p;
+    if (this.muted.has(id) === on) return null;
+    if (on) this.muted.add(id);
+    else this.muted.delete(id);
+    this.system(on ? `${p.name} was muted in chat` : `${p.name} can chat again`);
+    this.settingsChanged();
+    this.broadcast();
+    return null;
+  }
+
+  setCoHost(actor: PlayerId, id: PlayerId, on: boolean): string | null {
+    if (actor !== this.hostId) return HOST_ONLY;
+    const p = this.target(actor, id, 'change');
+    if (typeof p === 'string') return p;
+    if (isCoHost(this, id) === on) return null;
+    if (on) this.coHostIds = [...this.coHostIds, id];
+    else this.dropCoHost(id);
+    this.system(`${p.name} is ${on ? 'now' : 'no longer'} a co-host`);
+    this.settingsChanged();
+    this.broadcast();
+    return null;
+  }
+
+  transferHost(actor: PlayerId, id: PlayerId): string | null {
+    if (actor !== this.hostId) return HOST_ONLY;
+    const p = this.target(actor, id, 'promote');
+    if (typeof p === 'string') return p;
+    if (!p.connected) return `${p.name} is away right now`;
+    this.coHostIds.push(actor);
+    this.setHost(id);
+    this.broadcast();
+    return null;
+  }
+
+  updateSettings(actor: PlayerId, s: { locked?: unknown; chatMode?: unknown }): string | null {
+    const me = this.players.get(actor);
+    if (!me || !canManage(this, actor)) return NOT_ALLOWED;
+    if (typeof s.locked === 'boolean' && s.locked !== this.locked) {
+      this.locked = s.locked;
+      this.allowed = new Set(s.locked ? this.players.keys() : []);
+      this.system(`${me.name} ${s.locked ? 'locked' : 'unlocked'} the room`);
+    }
+    if ((s.chatMode === 'everyone' || s.chatMode === 'hosts') && s.chatMode !== this.chatMode) {
+      this.chatMode = s.chatMode;
+      this.system(s.chatMode === 'hosts' ? `${me.name} limited chat to hosts` : `${me.name} opened chat to everyone`);
+    }
+    this.settingsChanged();
+    this.broadcast();
+    return null;
+  }
+
+  /** End the room for everyone. Deleting it also drops its snapshot, so it doesn't come back after a restart. */
+  close(actor: PlayerId): string | null {
+    if (!canManage(this, actor)) return NOT_ALLOWED;
+    this.io.to(this.channel).emit('room:closed');
+    for (const p of this.players.values()) this.detach(p);
+    this.onEmpty(this);
+    return null;
   }
 
   private checkEmpty() {
     const anyone = [...this.players.values()].some((p) => p.connected);
     if (anyone || this.emptyTimer) return;
     const persistent = this.status === 'playing' && this.game?.module.meta.persistent;
-    this.emptyTimer = setTimeout(() => this.onEmpty(this), persistent ? EMPTY_PERSISTENT_ROOM_MS : EMPTY_ROOM_MS);
+    this.emptyTimer = this.after(() => this.onEmpty(this), persistent ? EMPTY_PERSISTENT_ROOM_MS : EMPTY_ROOM_MS);
   }
 
   dispose() {
     this.disposed = true;
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     if (this.tickTimer) clearTimeout(this.tickTimer);
+    this.stopHostTimer();
     for (const p of this.players.values()) if (p.leaveTimer) clearTimeout(p.leaveTimer);
   }
 
@@ -284,7 +510,7 @@ export class Room {
     const mod = this.game.module;
     const opts = await this.prepare(mod);
     if (typeof opts === 'string') return opts;
-    if (!this.game || this.status !== 'ended' || this.game.module !== mod) return 'The room changed while starting';
+    if (!this.game || this.status !== 'ended' || this.disposed || this.game.module !== mod) return 'The room changed while starting';
     // Last game's players who are still here (someone who has dropped off isn't dealt in, so nobody waits on them),
     // rotated so a different player starts; then free seats go to connected spectators in join order.
     const kept = this.game.seats.filter((id) => this.players.get(id)?.connected);
@@ -353,7 +579,7 @@ export class Room {
     if (at == null || !Number.isFinite(at)) return;
     // setTimeout caps at ~24.8 days; re-check periodically for anything further out.
     const delay = Math.min(Math.max(0, at - Date.now()), 2 ** 31 - 1);
-    this.tickTimer = setTimeout(() => this.runTick(), delay);
+    this.tickTimer = this.after(() => this.runTick(), delay);
   }
 
   private runTick() {
@@ -387,13 +613,24 @@ export class Room {
       options: this.options,
       scores: this.scores,
       game: { id: g.module.meta.id, state: g.state, seats: g.seats, result: g.result },
+      access: {
+        hostId: this.hostId,
+        coHostIds: this.coHostIds,
+        roleNames: [this.hostId, ...this.coHostIds].filter(Boolean).map((id) => ({ id, name: this.nameOf(id) })),
+        blocked: this.blockedList(),
+        locked: this.locked,
+        allowed: [...this.allowed],
+        muted: [...this.muted],
+        chatMode: this.chatMode,
+      },
       savedAt: Date.now(),
     };
   }
 
   /**
    * Load a snapshot into this fresh, empty room. For joinMidGame games that seat late joiners the seats are
-   * emptied (playerLeft is called for each) and players re-join through playerJoined; the first one becomes host.
+   * emptied (playerLeft is called for each) and players re-join through playerJoined. The host gets the usual grace
+   * period to come back; if the snapshot has no host, the first person in takes over.
    */
   restore(snap: RoomSnapshot): boolean {
     const mod = GAME_BY_ID[snap?.game?.id];
@@ -411,6 +648,19 @@ export class Room {
     } else {
       this.game.seats = snap.game.seats ?? [];
     }
+    const a = snap.access;
+    if (a) {
+      this.hostId = a.hostId;
+      this.hadHost = true;
+      this.coHostIds = [...a.coHostIds];
+      this.roleNames = new Map(a.roleNames.map((r) => [r.id, r.name]));
+      this.blocked = new Map(a.blocked.map((b) => [b.id, b.name]));
+      this.locked = a.locked;
+      this.allowed = new Set(a.allowed);
+      this.muted = new Set(a.muted);
+      this.chatMode = a.chatMode;
+      if (this.hostId) this.startHostTimer();
+    }
     this.scheduleTick();
     this.checkEmpty();
     return true;
@@ -420,7 +670,7 @@ export class Room {
     if (!this.game || this.status !== 'playing') return 'No game in progress';
     let out: ActionReturn<unknown>;
     try {
-      out = this.game.module.action(this.game.state, id, action, Math.random, { hostId: this.hostId });
+      out = this.game.module.action(this.game.state, id, action, Math.random, { hostId: this.hostId, coHostIds: this.coHostIds });
     } catch (err) {
       console.error(`[${this.code}] action error`, err);
       return 'Server error';
@@ -511,11 +761,15 @@ export class Room {
 
   // ---------- chat ----------
 
-  say(id: PlayerId, text: string) {
+  say(id: PlayerId, text: unknown) {
     const p = this.players.get(id);
-    const clean = String(text ?? '').trim().slice(0, LIMITS.chatLength);
-    if (!p || !clean) return;
+    const clean = (typeof text === 'string' ? text : '').trim().slice(0, LIMITS.chatLength);
+    if (!p || !clean || this.chatRefused(id)) return;
     this.pushChat({ from: id, name: p.name, text: clean });
+  }
+
+  private chatRefused(id: PlayerId): boolean {
+    return !!chatRefusal(this, id, this.muted.has(id));
   }
 
   system(text: string) {
@@ -531,11 +785,25 @@ export class Room {
 
   // ---------- views ----------
 
+  private blockedList(): PersonRef[] {
+    return [...this.blocked].map(([id, name]) => ({ id, name }));
+  }
+
+  private manageView(id: PlayerId): RoomManageView {
+    const away = this.coHostIds.filter((c) => !this.players.has(c)).map((c) => ({ id: c, name: this.nameOf(c) }));
+    return {
+      blocked: this.blockedList(),
+      muted: [...this.muted].filter((m) => this.players.has(m)),
+      ...(id === this.hostId && { awayCoHosts: away }),
+    };
+  }
+
   viewFor(id: PlayerId): RoomView {
     const g = this.game;
     return {
       code: this.code,
       hostId: this.hostId,
+      coHostIds: this.coHostIds.filter((c) => this.players.has(c)),
       you: id,
       players: [...this.players.values()].map(({ id, name, color, connected }) => ({ id, name, color, connected })),
       status: this.status,
@@ -550,6 +818,10 @@ export class Room {
           }
         : null,
       scores: this.scores,
+      locked: this.locked,
+      chatMode: this.chatMode,
+      chatMuted: this.muted.has(id),
+      ...(canManage(this, id) && { manage: this.manageView(id) }),
       now: Date.now(),
     };
   }
@@ -565,11 +837,12 @@ export class RoomManager {
   rooms = new Map<string, Room>();
   /** Optional listeners (used by persist.ts). */
   onStatus?: (room: Room) => void;
+  onSettings?: (room: Room) => void;
   onDelete?: (room: Room) => void;
   constructor(private readonly io: IO) {}
 
   private make(code: string): Room {
-    const room = new Room(code, this.io, { onEmpty: (r) => this.delete(r), onStatus: (r) => this.onStatus?.(r) });
+    const room = new Room(code, this.io, { onEmpty: (r) => this.delete(r), onStatus: (r) => this.onStatus?.(r), onSettings: (r) => this.onSettings?.(r) });
     this.rooms.set(code, room);
     return room;
   }
@@ -602,8 +875,8 @@ export class RoomManager {
     if (room.players.size === 0 && this.rooms.get(room.code) === room) this.delete(room);
   }
 
-  get(code: string): Room | undefined {
-    return this.rooms.get(String(code ?? '').toUpperCase().trim());
+  get(code: unknown): Room | undefined {
+    return typeof code === 'string' ? this.rooms.get(code.toUpperCase().trim()) : undefined;
   }
 
   private delete(room: Room) {

@@ -182,6 +182,7 @@
 .room-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 4px; white-space: nowrap; }
 .room-title-label { font-weight: 600; font-size: var(--fs-lg); }
 .room-title .code { color: var(--text-2); font-size: var(--fs-md); }
+.room-lock { display: inline-grid; align-self: center; color: var(--warning); }
 .topbar-avatars { margin-right: var(--sp-1); }
 .topbar-avatars .stacked .mantine-Avatar-root { box-shadow: 0 0 0 2px var(--surface-1); }
 .avatar-more.mantine-Avatar-root { --avatar-bg: var(--surface-3); box-shadow: 0 0 0 2px var(--surface-1); }
@@ -226,13 +227,14 @@
 .players li { display: flex; align-items: center; gap: var(--sp-3); padding: 6px 8px; min-height: 48px; border-radius: var(--r-md); }
 .players li:hover { background: var(--surface-2); }
 .players li.offline .pname-text { color: var(--text-2); }
-.players li:hover .kick, .kick:focus-visible { opacity: 1; }
-.kick { opacity: 0; }
-@media (hover: none) { .kick { opacity: 1; } }
+.person-menu, .person-menu-gap { flex: none; width: 32px; }
 .pname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .pname-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pname-sub, .pname-you { flex: none; font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
-.host-mark { display: inline-grid; flex: none; color: var(--warning); }
+.mark { display: inline-grid; flex: none; }
+.mark-host { color: var(--warning); }
+.mark-cohost { color: var(--accent-text); }
+.mark-muted { color: var(--text-3); }
 .pname-me { min-height: 36px; padding: 0 6px; margin: 0 -6px; border-radius: var(--r-sm); cursor: text; text-align: left; }
 .pname-me:hover { background: var(--surface-3); }
 .pname-edit { display: inline-grid; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast); }
@@ -265,6 +267,24 @@
 .chat-form .mantine-TextInput-input { background: var(--surface-2); }
 .chat-form .mantine-ActionIcon-root:disabled { background: transparent; color: var(--text-3); }
 .chat-form .mantine-TextInput-input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* The composer when you can't write: the placeholder says why. */
+.chat-form .mantine-TextInput-input:disabled { opacity: 1; color: var(--text-2); }
+.chat-form .mantine-TextInput-input:disabled::placeholder { color: var(--text-2); }
+
+/* ---------- room settings panel ---------- */
+.room-settings { display: flex; flex-direction: column; }
+.room-settings > * { padding: var(--sp-4) 0; border-top: 1px solid var(--border); }
+.room-settings > :first-child { padding-top: 0; border-top: 0; }
+.room-settings > :last-child { padding-bottom: 0; }
+.room-settings strong { font-weight: 600; }
+.room-settings p { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.rs-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.rs-row > :not(.rs-text) { flex: none; }
+.rs-text { min-width: 0; }
+.rs-block ul { list-style: none; margin: var(--sp-2) 0 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.rs-actions { display: flex; flex: none; gap: var(--sp-2); }
+.rs-block li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 40px; }
 
 /* ---------- lobby ---------- */
 .lobby { max-width: 1040px; margin: 0 auto; padding: var(--sp-6) var(--sp-5) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-5); min-height: 100%; }
@@ -404,6 +424,7 @@
 /* Phones: the lobby footer becomes a bottom sheet pinned to the screen edge. */
 @media (max-width: 640px) {
   .topbar { gap: 4px; }
+  .rs-chat { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
   .room-title-label { display: none; }
   .room-title .code { color: var(--text); font-size: var(--fs-lg); }
   .appbar { height: calc(56px + var(--safe-top)); padding-left: max(var(--sp-4), var(--safe-left)); padding-right: max(var(--sp-4), var(--safe-right)); }

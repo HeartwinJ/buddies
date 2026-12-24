@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { WORD_MAX, wordKey, type Chain, type MeldView, type Step } from '../../../shared/games/mindmeld.ts';
 import type { GameProps } from './types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound, useTurnAlert } from './common.tsx';
 import './mindmeld.css';
 
@@ -11,7 +12,7 @@ type NameOf = (id: string) => string;
 export function MindMeld({ view: v, room, me, send, nameOf }: Props) {
   const ms = useCountdown(v.deadline);
   const secs = ms == null ? null : Math.ceil(ms / 1000);
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const colorOf: ColorOf = (id) => room.players.find((p) => p.id === id)?.color ?? 'var(--text-3)';
   const mine = v.chains.find((c) => c.id === v.myChain) ?? null;
   const typing = v.phase === 'think' && v.role === 'player';

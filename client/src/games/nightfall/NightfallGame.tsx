@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { NONE, ROLE_INFO, WHISPER_MAX, type NfView, type Role } from '../../../../shared/games/nightfall.ts';
 import type { GameProps } from '../types.ts';
+import { canManage } from '../../../../shared/roles.ts';
 import { useCountdown, useTurnAlert } from '../common.tsx';
 import { serverNow } from '../../net.ts';
 import { onAudioChange, play } from '../../sound.ts';
@@ -86,7 +87,7 @@ function useScenes(v: NfView, nameOf: NameOf) {
 }
 
 export default function NightfallGame({ view: v, room, me, send, nameOf }: Props) {
-  const isHost = room.hostId === me;
+  const isHost = canManage(room, me);
   const colorOf: ColorOf = (id) => room.players.find((p) => p.id === id)?.color ?? 'var(--muted)';
   const { scene, key: sceneKey, skip } = useScenes(v, nameOf);
 

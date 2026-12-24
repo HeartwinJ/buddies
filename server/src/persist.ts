@@ -5,7 +5,7 @@ import type { Room, RoomManager, RoomSnapshot } from './rooms.ts';
 
 /**
  * Snapshots rooms whose running/ended game has `meta.persistent` to data/rooms/<code>.json
- * (periodically, and right away when a game starts or ends), restores them on startup, and
+ * (periodically, and right away when a game starts or ends or a role or moderation setting changes), restores them on startup, and
  * deletes a snapshot when its room is deleted or goes back to the lobby.
  */
 
@@ -64,6 +64,7 @@ export function setupPersistence(rooms: RoomManager) {
   }
 
   rooms.onStatus = (room) => (persistable(room) ? save(room) : saved.has(room.code) && remove(room.code));
+  rooms.onSettings = (room) => persistable(room) && save(room);
   rooms.onDelete = (room) => remove(room.code);
 
   const saveAll = (onlyChanged = true) => {

@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 
 /**
  * Mind Meld: a co-operative word-sync game for 2–12 players.
@@ -286,7 +287,7 @@ export const mindmeld: GameModule<MeldState, MeldAction, MeldView> = {
   action(s, pid, a, _random, ctx?: ActionContext): ActionReturn<MeldState> {
     if (s.phase === 'over') return { error: 'The game is over' };
     const now = clock.now();
-    const isHost = !!ctx && ctx.hostId === pid;
+    const isHost = canManage(ctx, pid);
     switch (a?.type) {
       case 'word': {
         if (s.phase !== 'think') return { error: 'Wait for the next round' };

@@ -104,12 +104,31 @@ describe('RoomPage gates', () => {
     expect(location.pathname).toBe('/');
   });
 
-  it('shows the kicked screen', async () => {
+  it.each([
+    ['removed', 'You were removed from the room'],
+    ['removed-blocked', 'You were removed and blocked'],
+    ['blocked', 'You’ve been blocked from this room'],
+    ['closed', 'This room was closed'],
+    ['not-found', 'Room not found'],
+  ] as const)('out of the room (%s): says why and offers Home', async (exit, title) => {
     const { user } = inRoom();
-    fakeNet.setState({ room: null, chat: [], kicked: true });
-    expect(screen.getByRole('heading', { name: 'You were removed from the room' })).toBeInTheDocument();
+    fakeNet.setState({ room: null, chat: [], exit });
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Home' }));
     expect(location.pathname).toBe('/');
+  });
+
+  it.each([
+    ['locked', 'This room is locked'],
+    ['full', 'This room is full'],
+  ] as const)('a %s room can be tried again', async (exit, title) => {
+    fakeNet.setState({ exit });
+    const { user } = setup();
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    fakeNet.joinRoom.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(fakeNet.joinRoom).toHaveBeenCalledWith('ABCD');
   });
 
   it('a room view for another code still shows the loader', () => {
@@ -126,6 +145,16 @@ describe('RoomPage in a room', () => {
     expect(document.title).toBe('Room ABCD · Buddies');
     unmount();
     expect(document.title).toBe('Buddies');
+  });
+
+  it('everyone sees the lock; only people who manage the room get its settings', () => {
+    inRoom(makeRoom({ you: 'p2' }));
+    expect(screen.queryByRole('img', { name: 'Room is locked' })).not.toBeInTheDocument();
+    fakeNet.setState({ room: makeRoom({ you: 'p2', locked: true }) });
+    expect(screen.getByRole('img', { name: 'Room is locked' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Room settings' })).not.toBeInTheDocument();
+    fakeNet.setState({ room: makeRoom({ manage: { blocked: [], muted: [] } }) });
+    expect(screen.getByRole('button', { name: 'Room settings' })).toBeInTheDocument();
   });
 
   it('Leave leaves and goes home; so does the brand button', async () => {

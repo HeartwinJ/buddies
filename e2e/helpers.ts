@@ -39,6 +39,12 @@ export async function openPanel(page: Page, info: TestInfo) {
   if (isPhone(info)) await page.getByRole('button', { name: /Show players and chat/ }).click();
 }
 
+/** Pick an action from someone's ⋯ menu (the People tab must be open). */
+export async function personMenu(page: Page, name: string, action: string) {
+  await page.getByRole('button', { name: `Options for ${name}` }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
 /** The page has no horizontal scrolling. */
 export async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -3,6 +3,7 @@ import { QUIZ_CATEGORIES, QUIZ_TIMING, type QuizStanding, type QuizView } from '
 import type { RoomView } from '../../../shared/protocol.ts';
 import { play } from '../sound.ts';
 import type { GameProps } from './types.ts';
+import { canManage } from '../../../shared/roles.ts';
 import { useCountdown, useMoveSound } from './common.tsx';
 import './quiz.css';
 
@@ -371,10 +372,10 @@ export function Quiz({ view, room, me, send }: GameProps<QuizView>) {
                 className="btn qz-next"
                 onClick={() => send({ type: 'next' })}
                 disabled={voted}
-                title={room.hostId === me ? 'Skip to the next question' : 'Vote to move on (the host can skip right away)'}
+                title={canManage(room, me) ? 'Skip to the next question' : 'Vote to move on (the host can skip right away)'}
               >
                 {view.index + 1 >= view.total ? 'Results' : 'Next'} ▸
-                {view.nextNeeded > 1 && room.hostId !== me && (
+                {view.nextNeeded > 1 && !canManage(room, me) && (
                   <span className="qz-votes">
                     {view.nextVotes.length}/{view.nextNeeded}
                   </span>

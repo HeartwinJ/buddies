@@ -1,4 +1,5 @@
 import type { GameResult, PlayerId } from './games/types.ts';
+import type { ChatMode } from './roles.ts';
 
 export const LIMITS = {
   nameLength: 20,
@@ -30,6 +31,8 @@ export interface GameSession {
 export interface RoomView {
   code: string;
   hostId: PlayerId;
+  /** Members who help run the room (see roles.ts). */
+  coHostIds: PlayerId[];
   you: PlayerId;
   players: PlayerPublic[];
   status: RoomStatus;
@@ -40,6 +43,27 @@ export interface RoomView {
   now: number;
   /** Wins per player per game id for this room: scores[gameId][playerId]. */
   scores: Record<string, Record<PlayerId, number>>;
+  /** While locked, only people who were already members can come in. */
+  locked: boolean;
+  chatMode: ChatMode;
+  /** Your own chat has been muted by a host. */
+  chatMuted: boolean;
+  /** Only sent to people who can manage the room. */
+  manage?: RoomManageView;
+}
+
+export interface RoomManageView {
+  /** With their nickname when they were blocked. */
+  blocked: PersonRef[];
+  /** Members whose chat is muted. */
+  muted: PlayerId[];
+  /** Co-hosts who aren't members right now but still hold the role. Only sent to the host, who can take it away. */
+  awayCoHosts?: PersonRef[];
+}
+
+export interface PersonRef {
+  id: PlayerId;
+  name: string;
 }
 
 export interface ChatMessage {
@@ -69,7 +93,10 @@ export interface PointerRelay extends PointerMsg {
   p: PlayerId;
 }
 
-export type Ack<T = {}> = ({ ok: true } & T) | { ok: false; error: string };
+/** Why a room can't be entered (lets the client show the right screen and stop retrying). */
+export type JoinRefusal = 'not-found' | 'blocked' | 'locked' | 'full';
+
+export type Ack<T = {}> = ({ ok: true } & T) | { ok: false; error: string; reason?: JoinRefusal };
 
 export interface ClientToServer {
   'room:create': (p: { name: string; token: string }, ack: (r: Ack<{ code: string }>) => void) => void;
@@ -81,7 +108,17 @@ export interface ClientToServer {
   'room:lobby': (ack: (r: Ack) => void) => void;
   /** Concede the current 2-player game (seated players only); the other seat wins. */
   'room:resign': (ack: (r: Ack) => void) => void;
-  'room:kick': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
+  /** Remove someone; with `block` they can't come back until unblocked. */
+  'room:kick': (p: { playerId: PlayerId; block?: boolean }, ack: (r: Ack) => void) => void;
+  'room:unblock': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
+  'room:mute': (p: { playerId: PlayerId; on: boolean }, ack: (r: Ack) => void) => void;
+  /** Host only. */
+  'room:cohost': (p: { playerId: PlayerId; on: boolean }, ack: (r: Ack) => void) => void;
+  /** Host only: hand the room over; the old host becomes a co-host. */
+  'room:transfer': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
+  'room:settings': (p: { locked?: boolean; chatMode?: ChatMode }, ack: (r: Ack) => void) => void;
+  /** End the room for everyone. */
+  'room:close': (ack: (r: Ack) => void) => void;
   /** Change your own nickname (same cleaning as join). Broadcasts state + a system chat line. */
   'room:rename': (p: { name: string }, ack: (r: Ack<{ name: string }>) => void) => void;
   'game:action': (action: unknown, ack: (r: Ack) => void) => void;
@@ -92,7 +129,8 @@ export interface ClientToServer {
 
 export interface ServerToClient {
   'room:state': (room: RoomView) => void;
-  'room:kicked': () => void;
+  'room:kicked': (p: { blocked: boolean }) => void;
+  'room:closed': () => void;
   'game:event': (data: unknown) => void;
   'chat:history': (msgs: ChatMessage[]) => void;
   'chat:message': (msg: ChatMessage) => void;

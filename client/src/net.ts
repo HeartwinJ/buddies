@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { useSyncExternalStore } from 'react';
-import type { Ack, ChatMessage, ClientToServer, PointerMsg, PointerRelay, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import type { Ack, ChatMessage, ClientToServer, JoinRefusal, PointerMsg, PointerRelay, RoomView, ServerToClient } from '../../shared/protocol.ts';
+import type { ChatMode } from '../../shared/roles.ts';
 import { play } from './sound.ts';
 
 // ---------- identity (no accounts: a random secret token + nickname in localStorage) ----------
@@ -69,16 +70,20 @@ export async function roomExists(code: string): Promise<boolean> {
 
 export const socket: Socket<ServerToClient, ClientToServer> = io({ autoConnect: true });
 
+/** Why we're no longer in (or couldn't get into) the room we wanted. */
+export type RoomExit = JoinRefusal | 'removed' | 'removed-blocked' | 'closed';
+
 export interface NetState {
   connected: boolean;
   room: RoomView | null;
   chat: ChatMessage[];
-  kicked: boolean;
+  /** Set when the room put us out or refused us; cleared by the next join. */
+  exit: RoomExit | null;
   /** Bumped each time the chat history arrives (on every join / rejoin), so the UI can mark it as read. */
   historyRev: number;
 }
 
-let state: NetState = { connected: false, room: null, chat: [], kicked: false, historyRev: 0 };
+let state: NetState = { connected: false, room: null, chat: [], exit: null, historyRev: 0 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<NetState>) {
   state = { ...state, ...patch };
@@ -123,11 +128,16 @@ socket.on('chat:message', (msg) => {
   set({ chat: [...state.chat, msg].slice(-100) });
   if (msg.from && msg.from !== state.room?.you) play('chat');
 });
-socket.on('room:kicked', () => {
+
+/** We're out: stop re-joining on reconnects and show why. A locked or full room may let us in later. */
+function putOut(exit: RoomExit) {
+  // Only the room that refused: a mistyped code must not cost you "Rejoin" for the last one.
+  if (exit !== 'locked' && exit !== 'full' && getLastRoom() === wantedRoom) setLastRoom(null);
   wantedRoom = null;
-  setLastRoom(null);
-  set({ room: null, chat: [], kicked: true });
-});
+  set({ room: null, chat: [], exit });
+}
+socket.on('room:kicked', (p) => putOut(p?.blocked ? 'removed-blocked' : 'removed'));
+socket.on('room:closed', () => putOut('closed'));
 
 type GameEventListener = (data: any) => void;
 const gameListeners = new Set<GameEventListener>();
@@ -155,6 +165,7 @@ export function sendPointer(p: PointerMsg) {
 const TIMEOUT = { ok: false as const, error: 'Server did not respond' };
 
 export function createRoom(): Promise<Ack<{ code: string }>> {
+  set({ exit: null });
   return new Promise((resolve) => {
     socket.timeout(8000).emit('room:create', { name: getName(), token: TOKEN }, (err, r) => {
       if (!err && r.ok) {
@@ -168,11 +179,12 @@ export function createRoom(): Promise<Ack<{ code: string }>> {
 
 export function joinRoom(code: string): Promise<Ack> {
   wantedRoom = code.toUpperCase();
-  set({ kicked: false });
+  set({ exit: null });
   return new Promise((resolve) => {
     const joining = wantedRoom!;
     socket.timeout(8000).emit('room:join', { code: joining, name: getName(), token: TOKEN }, (err, r) => {
       if (!err && r.ok) setLastRoom(joining);
+      else if (!err && !r.ok && r.reason && wantedRoom === joining) putOut(r.reason);
       resolve(err ? TIMEOUT : r);
     });
   });
@@ -198,11 +210,20 @@ export function selectGame(gameId: string, options: Record<string, string | numb
   );
 }
 
-export function kick(playerId: string): Promise<Ack> {
-  return new Promise((resolve) =>
-    socket.timeout(8000).emit('room:kick', { playerId }, (err, r) => resolve(err ? TIMEOUT : r)),
-  );
+// ---------- host controls ----------
+
+/** Emit through `run` and resolve its ack (or a timeout error). */
+function ask<R extends Ack<object>>(run: (s: ReturnType<typeof socket.timeout>, ack: (err: unknown, r: R) => void) => void): Promise<R | typeof TIMEOUT> {
+  return new Promise((resolve) => run(socket.timeout(8000), (err, r) => resolve(err ? TIMEOUT : r)));
 }
+
+export const kick = (playerId: string, block = false) => ask<Ack>((s, ack) => s.emit('room:kick', { playerId, block }, ack));
+export const unblock = (playerId: string) => ask<Ack>((s, ack) => s.emit('room:unblock', { playerId }, ack));
+export const muteChat = (playerId: string, on: boolean) => ask<Ack>((s, ack) => s.emit('room:mute', { playerId, on }, ack));
+export const setCoHost = (playerId: string, on: boolean) => ask<Ack>((s, ack) => s.emit('room:cohost', { playerId, on }, ack));
+export const makeHost = (playerId: string) => ask<Ack>((s, ack) => s.emit('room:transfer', { playerId }, ack));
+export const updateRoom = (settings: { locked?: boolean; chatMode?: ChatMode }) => ask<Ack>((s, ack) => s.emit('room:settings', settings, ack));
+export const closeRoom = () => ask<Ack>((s, ack) => s.emit('room:close', ack));
 
 /** Send a game action and wait for the server to accept/reject it. */
 export function act(action: unknown): Promise<Ack> {

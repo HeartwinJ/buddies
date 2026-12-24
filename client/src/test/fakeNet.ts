@@ -11,16 +11,17 @@ import { act as reactAct } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
 import type { Ack, ChatMessage, PlayerPublic, RoomView } from '../../../shared/protocol.ts';
+import type { RoomExit } from '../net.ts';
 
 export interface FakeNetState {
   connected: boolean;
   room: RoomView | null;
   chat: ChatMessage[];
-  kicked: boolean;
+  exit: RoomExit | null;
   historyRev: number;
 }
 
-const initial = (): FakeNetState => ({ connected: true, room: null, chat: [], kicked: false, historyRev: 0 });
+const initial = (): FakeNetState => ({ connected: true, room: null, chat: [], exit: null, historyRev: 0 });
 let state = initial();
 const listeners = new Set<() => void>();
 
@@ -45,7 +46,13 @@ function makeActions() {
     rematch: vi.fn(ok),
     backToLobby: vi.fn(ok),
     selectGame: vi.fn((_id: string, _opts: Record<string, string | number>) => ok()),
-    kick: vi.fn((_id: string) => ok()),
+    kick: vi.fn((_id: string, _block?: boolean) => ok()),
+    unblock: vi.fn((_id: string) => ok()),
+    muteChat: vi.fn((_id: string, _on: boolean) => ok()),
+    setCoHost: vi.fn((_id: string, _on: boolean) => ok()),
+    makeHost: vi.fn((_id: string) => ok()),
+    updateRoom: vi.fn((_s: object) => ok()),
+    closeRoom: vi.fn(ok),
     act: vi.fn((_a: unknown) => ok()),
     actVolatile: vi.fn(),
     renameSelf: vi.fn((name: string): Promise<Ack<{ name: string }>> => Promise.resolve({ ok: true, name })),
@@ -121,6 +128,12 @@ export const fakeNetModule = {
   backToLobby: delegate('backToLobby'),
   selectGame: delegate('selectGame'),
   kick: delegate('kick'),
+  unblock: delegate('unblock'),
+  muteChat: delegate('muteChat'),
+  setCoHost: delegate('setCoHost'),
+  makeHost: delegate('makeHost'),
+  updateRoom: delegate('updateRoom'),
+  closeRoom: delegate('closeRoom'),
   act: delegate('act'),
   actVolatile: delegate('actVolatile'),
   renameSelf: delegate('renameSelf'),
@@ -144,6 +157,7 @@ export function makeRoom(patch: Partial<RoomView> = {}): RoomView {
   return {
     code: 'ABCD',
     hostId: 'p1',
+    coHostIds: [],
     you: 'p1',
     players: [makePlayer(1), makePlayer(2)],
     status: 'lobby',
@@ -152,6 +166,9 @@ export function makeRoom(patch: Partial<RoomView> = {}): RoomView {
     game: null,
     now: Date.now(),
     scores: {},
+    locked: false,
+    chatMode: 'everyone',
+    chatMuted: false,
     ...patch,
   };
 }

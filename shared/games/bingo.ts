@@ -1,4 +1,5 @@
 import type { ActionContext, ActionReturn, GameModule, GameResult, PlayerId } from './types.ts';
+import { canManage } from '../roles.ts';
 
 /**
  * Bingo: classic 75-ball bingo for 1–12 players. Each player gets 1–3 unique 5×5 cards (B 1–15, I 16–30,
@@ -299,7 +300,7 @@ export const bingo: GameModule<BingoState, BingoAction, BingoView> = {
     switch (a?.type) {
       case 'call': {
         if (s.auto) return { error: 'Balls are called automatically' };
-        if (!ctx || ctx.hostId !== pid) return { error: 'Only the host calls the balls' };
+        if (!canManage(ctx, pid)) return { error: 'Only the host calls the balls' };
         if (s.phase !== 'calling') return { error: s.phase === 'grace' ? 'Checking for more winners…' : 'Not started yet' };
         if (s.bag.length === 0) return { error: 'No balls left' };
         callBall(s, now);

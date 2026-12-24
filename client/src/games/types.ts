@@ -16,8 +16,9 @@ export interface GameProps<V> {
 
 export interface LobbyExtrasProps {
   room: RoomView;
+  /** You may change the options (the host or a co-host). */
   isHost: boolean;
-  /** Merge these values into the room's options (host only). */
+  /** Merge these values into the room's options. */
   setOptions: (patch: Record<string, string | number>) => Promise<void>;
 }
 
