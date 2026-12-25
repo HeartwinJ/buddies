@@ -994,6 +994,28 @@ describe('start', () => {
       expect(await room.start()).toBe('Could not prepare the game');
     });
 
+    it('remembers what games used, also in a snapshot, and applies the next options once started', async () => {
+      toy({ persistent: true });
+      const calls: (readonly string[])[] = [];
+      let n = 0;
+      PREPARE.toy = async (o, seen) => {
+        calls.push([...seen]);
+        return { options: o, seen: `p${n++ % 2}`, next: { word: '' } };
+      };
+      const room = roomWith('alice', 'bob');
+      room.select('toy', { word: 'cat' });
+      await room.start();
+      expect((room.game!.state as ToyState).options.word).toBe('cat');
+      expect(room.options).toEqual({ size: 3, word: '' });
+      for (let i = 0; i < 2; i++) {
+        room.toLobby();
+        await room.start();
+      }
+      expect(calls).toEqual([[], ['p0'], ['p0', 'p1']]);
+      expect(room.seen).toEqual(['p1', 'p0']);
+      expect(room.snapshot()!.seen).toEqual(['p1', 'p0']);
+    });
+
     function deferred() {
       let resolve!: (v: any) => void;
       const promise = new Promise<any>((r) => (resolve = r));

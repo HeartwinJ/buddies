@@ -502,7 +502,8 @@ export const jigsaw: GameModule<JigsawState, JigsawAction, JigsawView> = {
         default: 'off',
       },
       {
-        // 'random' (a new stock photo each game) or a file name under /api/images.
+        // 'random' (a new stock photo each game), 'picsum-<id>.jpg' (a stock photo picked for the next game) or an
+        // upload's file name under /api/images.
         key: 'image',
         label: 'Image',
         type: 'text',

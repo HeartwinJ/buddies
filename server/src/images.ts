@@ -5,12 +5,12 @@ import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { IMAGES_DIR, ROOMS_DIR } from './paths.ts';
 import type { PrepareResult } from './hooks.ts';
+import { PHOTOS, photoSize, pickPhotos, type Photo } from './photos.ts';
 
 /** Image store for jigsaw puzzles: random stock photos, uploads, and a generated fallback. */
 
 export const IMAGE_FILE_RE = /^[a-z0-9-]{1,64}\.(jpg|png|webp)$/;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const STOCK_LONG_SIDE = 2000;
 const FETCH_TIMEOUT_MS = 12_000;
 
 export function ensureImageDir() {
@@ -115,29 +115,38 @@ async function readInfo(file: string): Promise<ImageInfo | null> {
   }
 }
 
-/** Download a random stock photo (once per photo id) and return its file name. */
-export async function randomStockImage(): Promise<string> {
-  const page = 1 + Math.floor(Math.random() * 30);
-  const listRes = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=30`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-  if (!listRes.ok) throw new Error(`photo list: HTTP ${listRes.status}`);
-  const list = (await listRes.json()) as { id: string; width: number; height: number }[];
-  const usable = list.filter((p) => /^\d+$/.test(String(p.id)) && p.width > 0 && p.height > 0 && Math.max(p.width / p.height, p.height / p.width) <= 2.5);
-  if (!usable.length) throw new Error('photo list empty');
-  const pick = usable[Math.floor(Math.random() * usable.length)];
-  const file = `picsum-${pick.id}.jpg`;
+/** What the room's image option holds for a stock photo: which one, not yet at which size. */
+const STOCK_RE = /^picsum-(\d{1,6})\.jpg$/;
+const THUMB_LONG_SIDE = 400;
+const downloads = new Map<string, Promise<string>>();
+
+/** Download a rated stock photo with this long side (once per size) and return its file name. */
+export async function stockImage(id: number, long: number): Promise<string> {
+  const photo = PHOTOS.get(id);
+  if (!photo) throw new Error('That photo is no longer available — choose another one');
+  const file = `picsum-${id}-${long}.jpg`;
   const dest = path.join(IMAGES_DIR, file);
   if (existsSync(dest)) return touch(dest, file);
-  const k = Math.min(1, STOCK_LONG_SIDE / Math.max(pick.width, pick.height));
-  const w = Math.round(pick.width * k);
-  const h = Math.round(pick.height * k);
-  const res = await fetch(`https://picsum.photos/id/${pick.id}/${w}/${h}.jpg`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  let job = downloads.get(file);
+  if (!job) {
+    job = download(photo, long, dest).then(() => file).finally(() => downloads.delete(file));
+    downloads.set(file, job);
+  }
+  return job;
+}
+
+async function download({ id, w, h }: Photo, long: number, dest: string) {
+  const k = Math.min(1, long / Math.max(w, h));
+  const res = await fetch(`https://picsum.photos/id/${id}/${Math.round(w * k)}/${Math.round(h * k)}.jpg`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`photo download: HTTP ${res.status}`);
   const data = Buffer.from(await res.arrayBuffer());
   const info = imageInfo(data);
   if (!info || info.ext !== 'jpg' || !sane(info)) throw new Error('photo download: not a usable JPEG');
   await writeAtomic(dest, data);
-  return file;
 }
+
+/** A small copy of a stock photo for the lobby. Returns its file name. */
+export const stockThumb = (id: number) => stockImage(id, THUMB_LONG_SIDE);
 
 // ---------- generated fallback picture (no network needed) ----------
 
@@ -230,25 +239,46 @@ async function generatedImage(): Promise<string> {
   return file;
 }
 
-/** Resolve the jigsaw image option to a stored file + its pixel size before setup(). */
-export async function prepareJigsaw(options: Record<string, string | number>): Promise<PrepareResult> {
+/**
+ * Resolve the jigsaw image option to a stored file + its pixel size before setup(). `seen` are the stock photos (ids)
+ * the room has already puzzled: a random one is a new one. A stock photo the host picked is for one game only, so
+ * "Play again" doesn't deal the same puzzle.
+ */
+export async function prepareJigsaw(options: Record<string, string | number>, seen: readonly string[] = []): Promise<PrepareResult> {
   ensureImageDir();
+  const pieces = Number(options.pieces) || 100;
   let file = String(options.image ?? 'random');
   let notice: string | undefined;
-  if (file === 'random') {
+  let stock: number | undefined;
+  const picked = STOCK_RE.exec(file);
+  if (picked) {
+    stock = Number(picked[1]);
     try {
-      file = await randomStockImage();
+      file = await stockImage(stock, photoSize(pieces));
+    } catch (err) {
+      console.warn('[images] picked photo failed:', (err as Error).message);
+      throw new Error('Couldn’t get that photo right now — try again or choose another one');
+    }
+  } else if (file === 'random') {
+    try {
+      stock = pickPhotos(pieces, 1, seen.map(Number))[0].id;
+      file = await stockImage(stock, photoSize(pieces));
     } catch (err) {
       console.warn('[images] random photo failed, using generated picture:', (err as Error).message);
+      stock = undefined;
       file = await generatedImage();
       notice = 'Couldn’t fetch a random photo right now, so here is a generated picture instead.';
     }
   }
   const info = await readInfo(file);
   if (!info) throw new Error('That image is no longer available — choose another one');
-  return { options: { ...options, image: file, imageW: info.w, imageH: info.h }, notice };
+  return {
+    options: { ...options, image: file, imageW: info.w, imageH: info.h },
+    notice,
+    ...(stock !== undefined && { seen: String(stock) }),
+    ...(picked && { next: { image: 'random' } }),
+  };
 }
-
 
 // ---------- cleanup of unused images ----------
 

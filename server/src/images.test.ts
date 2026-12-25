@@ -23,10 +23,12 @@ import {
   imageInfo,
   imagePath,
   prepareJigsaw,
-  randomStockImage,
   saveUpload,
   startImageCleanup,
+  stockImage,
+  stockThumb,
 } from './images.ts';
+import { PHOTOS, photosFor } from './photos.ts';
 import { IMAGES_DIR, ROOMS_DIR } from './paths.ts';
 
 // ---------- synthetic headers ----------
@@ -161,36 +163,43 @@ describe('generatePicture', () => {
 
 // ---------- network-backed stock photos (fetch is stubbed; never hits the network) ----------
 
-function stubFetch(list: unknown, photo: Buffer | null, { listStatus = 200, photoStatus = 200 } = {}) {
-  const fetch = vi.fn(async (url: string) => {
-    if (url.includes('/v2/list')) return new Response(JSON.stringify(list), { status: listStatus });
-    return new Response(photo ? new Uint8Array(photo) : null, { status: photoStatus });
-  });
+function stubFetch(photo: Buffer | null, status = 200) {
+  const fetch = vi.fn(async (_url: string) => new Response(photo ? new Uint8Array(photo) : null, { status }));
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
 
-describe('randomStockImage', () => {
-  it('downloads a usable photo at a capped size, then serves it from the cache', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    const fetch = stubFetch([{ id: 'x', width: 1, height: 1 }, { id: '7', width: 4000, height: 3000 }, { id: '8', width: 9000, height: 1000 }], jpeg(2000, 1500));
-    expect(await randomStockImage()).toBe('picsum-7.jpg');
-    expect(fetch.mock.calls[1][0]).toBe('https://picsum.photos/id/7/2000/1500.jpg');
-    expect(existsSync(path.join(IMAGES_DIR, 'picsum-7.jpg'))).toBe(true);
-    old(path.join(IMAGES_DIR, 'picsum-7.jpg'), 10_000);
-    expect(await randomStockImage()).toBe('picsum-7.jpg');
-    expect(fetch).toHaveBeenCalledTimes(3); // second call: list only
+describe('stockImage', () => {
+  // A 5000 × 3334 original.
+  const id = 1016;
+  const { w, h } = PHOTOS.get(id)!;
+
+  it('downloads a photo at the size asked for, then serves it from the cache', async () => {
+    const fetch = stubFetch(jpeg(2000, 1500));
+    expect(await stockImage(id, 2000)).toBe(`picsum-${id}-2000.jpg`);
+    const k = 2000 / Math.max(w, h);
+    expect(fetch).toHaveBeenCalledWith(`https://picsum.photos/id/${id}/${Math.round(w * k)}/${Math.round(h * k)}.jpg`, expect.anything());
+    expect(existsSync(path.join(IMAGES_DIR, `picsum-${id}-2000.jpg`))).toBe(true);
+    expect(await stockImage(id, 2000)).toBe(`picsum-${id}-2000.jpg`);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await stockThumb(id)).toBe(`picsum-${id}-400.jpg`);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('fails on HTTP errors, empty lists and bad downloads', async () => {
-    stubFetch([], null, { listStatus: 503 });
-    await expect(randomStockImage()).rejects.toThrow('photo list: HTTP 503');
-    stubFetch([{ id: 'x', width: 10, height: 10 }], null);
-    await expect(randomStockImage()).rejects.toThrow('photo list empty');
-    stubFetch([{ id: '5', width: 100, height: 100 }], null, { photoStatus: 404 });
-    await expect(randomStockImage()).rejects.toThrow('photo download: HTTP 404');
-    stubFetch([{ id: '5', width: 100, height: 100 }], png(100, 100));
-    await expect(randomStockImage()).rejects.toThrow('photo download: not a usable JPEG');
+  it('downloads once for several people at the same time', async () => {
+    const fetch = stubFetch(jpeg(400, 300));
+    await Promise.all([stockThumb(id), stockThumb(id), stockThumb(id)]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails on photos not in the list, HTTP errors and bad downloads, and can be tried again', async () => {
+    await expect(stockImage(999_999, 400)).rejects.toThrow('no longer available');
+    stubFetch(null, 404);
+    await expect(stockImage(id, 400)).rejects.toThrow('photo download: HTTP 404');
+    stubFetch(png(100, 100));
+    await expect(stockImage(id, 400)).rejects.toThrow('photo download: not a usable JPEG');
+    stubFetch(jpeg(400, 300));
+    expect(await stockImage(id, 400)).toBe(`picsum-${id}-400.jpg`);
   });
 });
 
@@ -206,12 +215,28 @@ describe('prepareJigsaw', () => {
     await expect(prepareJigsaw({ image: '../etc/passwd' })).rejects.toThrow('no longer available');
   });
 
-  it('random uses a stock photo', async () => {
+  it('random uses a stock photo that suits the piece count, and reports it as seen', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    stubFetch([{ id: '9', width: 800, height: 600 }], jpeg(800, 600));
-    const out = await prepareJigsaw({});
-    expect(out.options).toEqual({ image: 'picsum-9.jpg', imageW: 800, imageH: 600 });
-    expect(out.notice).toBeUndefined();
+    stubFetch(jpeg(800, 600));
+    const [first, second] = photosFor(1000).map((p) => p.id);
+    const out = await prepareJigsaw({ pieces: 1000 });
+    expect(out.options).toEqual({ pieces: 1000, image: `picsum-${first}-2600.jpg`, imageW: 800, imageH: 600 });
+    expect(out).toMatchObject({ seen: String(first), notice: undefined });
+    expect(out.next).toBeUndefined();
+    expect((await prepareJigsaw({ pieces: 1000 }, [String(first)])).seen).toBe(String(second));
+    expect((await prepareJigsaw({})).options.image).toBe(`picsum-${photosFor(100)[0].id}-2000.jpg`);
+  });
+
+  it('a picked stock photo is used once', async () => {
+    stubFetch(jpeg(800, 600));
+    const out = await prepareJigsaw({ image: 'picsum-1016.jpg', pieces: 24 }, ['1016']);
+    expect(out.options.image).toBe('picsum-1016-2000.jpg');
+    expect(out).toMatchObject({ seen: '1016', next: { image: 'random' } });
+  });
+
+  it('refuses the start when a picked photo cannot be fetched', async () => {
+    stubFetch(null, 503);
+    await expect(prepareJigsaw({ image: 'picsum-1016.jpg' })).rejects.toThrow('Couldn’t get that photo right now');
   });
 
   it('random falls back to a cached generated picture when the network fails', async () => {
@@ -223,6 +248,7 @@ describe('prepareJigsaw', () => {
     const out = await prepareJigsaw({ image: 'random' });
     expect(out.options).toMatchObject({ image: 'generated-0.png', imageW: 160, imageH: 120 });
     expect(out.notice).toMatch(/generated picture/);
+    expect(out.seen).toBeUndefined();
   });
 
   it('renders the generated picture when it is not cached yet', async () => {
