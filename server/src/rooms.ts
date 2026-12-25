@@ -6,7 +6,7 @@ import { GAME_BY_ID, defaultOptions } from '../../shared/games/registry.ts';
 import type { ActionReturn, GameEvent, GameModule, GameResult, PlayerId } from '../../shared/games/types.ts';
 import { isError, validOptionValue } from '../../shared/games/types.ts';
 import { canManage, canModerate, chatRefusal, isCoHost, type ChatMode } from '../../shared/roles.ts';
-import { PREPARE } from './hooks.ts';
+import { PREPARE, type PrepareResult } from './hooks.ts';
 
 type IO = Server<ClientToServer, ServerToClient>;
 
@@ -78,6 +78,8 @@ export interface RoomSnapshot {
   status: RoomStatus;
   selectedGame: string | null;
   options: Record<string, string | number>;
+  /** Missing in older snapshots. */
+  seen?: string[];
   scores: Record<string, Record<PlayerId, number>>;
   game: { id: string; state: unknown; seats: PlayerId[]; result: GameResult | null; counted?: Record<PlayerId, string> };
   /** Roles and moderation. Missing in snapshots written before host controls existed. */
@@ -134,6 +136,9 @@ export interface RoomHooks {
   onSettings?: (room: Room) => void;
 }
 
+/** How much a room remembers of what its games used up. */
+const MAX_SEEN = 200;
+
 const HOST_ONLY = 'Only the host can do that';
 /** For things the host and co-hosts can do. */
 export const NOT_ALLOWED = 'Only the host or a co-host can do that';
@@ -162,6 +167,8 @@ export class Room {
   status: RoomStatus = 'lobby';
   selectedGame: string | null = null;
   options: Record<string, string | number> = {};
+  /** What earlier games here used up, oldest first (PrepareResult.seen), so it isn't dealt again. */
+  seen: string[] = [];
   game: ActiveGame | null = null;
   scores: Record<string, Record<PlayerId, number>> = {};
   chat: ChatMessage[] = [];
@@ -660,12 +667,13 @@ export class Room {
     const present = () => [...this.players.values()].filter((p) => p.connected).map((p) => p.id);
     const tooFew = `${mod.meta.name} needs at least ${mod.meta.minPlayers} players`;
     if (present().length < mod.meta.minPlayers) return tooFew;
-    const opts = await this.prepare(mod);
-    if (typeof opts === 'string') return opts;
+    const ready = await this.prepare(mod);
+    if (typeof ready === 'string') return ready;
     if ((this.status as RoomStatus) === 'playing' || this.disposed || this.selectedGame !== mod.meta.id) return 'The room changed while starting';
     const seats = present();
     if (seats.length < mod.meta.minPlayers) return tooFew;
-    this.begin(mod, seats.slice(0, mod.meta.maxPlayers), opts);
+    this.usePrepared(ready);
+    this.begin(mod, seats.slice(0, mod.meta.maxPlayers), ready.options);
     this.system(`Started ${mod.meta.name}`);
     return null;
   }
@@ -673,8 +681,8 @@ export class Room {
   async rematch(): Promise<string | null> {
     if (!this.game || this.status !== 'ended') return 'Nothing to rematch';
     const mod = this.game.module;
-    const opts = await this.prepare(mod);
-    if (typeof opts === 'string') return opts;
+    const ready = await this.prepare(mod);
+    if (typeof ready === 'string') return ready;
     if (!this.game || this.status !== 'ended' || this.disposed || this.game.module !== mod) return 'The room changed while starting';
     // Last game's players who are still here (someone who has dropped off isn't dealt in, so nobody waits on them),
     // rotated so a different player starts; then free seats go to connected spectators in join order.
@@ -685,26 +693,33 @@ export class Room {
       if (p.connected && !seats.includes(p.id)) seats.push(p.id);
     }
     if (seats.length < mod.meta.minPlayers) return 'Not enough players';
-    this.begin(mod, seats, opts, this.game.state);
+    this.usePrepared(ready);
+    this.begin(mod, seats, ready.options, this.game.state);
     return null;
   }
 
-  /** Runs the game's optional server-side async preparation (hooks.ts). Returns setup options or an error. */
-  private async prepare(mod: GameModule): Promise<Record<string, string | number> | string> {
+  /** Runs the game's optional server-side async preparation (hooks.ts). Returns its result or an error. */
+  private async prepare(mod: GameModule): Promise<PrepareResult | string> {
     const hook = PREPARE[mod.meta.id];
-    if (!hook) return this.options;
+    if (!hook) return { options: this.options };
     if (this.preparing) return 'Already starting…';
     this.preparing = true;
     try {
-      const r = await hook(this.options);
+      const r = await hook(this.options, this.seen);
       if (r.notice) this.system(r.notice);
-      return r.options;
+      return r;
     } catch (err) {
       console.error(`[${this.code}] prepare failed`, err);
       return err instanceof Error && err.message ? err.message : 'Could not prepare the game';
     } finally {
       this.preparing = false;
     }
+  }
+
+  /** The prepared game is really starting: remember what it used. */
+  private usePrepared({ seen, next }: PrepareResult) {
+    if (seen !== undefined) this.seen = [...this.seen.filter((s) => s !== seen), seen].slice(-MAX_SEEN);
+    if (next) this.options = { ...this.options, ...next };
   }
 
   toLobby() {
@@ -776,6 +791,7 @@ export class Room {
       status: this.status,
       selectedGame: this.selectedGame,
       options: this.options,
+      seen: this.seen,
       scores: this.scores,
       game: { id: g.module.meta.id, state: g.state, seats: g.seats, result: g.result, counted: g.counted ?? undefined },
       openedAt: this.openedAt,
@@ -807,6 +823,7 @@ export class Room {
     this.status = snap.status === 'ended' ? 'ended' : 'playing';
     this.selectedGame = snap.selectedGame;
     this.options = snap.options ?? {};
+    this.seen = snap.seen ?? [];
     this.scores = snap.scores ?? {};
     this.game = { module: mod, state: snap.game.state, seats: [], result: snap.game.result, counted: snap.game.counted ?? null };
     this.openedAt = snap.openedAt ?? snap.savedAt ?? this.openedAt;

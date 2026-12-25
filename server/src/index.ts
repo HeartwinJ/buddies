@@ -17,7 +17,8 @@ import { startAccounts } from './accounts/start.ts';
 import { startCalls } from './calls/start.ts';
 import { UsageTracker } from './usage/tracker.ts';
 import { securityHeaders } from './headers.ts';
-import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload, startImageCleanup } from './images.ts';
+import { MAX_UPLOAD_BYTES, ensureImageDir, imagePath, saveUpload, startImageCleanup, stockThumb } from './images.ts';
+import { PHOTOS, pickPhotos } from './photos.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const CLIENT_DIST = path.resolve(process.cwd(), 'client/dist');
@@ -103,6 +104,24 @@ app.get('/api/images/:file', (req, res) => {
   const p = imagePath(req.params.file);
   if (!p || !existsSync(p)) return void res.status(404).json({ error: 'Not found' });
   res.sendFile(p, { maxAge: '30d', immutable: true, dotfiles: 'allow' });
+});
+
+/** Six stock photos that suit the piece count: none the room has puzzled already, nor the ones in `not`. */
+app.get('/api/jigsaw/photos', (req, res) => {
+  const seen = rooms.get(String(req.query.room ?? ''))?.seen ?? [];
+  const not = [...seen, ...String(req.query.not ?? '').split(',').slice(0, 50)].filter(Boolean).map(Number);
+  res.set('Cache-Control', 'no-store').json({ photos: pickPhotos(Number(req.query.pieces) || 100, 6, not).map((p) => p.id) });
+});
+
+app.get('/api/jigsaw/thumbs/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!PHOTOS.has(id)) return void res.status(404).json({ error: 'Not found' });
+  try {
+    res.sendFile(imagePath(await stockThumb(id))!, { maxAge: '30d', immutable: true, dotfiles: 'allow' });
+  } catch (err) {
+    console.warn('[images] thumbnail failed:', (err as Error).message);
+    res.status(502).json({ error: 'Could not get the photo' });
+  }
 });
 
 app.use('/api', ((err, _req, res, next) => {

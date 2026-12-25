@@ -1,5 +1,5 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 vi.mock('../../ui.ts', () => ({ toast: vi.fn() }));
 
@@ -19,7 +19,8 @@ const origToBlob = HTMLCanvasElement.prototype.toBlob;
 const origCreate = URL.createObjectURL;
 const origRevoke = URL.revokeObjectURL;
 let canvases: HTMLCanvasElement[] = [];
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
+let photosMock: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
 
 beforeEach(() => {
   vi.mocked(toast).mockClear();
@@ -33,7 +34,9 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 4800, height: 2400 })));
   fetchMock = vi.fn(async () => new Response(JSON.stringify({ file: 'abc.jpg' }), { status: 200 }));
-  vi.stubGlobal('fetch', fetchMock);
+  photosMock = vi.fn(async () => new Response(JSON.stringify({ photos: [11, 12, 13, 14, 15, 16] })));
+  // Uploads go to fetchMock, the lobby's photo choice to photosMock.
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url.startsWith('/api/jigsaw/photos') ? photosMock(url, init) : fetchMock(url, init)));
 });
 afterEach(() => {
   HTMLCanvasElement.prototype.toBlob = origToBlob;
@@ -62,7 +65,7 @@ async function pick(input: HTMLInputElement, file: File | null = photo()) {
 describe('JigsawLobby', () => {
   it('guests see which kind of picture was chosen', () => {
     mount({ isHost: false });
-    expect(screen.getByText('Random photo')).toBeInTheDocument();
+    expect(screen.getByText('Surprise photo')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByAltText('Chosen puzzle photo')).not.toBeInTheDocument();
   });
@@ -76,7 +79,7 @@ describe('JigsawLobby', () => {
   it('the host picks random or opens the file picker', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
     const { setOptions } = mount();
-    const random = screen.getByRole('button', { name: /Random photo/ });
+    const random = screen.getByRole('button', { name: /Surprise us/ });
     expect(random).toHaveAttribute('aria-pressed', 'true');
     expect(random).toHaveClass('on');
     fireEvent.click(random);
@@ -90,7 +93,7 @@ describe('JigsawLobby', () => {
   it('with an uploaded photo the host can change it', () => {
     mount({ image: 'abc.jpg' });
     expect(screen.getByRole('button', { name: /Change photo/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Random photo/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Surprise us/ })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByAltText('Chosen puzzle photo')).toBeInTheDocument();
   });
 
@@ -100,7 +103,7 @@ describe('JigsawLobby', () => {
     await pick(input!);
     // Busy while the upload is in flight.
     expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Random photo/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Surprise us/ })).toBeDisabled();
     expect(setOptions).toHaveBeenCalledWith({ image: 'abc.jpg' });
     await act(async () => finish());
     expect(screen.getByRole('button', { name: /Upload photo/ })).toBeEnabled();
@@ -195,5 +198,71 @@ describe('JigsawLobby', () => {
     await pick(input!, null);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Upload photo/ })).toBeEnabled();
+  });
+});
+
+describe('choosing a stock photo', () => {
+  const choices = () => within(screen.getByRole('group', { name: 'Pick a photo' }));
+  const settle = () => act(async () => {});
+  const asked = (n: number) => new URLSearchParams(String(photosMock.mock.calls[n][0]).split('?')[1]);
+
+  it('offers the host six photos for this room and piece count, and selects the one clicked', async () => {
+    const { setOptions } = mount();
+    expect(choices().queryAllByRole('button')).toHaveLength(0); // placeholders while loading
+    await settle();
+    expect(choices().getAllByRole('button')).toHaveLength(6);
+    expect(asked(0).get('pieces')).toBe('100');
+    expect(asked(0).get('room')).toBe(makeRoom().code);
+    fireEvent.click(screen.getByRole('button', { name: 'Photo 2' }));
+    expect(setOptions).toHaveBeenCalledWith({ image: 'picsum-12.jpg' });
+  });
+
+  it('marks the picked photo, and shows it on its own once it is not among the six', async () => {
+    mount({ image: 'picsum-12.jpg' });
+    await settle();
+    expect(screen.getByRole('button', { name: 'Photo 2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Surprise us/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Upload photo/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByAltText('Chosen puzzle photo')).not.toBeInTheDocument();
+
+    photosMock.mockResolvedValueOnce(new Response(JSON.stringify({ photos: [21, 22, 23, 24, 25, 26] })));
+    fireEvent.click(screen.getByRole('button', { name: /Shuffle/ }));
+    await settle();
+    expect(asked(1).get('not')).toBe('11,12,13,14,15,16');
+    expect(screen.getByAltText('Chosen puzzle photo')).toHaveAttribute('src', '/api/jigsaw/thumbs/12');
+  });
+
+  it('asks again when the piece count changes', async () => {
+    const room = (pieces: number) => <JigsawLobby room={makeRoom({ selectedGame: 'jigsaw', options: { pieces } })} isHost setOptions={async () => {}} />;
+    const { rerender } = renderWithTheme(room(48));
+    rerender(room(1000)); // before the first answer, which is then ignored
+    await settle();
+    expect(photosMock).toHaveBeenCalledTimes(2);
+    expect(asked(1).get('pieces')).toBe('1000');
+    expect(choices().getAllByRole('button')).toHaveLength(6);
+  });
+
+  it('says so when they cannot be loaded, and tries again', async () => {
+    photosMock.mockResolvedValueOnce(new Response('', { status: 500 }));
+    mount();
+    await settle();
+    expect(screen.getByText(/Couldn’t load photos/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Try again/ }));
+    await settle();
+    expect(choices().getAllByRole('button')).toHaveLength(6);
+  });
+
+  it('photo number 0 is a photo like any other', () => {
+    mount({ isHost: false, image: 'picsum-0.jpg' });
+    expect(screen.getByText('Picked by the host')).toBeInTheDocument();
+    expect(screen.getByAltText('Chosen puzzle photo')).toHaveAttribute('src', '/api/jigsaw/thumbs/0');
+  });
+
+  it('guests see the picked photo but not the choice', async () => {
+    mount({ isHost: false, image: 'picsum-12.jpg' });
+    await settle();
+    expect(photosMock).not.toHaveBeenCalled();
+    expect(screen.getByText('Picked by the host')).toBeInTheDocument();
+    expect(screen.getByAltText('Chosen puzzle photo')).toHaveAttribute('src', '/api/jigsaw/thumbs/12');
   });
 });

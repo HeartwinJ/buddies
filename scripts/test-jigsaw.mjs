@@ -250,6 +250,17 @@ B.s.disconnect();
   void r;
 }
 
+// stock photos to choose from
+{
+  const ids = async (q) => (await (await fetch(`${URL}/api/jigsaw/photos?${q}`)).json()).photos;
+  const six = await ids('pieces=1000');
+  assert(new Set(six).size === 6 && six.every(Number.isInteger), 'six photos offered');
+  const more = await ids(`pieces=1000&not=${six.join()}`);
+  assert(more.length === 6 && !more.some((id) => six.includes(id)), 'shuffling offers six others');
+  assert((await ids('pieces=junk&room=nope&not=x,,')).length === 6, 'junk parameters are harmless');
+  assert((await fetch(`${URL}/api/jigsaw/thumbs/999999`)).status === 404, 'only rated photos have a thumbnail');
+}
+
 // random stock photo (falls back to a generated picture when offline)
 {
   const R = client('Rae', 'r');
@@ -259,7 +270,7 @@ B.s.disconnect();
   assert((await R.ack('room:start')).ok, 'random-photo puzzle started');
   await wait(100);
   const url = R.view().img.url;
-  assert(/^\/api\/images\/(picsum-\d+\.jpg|generated-\d\.png)$/.test(url), `random image ${url} (${Date.now() - t0} ms)`);
+  assert(/^\/api\/images\/(picsum-\d+-\d+\.jpg|generated-\d\.png)$/.test(url), `random image ${url} (${Date.now() - t0} ms)`);
   assert((await fetch(URL + url)).ok, 'random image served from our origin');
   R.s.emit('room:leave');
   R.s.disconnect();

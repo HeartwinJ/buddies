@@ -133,6 +133,7 @@ Client ──socket.io──▶ RoomManager ──▶ Room { code, players, host
 - **Usage** (`server/src/usage/`): every 5 seconds the server looks at who is in a room, a game or a call, and adds the time since the last look. So there are no sessions that a crash could leave open. It writes the sums to `accounts.db` once a minute; if that fails, games don't notice.
 - **Roles** are one host plus any number of co-hosts, checked on the server (`shared/roles.ts`). See [Running a room](#running-a-room).
 - **Rooms** live in memory. Disconnected players keep their seat for 60 s in the lobby and 5 min during a game. Empty rooms expire after 30 min. Long-running games such as Jigsaw are saved to disk, with the room's roles, blocks and settings, and survive restarts.
+- **Jigsaw photos** come from [Picsum](https://picsum.photos). `server/src/jigsaw-photos.json` rates each one for blank areas and colour, so the more pieces a puzzle has, the more detailed the photos on offer. `node scripts/score-photos.mjs` (needs ImageMagick) rates them again.
 
 ```
 shared/   protocol types, room roles, the GameModule interface and every game's rules (imported by both sides)
