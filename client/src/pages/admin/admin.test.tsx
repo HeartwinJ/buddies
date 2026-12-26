@@ -27,6 +27,7 @@ let me: { username: string; owner: boolean } | null;
 let accounts = true;
 let users: AdminUser[];
 let invites: AdminInvite[];
+let signUps: boolean;
 let api: ReturnType<typeof fakeApi>;
 
 beforeEach(() => {
@@ -35,11 +36,14 @@ beforeEach(() => {
   history.replaceState(null, '', '/admin');
   users = [person('sam', { online: true, lastSeenAt: now }), person('harper', { id: 'owner', owner: true }), person('old', { disabled: true, lastSeenAt: now - 3 * DAY }), person('zoe')];
   invites = [];
+  signUps = false;
   api = fakeApi({
     'GET /session': () => ({ accounts, user: me }),
     'GET /admin/users': () => users,
     'GET /admin/invites': () => invites,
     'POST /admin/invites': { token: 'TOKEN', expiresAt: now + 7 * DAY },
+    'GET /admin/settings': () => ({ signUps }),
+    'PATCH /admin/settings': (b: { signUps: boolean }) => ((signUps = b.signUps), { signUps }),
     'GET /admin/activity': { events: [], more: false },
   });
 });
@@ -247,6 +251,29 @@ describe('accounts', () => {
     expect(write).toHaveBeenLastCalledWith(`${location.origin}/reset#RESET`);
     await u.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('open sign-up', () => {
+  it('is switched on and off, and stays as it was when that fails', async () => {
+    await openPeople();
+    const toggle = screen.getByRole('switch', { name: 'Open sign-up' });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    await u.click(toggle);
+    expect(await screen.findByText('Anyone can sign up now')).toBeInTheDocument();
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toBeChecked();
+    const patch = api.routes['PATCH /admin/settings'];
+    api.routes['PATCH /admin/settings'] = fail(500, 'server_error');
+    await u.click(toggle);
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toBeChecked();
+    api.routes['PATCH /admin/settings'] = patch;
+    await u.click(toggle);
+    expect(await screen.findByText('Sign-up is closed')).toBeInTheDocument();
+    await waitFor(() => expect(toggle).not.toBeChecked());
   });
 });
 

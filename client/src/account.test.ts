@@ -64,7 +64,7 @@ const state = () => renderHook(() => account.useAccount()).result.current;
 
 describe('the session', () => {
   it('is asked for on every connection, which already carries the cookie', async () => {
-    expect(state()).toEqual({ accounts: null, user: null });
+    expect(state()).toEqual({ accounts: null, signUps: false, user: null });
     session.user = sam;
     await act(async () => net.handlers.connect());
     expect(state()).toEqual({ accounts: true, user: sam });

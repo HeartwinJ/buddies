@@ -44,11 +44,11 @@ Guests can do everything: create rooms, join and play. An account only adds a si
 Accounts are off until you set `ADMIN_PASSWORD`. Then:
 
 - **The owner** signs in as `ADMIN_USERNAME` with `ADMIN_PASSWORD` and gets an admin page at `/admin`. The password is only changed there, in the server's settings; a restart applies it and signs the owner out everywhere.
-- **Everyone else** needs an invite: a link that makes one account and expires after 7 days (or 1–30, your choice). There's no open sign-up and no email.
+- **Everyone else** needs an invite: a link that makes one account and expires after 7 days (or 1–30, your choice). The owner can also open sign-up on the admin page, so that anyone who can reach the site can make an account without an invite, until it's closed again. It's closed by default, and closing it keeps the accounts that were made. There's no email.
 - **Forgotten passwords:** the owner makes a reset link, which works once within 24 hours.
 - Invite and reset links have their secret after a `#`. Browsers don't send that part, so it stays out of proxy logs.
 - **The admin page** (`/admin`, for the owner only) has these sections:
-  - **People:** accounts (online or last seen, rename, reset link, sign out everywhere, disable, delete) and invites.
+  - **People:** accounts (online or last seen, rename, reset link, sign out everywhere, disable, delete), invites, and the switch that opens or closes sign-up.
   - **Rooms:** every open or saved room, who's in it and in its call, and whose camera is on. The owner can remove or block someone, end the call, or close the room without joining. All of these also cut the person's sound and video off at Cloudflare. People in the room see that an admin did it. An admin's block also covers other devices of the same account, but the room's other hosts can undo it. The page never shows any video, nor anything from inside a game or the chat: no hands, roles, words or drawings, so the owner can play too.
   - **Usage:** see [What is counted](#what-is-counted).
   - **Activity:** sign-ins, failed sign-ins, account changes and what was done to rooms, with IP addresses. A room is logged by its code, and a guest isn't named.
@@ -113,7 +113,7 @@ With sound at no more than 32 kbit/s per person talking, the large quality at it
 
 Which one it is depends on the tile and the screen: next to a game it's mostly the small one, though on a very sharp screen one or two cameras there get the large one. Network overhead adds a little. Sound for 15 people is at most 3 GB per hour, if everyone has a microphone on and talks all the time.
 
-These limits are kept by the browser that sends. Someone with an account who tampers with theirs could send more, and Cloudflare would pass it on at your cost, so invite people you trust. An older browser that can't make two qualities sends one, in between them (at most 300 kbit/s), to everyone. Guests can't send anything.
+These limits are kept by the browser that sends. Someone with an account who tampers with theirs could send more, and Cloudflare would pass it on at your cost, so invite people you trust, and think twice before leaving sign-up open to the internet. An older browser that can't make two qualities sends one, in between them (at most 300 kbit/s), to everyone. Guests can't send anything.
 
 Names, room codes and accounts are never sent to Cloudflare. Calls aren't recorded.
 

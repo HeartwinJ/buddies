@@ -21,6 +21,8 @@ export interface SessionUser {
 export interface SessionInfo {
   /** False when the server runs without accounts. */
   accounts: boolean;
+  /** Whether anyone can make an account right now, without an invite. */
+  signUps: boolean;
   user: SessionUser | null;
 }
 
@@ -46,6 +48,11 @@ export interface AdminInvite {
   usedBy: string | null;
 }
 
+/** GET and PATCH /api/admin/settings: what the owner can change while the server runs. */
+export interface AdminSettings {
+  signUps: boolean;
+}
+
 /** A link's token, sent once when it's made: the server only keeps a hash. */
 export interface MadeLink {
   token: string;
@@ -57,7 +64,7 @@ export type LinkState = 'valid' | 'not_found' | 'used' | 'expired';
 /** The activity log's groups, as offered by the admin page's filter. */
 export const ACTIVITY = {
   signins: ['login.ok', 'login.failed', 'login.locked'],
-  accounts: ['user.renamed', 'user.disabled', 'user.enabled', 'user.deleted', 'user.signedOut', 'user.signedOutOthers', 'user.passwordChanged'],
+  accounts: ['user.joined', 'signups.opened', 'signups.closed', 'user.renamed', 'user.disabled', 'user.enabled', 'user.deleted', 'user.signedOut', 'user.signedOutOthers', 'user.passwordChanged'],
   invites: ['invite.created', 'invite.used', 'invite.revoked'],
   resets: ['reset.created', 'reset.used'],
   rooms: ['room.removed', 'room.blocked', 'room.closed', 'room.callEnded'],

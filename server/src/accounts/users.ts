@@ -8,7 +8,7 @@ import { hashPasswordSync, verifyPasswordSync } from './passwords.ts';
 /**
  * Accounts, and the single-use links that make them (invites) or give them a new password (resets).
  * - The owner is made from ADMIN_USERNAME / ADMIN_PASSWORD at startup and has the fixed id 'owner'.
- * - Everyone else comes from an invite; there's no open sign-up.
+ * - Everyone else comes from an invite, or signs up while the owner has that open (it's closed by default).
  * - Bumping `sessionEpoch` ends every session of the account.
  */
 
@@ -63,6 +63,14 @@ export function insertUser(db: DatabaseSync, u: { id: string; username: string; 
   db.prepare('INSERT INTO users (id, username, passwordHash, owner, createdAt) VALUES (?, ?, ?, ?, ?)').run(u.id, u.username, u.passwordHash, u.owner ? 1 : 0, now);
 }
 
+/** A new member's account. */
+function addMember(db: DatabaseSync, username: string, passwordHash: string, now: number): User | 'taken' {
+  if (userByName(db, username)) return 'taken';
+  const id = randomBytes(12).toString('base64url');
+  insertUser(db, { id, username, passwordHash }, now);
+  return userById(db, id)!;
+}
+
 /** False if someone else has that name. */
 export function renameUser(db: DatabaseSync, id: string, username: string): boolean {
   const holder = userByName(db, username);
@@ -112,6 +120,20 @@ export function seedOwner(db: DatabaseSync, username: string, password: string, 
   }
   if (!verifyPasswordSync(password, owner.passwordHash)) setPassword(db, OWNER_ID, hashPasswordSync(password));
   return renameUser(db, OWNER_ID, username);
+}
+
+// ---------- open sign-up ----------
+
+/** Whether anyone can make an account without an invite. */
+export const signUpsOpen = (db: DatabaseSync): boolean => db.prepare("SELECT value FROM settings WHERE key = 'signUps'").get()?.value === 'open';
+
+export function setSignUps(db: DatabaseSync, open: boolean) {
+  db.prepare("INSERT INTO settings (key, value) VALUES ('signUps', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(open ? 'open' : 'closed');
+}
+
+/** Make an account without an invite, if that's (still) open. */
+export function signUp(db: DatabaseSync, username: string, passwordHash: string, now: number): User | 'signups_closed' | 'taken' {
+  return transaction(db, () => (signUpsOpen(db) ? addMember(db, username, passwordHash, now) : 'signups_closed'));
 }
 
 // ---------- links ----------
@@ -168,11 +190,9 @@ export function redeemInvite(db: DatabaseSync, token: string, username: string, 
   return transaction(db, () => {
     const state = inviteState(db, token, now);
     if (state !== 'valid') return state;
-    if (userByName(db, username)) return 'taken';
-    const id = randomBytes(12).toString('base64url');
-    insertUser(db, { id, username, passwordHash }, now);
-    db.prepare('UPDATE invites SET usedAt = ?, usedBy = ? WHERE tokenHash = ?').run(now, id, hashToken(token));
-    return userById(db, id)!;
+    const user = addMember(db, username, passwordHash, now);
+    if (user !== 'taken') db.prepare('UPDATE invites SET usedAt = ?, usedBy = ? WHERE tokenHash = ?').run(now, user.id, hashToken(token));
+    return user;
   });
 }
 

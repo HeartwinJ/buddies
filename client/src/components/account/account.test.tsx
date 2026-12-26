@@ -15,6 +15,7 @@ import { AccountMenu } from './AccountMenu.tsx';
 const handlers = Object.fromEntries((fakeNetModule.socket.on.mock.calls as unknown as [string, () => void][]).map(([ev, h]) => [ev, h]));
 let user: { username: string; owner: boolean } | null;
 let accounts = true;
+let signUps = false;
 let api: ReturnType<typeof fakeApi>;
 const sam = { username: 'sam', owner: false };
 
@@ -22,9 +23,10 @@ beforeEach(() => {
   resetFakeNet();
   user = null;
   accounts = true;
+  signUps = false;
   history.replaceState(null, '', '/');
   api = fakeApi({
-    'GET /session': () => ({ accounts, user }),
+    'GET /session': () => ({ accounts, signUps, user }),
     'POST /account/ticket': { ticket: 'T' },
     'POST /login': () => ((user = sam), { user }),
     'POST /logout': () => ((user = null), { ok: true }),
@@ -76,6 +78,34 @@ describe('AccountMenu', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button('Account: sam')).toBeInTheDocument();
     expect(fakeNetModule.setName).toBeTypeOf('function');
+  });
+
+  it('makes an account while sign-up is open, also if that was opened after the page loaded', async () => {
+    const { u } = await setup();
+    signUps = true;
+    await u.click(button('Sign in'));
+    await u.click(await screen.findByRole('button', { name: 'Create an account' }));
+    await u.click(button('I already have an account'));
+    await u.click(button('Create an account'));
+    const d = within(await screen.findByRole('dialog', { name: 'Create account' }));
+    await u.type(d.getByLabelText('Username'), 'sam');
+    await u.type(d.getByLabelText('Password'), 'sams-password');
+    await u.type(d.getByLabelText('Password again'), 'sams-password');
+    api.routes['POST /signup'] = fail(403, 'signups_closed');
+    await u.click(d.getByRole('button', { name: 'Create account' }));
+    expect(await d.findByRole('alert')).toHaveTextContent('Sign-up has just been closed.');
+    api.routes['POST /signup'] = () => ((user = sam), { user });
+    await u.click(d.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.last('POST /signup')!.body).toEqual({ username: 'sam', password: 'sams-password' });
+    expect(button('Account: sam')).toBeInTheDocument();
+  });
+
+  it('offers no account while sign-up is closed', async () => {
+    const { u } = await setup();
+    await u.click(button('Sign in'));
+    expect(within(await dialog()).getByText(/by invitation/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create an account' })).toBeNull();
   });
 
   it('the sign-in dialog can be closed', async () => {

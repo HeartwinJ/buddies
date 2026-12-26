@@ -18,3 +18,21 @@ export const UsernameInput = (props: TextInputProps) => (
 export const PasswordField = (props: PasswordInputProps) => (
   <PasswordInput label="Password" size="md" visibilityToggleButtonProps={{ 'aria-label': 'Show or hide the password' }} {...props} />
 );
+
+/** What's wrong in a form that sets a password, by field; `form` is about all of it. */
+export type FormErrors = { username?: string; password?: string; again?: string; form?: string };
+
+/** A new password, typed twice. */
+export function NewPassword(p: { password: string; setPassword: (v: string) => void; again: string; setAgain: (v: string) => void; errors: FormErrors; autoFocus?: boolean }) {
+  return (
+    <>
+      <PasswordField autoFocus={p.autoFocus} placeholder={PASSWORD_RULE} value={p.password} onChange={(e) => p.setPassword(e.currentTarget.value)} error={p.errors.password} autoComplete="new-password" />
+      <PasswordField label="Password again" value={p.again} onChange={(e) => p.setAgain(e.currentTarget.value)} error={p.errors.again} autoComplete="new-password" />
+      {p.errors.form && (
+        <p className="form-error" role="alert">
+          {p.errors.form}
+        </p>
+      )}
+    </>
+  );
+}

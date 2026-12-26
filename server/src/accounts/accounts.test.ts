@@ -156,10 +156,11 @@ describe('without accounts', () => {
 
   it('says so, and every other route refuses', async () => {
     const b = new Browser();
-    expect((await b.get('/session')).body).toEqual({ accounts: false, user: null });
+    expect((await b.get('/session')).body).toEqual({ accounts: false, signUps: false, user: null });
     for (const [method, path] of [
       ['POST', '/login'],
       ['POST', '/logout'],
+      ['POST', '/signup'],
       ['GET', '/account'],
       ['POST', '/account/ticket'],
       ['POST', '/invites/check'],
@@ -183,7 +184,7 @@ describe('without accounts', () => {
 describe('signing in', () => {
   it('sets a cookie that scripts and other sites don’t get, and that’s Secure over HTTPS', async () => {
     const b = new Browser();
-    expect((await b.get('/session')).body).toEqual({ accounts: true, user: null });
+    expect((await b.get('/session')).body).toEqual({ accounts: true, signUps: false, user: null });
     const r = await b.signIn(' HARPER ', 'owner-password');
     expect(r.body).toEqual({ user: { username: 'harper', owner: true } });
     expect(r.set).toMatch(/^buddies_session=b1\.owner\./);
@@ -318,6 +319,68 @@ describe('signing in', () => {
   });
 });
 
+describe('open sign-up', () => {
+  const join = (username: string, password = 'sams-password', b = new Browser()) => b.post('/signup', { username, password });
+  const open = (o: Browser, signUps: unknown = true) => o.call('PATCH', '/admin/settings', { signUps });
+
+  it('is closed until the owner opens it, and can be closed again', async () => {
+    expect(await join('sam')).toMatchObject({ status: 403, body: { error: 'signups_closed' } });
+    const o = await owner();
+    expect((await o.get('/admin/settings')).body).toEqual({ signUps: false });
+    expect((await open(o, 'yes')).status).toBe(400);
+    expect((await open(o)).body).toEqual({ signUps: true });
+    await open(o);
+    const b = new Browser();
+    expect((await b.get('/session')).body.signUps).toBe(true);
+    expect((await join('sam', undefined, b)).body).toEqual({ user: { username: 'sam', owner: false } });
+    expect(await b.me()).toEqual({ username: 'sam', owner: false });
+    expect(await open(b, false)).toMatchObject({ status: 403, body: { error: 'owner_only' } });
+    await open(o, false);
+    expect((await join('zoe')).status).toBe(403);
+    // Those who joined stay.
+    expect(await b.me()).not.toBeNull();
+    const { events } = await activity(o, '?kinds=user.joined,signups.opened,signups.closed');
+    expect(events.map((e) => [e.kind, e.actor])).toEqual([
+      ['signups.closed', 'harper'],
+      ['user.joined', 'sam'],
+      ['signups.opened', 'harper'],
+    ]);
+  });
+
+  it('checks the name and password, and limits looking up names', async () => {
+    await open(await owner());
+    expect((await join('x')).body).toEqual({ error: 'bad_username' });
+    expect((await join('sam', 'short')).body).toEqual({ error: 'bad_password' });
+    for (let i = 0; i < 20; i++) expect(await join('HARPER')).toMatchObject({ status: 409, body: { error: 'taken' } });
+    expect((await join('harper')).status).toBe(429);
+  });
+
+  it('makes only so many accounts per address, not counting when it was too busy', async () => {
+    await open(await owner());
+    const hash = vi.spyOn(passwords, 'hashPassword').mockRejectedValueOnce(new passwords.Busy());
+    expect((await join('sam')).status).toBe(503);
+    hash.mockResolvedValue('not-a-real-hash');
+    for (let i = 0; i < 10; i++) expect((await join(`sam${i}`)).status).toBe(200);
+    expect(await join('sam')).toMatchObject({ status: 429, body: { retryAfter: 3600 } });
+    clock += 60 * MIN;
+    expect((await join('sam')).status).toBe(200);
+  });
+
+  it('looks again after hashing: closed or taken meanwhile', async () => {
+    const o = await owner();
+    await open(o);
+    const during = (act: () => Promise<unknown>) =>
+      vi.spyOn(passwords, 'hashPassword').mockImplementationOnce(async () => {
+        await act();
+        return 'not-a-real-hash';
+      });
+    during(() => join('sam'));
+    expect((await join('sam')).body).toEqual({ error: 'taken' });
+    during(() => open(o, false));
+    expect((await join('zoe')).body).toEqual({ error: 'signups_closed' });
+  });
+});
+
 describe('requests from other sites', () => {
   it('can’t change anything', async () => {
     const o = await owner();
@@ -325,6 +388,7 @@ describe('requests from other sites', () => {
     for (const [method, path, body] of [
       ['POST', '/login', { username: 'harper', password: 'owner-password' }],
       ['POST', '/logout'],
+      ['POST', '/signup', { username: 'sam', password: 'sams-password' }],
       ['POST', '/account/ticket'],
       ['POST', '/account/sign-out-others'],
       ['POST', '/admin/invites', {}],

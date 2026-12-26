@@ -11,10 +11,12 @@ import { getName, setName, socket } from './net.ts';
 export interface AccountState {
   /** Null until the server has answered. */
   accounts: boolean | null;
+  /** Whether anyone can make an account right now, without an invite. */
+  signUps: boolean;
   user: SessionUser | null;
 }
 
-let state: AccountState = { accounts: null, user: null };
+let state: AccountState = { accounts: null, signUps: false, user: null };
 const listeners = new Set<() => void>();
 
 export function useAccount(): AccountState {
@@ -63,10 +65,10 @@ export function errorText(r: { error: string; retryAfter?: number }, own: Record
 
 let asked = 0;
 /** Ask the server who we are. */
-async function refresh() {
+export async function refresh() {
   const mine = ++asked;
   const r = await api<SessionInfo>('GET', '/session');
-  if (r.ok && mine === asked) adopt({ accounts: r.data.accounts, user: r.data.user });
+  if (r.ok && mine === asked) adopt({ accounts: r.data.accounts, signUps: r.data.signUps, user: r.data.user });
 }
 
 /** After the session cookie changed: have the socket we already have follow it, without leaving the room. */
@@ -104,6 +106,7 @@ async function change(path: string, body?: object): Promise<ApiResult> {
 }
 
 export const signIn = (username: string, password: string) => change('/login', { username, password });
+export const signUp = (username: string, password: string) => change('/signup', { username, password });
 export const signOut = () => change('/logout');
 export const acceptInvite = (token: string, username: string, password: string) => change('/invites/accept', { token, username, password });
 export const changePassword = (current: string, next: string) => change('/account/password', { current, next });

@@ -29,6 +29,7 @@
 .admin-empty { margin: 0; padding: var(--sp-5); text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
 .admin-empty p { margin: 0 0 var(--sp-3); }
 
+.open-signup { padding: var(--sp-2) 0 var(--sp-4); margin-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
 .invite-form { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--sp-3); padding: var(--sp-2) 0 var(--sp-4); border-bottom: 1px solid var(--border); }
 .invite-form > .mantine-Button-root { grid-column: 1 / -1; }
 .past-toggle.mantine-Button-root { display: block; margin: var(--sp-3) auto 0; }
