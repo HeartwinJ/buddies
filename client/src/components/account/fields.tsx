@@ -5,6 +5,12 @@ export const USERNAME_RULE = '3–32 letters, digits, dots, dashes or underscore
 export const PASSWORD_RULE = `Use at least ${PASSWORD_MIN} characters.`;
 
 export const usernameError = (name: string) => (USERNAME_RE.test(name.trim()) ? null : USERNAME_RULE);
+/** A username like this nickname, or '' if there's none. */
+export function usernameFrom(nickname: string): string {
+  const name = nickname.normalize('NFD').trim().replace(/\s+/g, '-').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 32);
+  return USERNAME_RE.test(name) ? name : '';
+}
+
 /** What's wrong with a new password typed twice, by field. */
 export function newPasswordErrors(password: string, again: string): { password?: string; again?: string } {
   if (!isValidPassword(password)) return { password: PASSWORD_RULE };

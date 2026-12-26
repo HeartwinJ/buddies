@@ -51,6 +51,8 @@ export interface RoomView {
   chatMuted: boolean;
   /** Only sent to people who can manage the room. */
   manage?: RoomManageView;
+  /** People here without an account, whom you can invite to make one. Only sent to the owner of this server. */
+  guests?: PlayerId[];
 }
 
 export interface RoomManageView {
@@ -133,6 +135,8 @@ export interface ClientToServer extends CallClientToServer {
   'room:rename': (p: { name: string }, ack: (r: Ack<{ name: string }>) => void) => void;
   /** Sign this socket in to the account the page has just signed in to, with a code from POST /api/account/ticket. */
   'account:attach': (p: { ticket: string }, ack: (r: Ack) => void) => void;
+  /** The owner of this server only: ask someone here without an account to make one. */
+  'account:offer': (p: { playerId: PlayerId }, ack: (r: Ack) => void) => void;
   'game:action': (action: unknown, ack: (r: Ack) => void) => void;
   'chat:send': (text: string) => void;
   /** Fire-and-forget pointer position (seated players during a game; throttled server-side). */
@@ -146,6 +150,8 @@ export interface ServerToClient extends CallServerToClient {
   'room:closed': (p: { admin?: boolean }) => void;
   /** Your account changed, or you've been signed out: ask the server who you are again. */
   'account:changed': () => void;
+  /** The owner of this server (`by`, their nickname) asks you to make an account. `token` is an invite's. */
+  'account:offered': (p: { by: string; token: string }) => void;
   'game:event': (data: unknown) => void;
   'chat:history': (msgs: ChatMessage[]) => void;
   'chat:message': (msg: ChatMessage) => void;

@@ -216,6 +216,8 @@ function ask<R extends Ack<object>>(run: (s: ReturnType<typeof socket.timeout>, 
   return new Promise((resolve) => run(socket.timeout(8000), (err, r) => resolve(err ? TIMEOUT : r)));
 }
 
+/** The owner of this server only: ask someone without an account to make one. */
+export const offerAccount = (playerId: string) => ask<Ack>((s, ack) => s.emit('account:offer', { playerId }, ack));
 export const kick = (playerId: string, block = false) => ask<Ack>((s, ack) => s.emit('room:kick', { playerId, block }, ack));
 export const unblock = (playerId: string) => ask<Ack>((s, ack) => s.emit('room:unblock', { playerId }, ack));
 export const muteChat = (playerId: string, on: boolean) => ask<Ack>((s, ack) => s.emit('room:mute', { playerId, on }, ack));

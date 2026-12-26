@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionIcon, Badge, Tabs, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconCrown, IconHeadphones, IconInfoCircle, IconMessage, IconMessageOff, IconMicrophone, IconMicrophoneOff, IconPencil, IconSend2, IconShieldFilled, IconUsers, IconVideo, IconX } from '@tabler/icons-react';
+import { IconCrown, IconHeadphones, IconInfoCircle, IconMessage, IconMessageOff, IconMicrophone, IconMicrophoneOff, IconPencil, IconSend2, IconShieldFilled, IconUserPlus, IconUsers, IconVideo, IconX } from '@tabler/icons-react';
 import type { ChatMessage, RoomView } from '../../../shared/protocol.ts';
 import { LIMITS } from '../../../shared/protocol.ts';
 import { canModerate, chatRefusal, isCoHost } from '../../../shared/roles.ts';
 import { useCallFact, useCameras, useVoice } from '../call/store.ts';
-import { renameSelf, sendChat, useNet } from '../net.ts';
+import { offerAccount, renameSelf, sendChat, useNet } from '../net.ts';
 import { toast } from '../ui.ts';
 import { AccountMenu } from './account/AccountMenu.tsx';
 import { CallSection } from './call/people.tsx';
@@ -80,11 +80,30 @@ function Players({ room }: { room: RoomView }) {
           )}
           {hasCalls && <VoiceIcon id={p.id} />}
           {showScores && <span className="score">{gameScores[p.id] ?? 0}</span>}
+          {room.guests && (room.guests.includes(p.id) ? <OfferAccount id={p.id} name={p.name} /> : <span className="person-menu-gap" />)}
           {/* Rows without a menu keep its space, so the scores line up. */}
           {room.manage && (canModerate(room, room.you, p.id) ? <PersonMenu room={room} person={p} /> : <span className="person-menu-gap" />)}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** For the owner of this server: ask a guest to make an account. */
+function OfferAccount({ id, name }: { id: string; name: string }) {
+  const [busy, setBusy] = useState(false);
+  const offer = async () => {
+    setBusy(true);
+    const r = await offerAccount(id);
+    setBusy(false);
+    toast(r.ok ? `Asked ${name} to create an account` : r.error, r.ok ? 'info' : 'error');
+  };
+  return (
+    <Tooltip label="Invite to create an account" withArrow>
+      <ActionIcon variant="subtle" color="gray" size={32} loading={busy} onClick={() => void offer()} aria-label={`Invite ${name} to create an account`}>
+        <IconUserPlus size={18} />
+      </ActionIcon>
+    </Tooltip>
   );
 }
 

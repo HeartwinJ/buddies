@@ -4,11 +4,22 @@ import { errorText, type ApiResult } from '../../account.ts';
 import { toast } from '../../ui.ts';
 import { NewPassword, USERNAME_RULE, UsernameInput, newPasswordErrors, usernameError, type FormErrors } from './fields.tsx';
 
-const ERRORS = { signups_closed: 'Sign-up has just been closed. Ask whoever runs this server for an invite.' };
+const GONE = 'This invite doesn’t work any more. Ask for a new one.';
+const ERRORS = { signups_closed: 'Sign-up has just been closed. Ask whoever runs this server for an invite.', not_found: GONE, used: GONE, expired: GONE };
 
-/** Pick a username and password: for an invite, or while sign-up is open. `onError` returns true if it dealt with it. */
-export function NewAccountForm({ create, onDone, onError }: { create: (username: string, password: string) => Promise<ApiResult>; onDone: () => void; onError?: (r: { error: string }) => boolean }) {
-  const [username, setUsername] = useState('');
+interface Props {
+  create: (username: string, password: string) => Promise<ApiResult>;
+  onDone: () => void;
+  /** Returns true if it dealt with the error. */
+  onError?: (r: { error: string }) => boolean;
+  /** To start with. */
+  name?: string;
+  autoFocus?: boolean;
+}
+
+/** Pick a username and password: for an invite, or while sign-up is open. */
+export function NewAccountForm({ create, onDone, onError, name = '', autoFocus = true }: Props) {
+  const [username, setUsername] = useState(name);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
@@ -32,7 +43,7 @@ export function NewAccountForm({ create, onDone, onError }: { create: (username:
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      <UsernameInput autoFocus data-autofocus placeholder="e.g. sam" value={username} onChange={(e) => setUsername(e.currentTarget.value)} error={errors.username} description={errors.username ? undefined : USERNAME_RULE} />
+      <UsernameInput autoFocus={autoFocus} data-autofocus={autoFocus || undefined} placeholder="e.g. sam" value={username} onChange={(e) => setUsername(e.currentTarget.value)} error={errors.username} description={errors.username ? undefined : USERNAME_RULE} />
       <NewPassword {...{ password, setPassword, again, setAgain, errors }} />
       <Button size="md" type="submit" fullWidth loading={busy}>
         Create account

@@ -5,12 +5,14 @@ import { notifications } from '@mantine/notifications';
 
 vi.mock('../../net.ts', async () => (await import('../../test/fakeNet.ts')).fakeNetModule);
 
-import { fakeNetModule, resetFakeNet } from '../../test/fakeNet.ts';
+import { fakeNet, fakeNetModule, resetFakeNet, socketHandlers } from '../../test/fakeNet.ts';
 import { fail, fakeApi } from '../../test/fakeApi.ts';
 import { renderWithTheme } from '../../test/render.tsx';
 import '../../account.ts';
 import { ConfirmHost } from '../Confirm.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
+import { AccountOffer } from './AccountOffer.tsx';
+import { usernameFrom } from './fields.tsx';
 
 const handlers = Object.fromEntries((fakeNetModule.socket.on.mock.calls as unknown as [string, () => void][]).map(([ev, h]) => [ev, h]));
 let user: { username: string; owner: boolean } | null;
@@ -269,5 +271,44 @@ describe('AccountDialog', () => {
     await u.click(d.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button('Sign in')).toBeInTheDocument();
+  });
+});
+
+describe('AccountOffer', () => {
+  const offered = (token: string) => act(async () => socketHandlers.filter(([ev]) => ev === 'account:offered').at(-1)![1]({ by: 'Harper', token }));
+
+  it('asks when invited, suggests the nickname, and creates the account', async () => {
+    fakeNet.getName.mockReturnValue('Sam Lee');
+    api.routes['POST /invites/accept'] = fail(410, 'expired');
+    const { u } = await setup(<AccountOffer />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await offered('ONE');
+    const d = within(await screen.findByRole('dialog', { name: 'Create an account?' }));
+    expect(d.getByText('Harper')).toBeInTheDocument();
+    expect(d.getByLabelText('Username')).toHaveValue('Sam-Lee');
+    // Keys meant for the game do nothing.
+    await u.keyboard('x{Escape}');
+    expect(d.getByLabelText('Username')).toHaveValue('Sam-Lee');
+    await u.type(d.getByLabelText('Password'), 'sams-password');
+    await u.type(d.getByLabelText('Password again'), 'sams-password');
+    await u.click(d.getByRole('button', { name: 'Create account' }));
+    expect(await d.findByRole('alert')).toHaveTextContent('This invite doesn’t work any more.');
+    api.routes['POST /invites/accept'] = () => ((user = sam), { user });
+    await u.click(d.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.last('POST /invites/accept')!.body).toEqual({ token: 'ONE', username: 'Sam-Lee', password: 'sams-password' });
+  });
+
+  it('can wait, and can be asked again', async () => {
+    const { u } = await setup(<AccountOffer />);
+    await offered('ONE');
+    await u.click(await screen.findByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await offered('ONE');
+    expect(await dialog()).toBeInTheDocument();
+  });
+
+  it('suggests only names that are allowed', () => {
+    expect([' Zoë  B ', '🎲', 'Al', 'x'.repeat(40)].map(usernameFrom)).toEqual(['Zoe-B', '', '', 'x'.repeat(32)]);
   });
 });

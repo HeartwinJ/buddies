@@ -159,6 +159,17 @@ export function registerSockets(io: IO, rooms: RoomManager, accounts: Accounts |
 
     on('room:resign', (_, ack) => withRoom('member', (room, id) => room.resign(id))(ack));
     on('account:attach', (p, ack) => ack(accounts?.attach(socket, p?.ticket) ? { ok: true } : { ok: false, error: 'Could not sign in' }));
+    on('account:offer', (p, ack) =>
+      withRoom('member', (room, id) => {
+        const owner = accounts?.accountOf(socket);
+        if (!owner?.owner) return NOT_ALLOWED;
+        const target = room.players.get(p?.playerId);
+        if (!target?.connected) return 'They aren’t here right now';
+        if (room.accountIdOf(target.id)) return 'They already have an account';
+        io.to(room.personal(target.id)).emit('account:offered', { by: room.players.get(id)!.name, token: accounts!.offer(owner, target.id, target.name) });
+        return null;
+      })(ack),
+    );
     on('game:action', (action, ack) => withRoom('member', (room, id) => room.action(id, action))(ack));
 
     // ---------- voice calls ----------
