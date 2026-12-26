@@ -408,3 +408,18 @@ it('doesn’t render again because someone speaks', async () => {
   expect(looks).toBe(before);
   act(() => leftRoom());
 });
+
+it('the owner of the server can ask guests to create an account, host or not', async () => {
+  const room = makeRoom({ you: 'p2', guests: ['p1'], players: [makePlayer(1), makePlayer(2), makePlayer(3)] });
+  fakeNet.setState({ room });
+  const user = userEvent.setup();
+  renderWithTheme(<Sidebar room={room} onClose={() => {}} />);
+  await user.click(screen.getByRole('tab', { name: /People/ }));
+  expect(screen.getAllByRole('button', { name: /to create an account/ })).toHaveLength(1);
+  await user.click(screen.getByRole('button', { name: 'Invite Alice to create an account' }));
+  expect(fakeNet.offerAccount).toHaveBeenCalledWith('p1');
+  expect(await screen.findByText('Asked Alice to create an account')).toBeInTheDocument();
+  fakeNet.offerAccount.mockResolvedValueOnce({ ok: false, error: 'They aren’t here right now' });
+  await user.click(screen.getByRole('button', { name: 'Invite Alice to create an account' }));
+  expect(await screen.findByText('They aren’t here right now')).toBeInTheDocument();
+});

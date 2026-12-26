@@ -115,6 +115,34 @@ test.describe('with accounts', () => {
     await o.ctx.close();
   });
 
+  test('the owner asks a guest in the room to create an account, and they keep their seat', async ({ browser }, info) => {
+    const o = await owner(browser, info);
+    const code = await createRoom(o.page, 'Harper');
+    const guest = await joinRoom(browser, code, unique('Pat'), isPhone(info), ACCOUNTS_URL);
+    const check = watchErrors(guest.page);
+    await openPanel(o.page, info);
+    await o.page.getByRole('tab', { name: /People/ }).click();
+    const button = o.page.getByRole('button', { name: /^Invite Pat.* to create an account$/ });
+    await button.click();
+    const dialog = guest.page.getByRole('dialog', { name: 'Create an account?' });
+    await expect(dialog.getByLabel('Username')).toHaveValue(/^Pat-/);
+    await expectNoHorizontalScroll(guest.page);
+    await dialog.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await dialog.getByLabel('Password again').fill(PASSWORD);
+    await dialog.getByRole('button', { name: 'Create account' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toHaveCount(0);
+    await expect(guest.page).toHaveURL(new RegExp(`/r/${code}$`));
+    await openPanel(guest.page, info);
+    await guest.page.getByRole('tab', { name: /People/ }).click();
+    await expect(guest.page.getByText('Signed in as')).toBeVisible();
+    // They aren't told who has an account.
+    await expect(guest.page.getByRole('button', { name: /to create an account/ })).toHaveCount(0);
+    check();
+    await guest.ctx.close();
+    await o.ctx.close();
+  });
+
   test('an invite link makes an account, once', async ({ page, browser }, info) => {
     const check = watchErrors(page);
     const o = await owner(browser, info);

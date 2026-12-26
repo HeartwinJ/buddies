@@ -6,6 +6,7 @@ import { GAME_BY_ID, defaultOptions } from '../../shared/games/registry.ts';
 import type { ActionReturn, GameEvent, GameModule, GameResult, PlayerId } from '../../shared/games/types.ts';
 import { isError, validOptionValue } from '../../shared/games/types.ts';
 import { canManage, canModerate, chatRefusal, isCoHost, type ChatMode } from '../../shared/roles.ts';
+import { OWNER_ID } from './accounts/users.ts';
 import { PREPARE, type PrepareResult } from './hooks.ts';
 
 type IO = Server<ClientToServer, ServerToClient>;
@@ -342,6 +343,12 @@ export class Room {
     if (canManage(this, id)) this.settingsChanged();
   }
 
+  /** For the owner of this server: who here has no account. Nobody else may be told. */
+  private guestsFor(id: PlayerId): PlayerId[] | undefined {
+    if (this.accounts.get(id) !== OWNER_ID) return undefined;
+    return [...this.players.values()].filter((p) => p.connected && !this.accounts.has(p.id)).map((p) => p.id);
+  }
+
   /** Whether `account` is blocked here. Whoever runs the room can't lock themselves out by signing in, unless an admin blocked them. */
   private accountBlocked(id: PlayerId, account: string | undefined): boolean {
     return !!account && [...this.blocked.values()].some((b) => b.account === account && (b.admin || !canManage(this, id)));
@@ -362,8 +369,13 @@ export class Room {
   /** A member signed in or out while in the room. They keep their place, unless that account is blocked here. */
   setAccount(id: PlayerId, account: string | undefined) {
     if (!this.players.has(id)) return;
+    const wasOwner = this.accounts.get(id) === OWNER_ID;
     this.noteAccount(id, account);
     if (this.accountBlocked(id, account)) this.signedInBlocked(id, account!);
+    // Only the owner's view depends on who has an account.
+    for (const p of this.players.values()) {
+      if (p.connected && (this.accounts.get(p.id) === OWNER_ID || (wasOwner && p.id === id))) this.io.to(this.personal(p.id)).emit('room:state', this.viewFor(p.id));
+    }
   }
 
   /**
@@ -989,6 +1001,7 @@ export class Room {
   }
 
   viewFor(id: PlayerId): RoomView {
+    const guests = this.guestsFor(id);
     const g = this.game;
     return {
       code: this.code,
@@ -1012,6 +1025,7 @@ export class Room {
       chatMode: this.chatMode,
       chatMuted: this.muted.has(id),
       ...(canManage(this, id) && { manage: this.manageView(id) }),
+      ...(guests && { guests }),
       now: Date.now(),
     };
   }

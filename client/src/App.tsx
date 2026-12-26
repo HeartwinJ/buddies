@@ -6,6 +6,7 @@ import { usePath } from './ui.ts';
 import { useNet } from './net.ts';
 import { AdminPage } from './pages/admin/AdminPage.tsx';
 import { LinkPage } from './pages/LinkPages.tsx';
+import { AccountOffer } from './components/account/AccountOffer.tsx';
 import { ConfirmHost } from './components/Confirm.tsx';
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
       {pageFor(path)}
       <ConnectionBanner />
       <ConfirmHost />
+      <AccountOffer />
     </>
   );
 }

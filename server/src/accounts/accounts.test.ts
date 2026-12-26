@@ -381,6 +381,55 @@ describe('open sign-up', () => {
   });
 });
 
+describe('inviting someone in a room', () => {
+  it('only the owner sees who is a guest, and the guest they ask joins without leaving', async () => {
+    const o = await owner();
+    const guest = new Browser();
+    const [host, own, pat] = [await new Browser().open(), await o.open(), await guest.open()];
+    // The owner of the server isn't the room's host.
+    await roomWith(host, own, pat);
+    await until(() => own.view?.guests?.length === 2);
+    expect(own.view!.guests).toEqual([host.id, pat.id]);
+    expect(host.view).not.toHaveProperty('guests');
+
+    const offers: { by: string; token: string }[] = [];
+    pat.s.on('account:offered', (p) => offers.push(p));
+    expect(await host.ack('account:offer', { playerId: pat.id })).toMatchObject({ ok: false });
+    expect(await own.ack('account:offer', { playerId: 'nobody' })).toMatchObject({ ok: false });
+    expect(await own.ack('account:offer')).toMatchObject({ ok: false });
+    // Asking twice doesn't make two invites.
+    for (let i = 0; i < 2; i++) expect(await own.ack('account:offer', { playerId: pat.id })).toEqual({ ok: true });
+    await until(() => offers.length === 2);
+    expect(offers[0]).toEqual({ by: 'P1', token: offers[1].token });
+    expect((await o.get('/admin/invites')).body).toMatchObject([{ note: 'P2', expiresAt: clock + DAY, usedAt: null }]);
+    expect(JSON.stringify([host.seen, logged])).not.toContain(offers[0].token);
+
+    expect((await guest.post('/invites/accept', { token: offers[0].token, username: 'pat', password: 'pats-password' })).status).toBe(200);
+    expect(await pat.follow()).toEqual({ ok: true });
+    await until(() => own.view?.guests?.length === 1);
+    expect(pat.view!.players).toHaveLength(3);
+    expect(pat.view).not.toHaveProperty('guests');
+    expect(await own.ack('account:offer', { playerId: pat.id })).toMatchObject({ ok: false, error: 'They already have an account' });
+  });
+
+  it('a revoked invite is replaced, and signing out takes the list away', async () => {
+    const o = await owner();
+    const [own, pat] = [await o.open(), await new Browser().open()];
+    await roomWith(own, pat);
+    const offers: { token: string }[] = [];
+    pat.s.on('account:offered', (p) => offers.push(p));
+    await own.ack('account:offer', { playerId: pat.id });
+    const [{ id }] = (await o.get('/admin/invites')).body as AdminInvite[];
+    await o.call('DELETE', `/admin/invites/${id}`);
+    await own.ack('account:offer', { playerId: pat.id });
+    await until(() => offers.length === 2);
+    expect(offers[1].token).not.toBe(offers[0].token);
+    await o.post('/logout');
+    await until(() => own.view && !own.view.guests);
+    expect(await own.ack('account:offer', { playerId: pat.id })).toMatchObject({ ok: false });
+  });
+});
+
 describe('requests from other sites', () => {
   it('can’t change anything', async () => {
     const o = await owner();

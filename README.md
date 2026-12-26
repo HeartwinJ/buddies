@@ -39,12 +39,13 @@ Whoever creates a room is its host, and can make others co-hosts from the ⋯ me
 
 ## Accounts
 
-Guests can do everything: create rooms, join and play. An account only adds a sign-in that is the same on all your devices, and lets a block follow the person. Being signed in doesn't show to other players, except that only people with an account can talk and use cameras in [calls](#calls).
+Guests can do everything: create rooms, join and play. An account only adds a sign-in that is the same on all your devices, and lets a block follow the person. Being signed in doesn't show to other players (only the server's owner can see who has an account), except that only people with an account can talk and use cameras in [calls](#calls).
 
 Accounts are off until you set `ADMIN_PASSWORD`. Then:
 
 - **The owner** signs in as `ADMIN_USERNAME` with `ADMIN_PASSWORD` and gets an admin page at `/admin`. The password is only changed there, in the server's settings; a restart applies it and signs the owner out everywhere.
 - **Everyone else** needs an invite: a link that makes one account and expires after 7 days (or 1–30, your choice). The owner can also open sign-up on the admin page, so that anyone who can reach the site can make an account without an invite, until it's closed again. It's closed by default, and closing it keeps the accounts that were made. There's no email.
+- **From a room:** the owner also sees a button next to each guest in the People tab. It asks that person to create an account right there, without leaving the room or the game. The invite works for one day, and is listed with the others on the admin page.
 - **Forgotten passwords:** the owner makes a reset link, which works once within 24 hours.
 - Invite and reset links have their secret after a `#`. Browsers don't send that part, so it stays out of proxy logs.
 - **The admin page** (`/admin`, for the owner only) has these sections:

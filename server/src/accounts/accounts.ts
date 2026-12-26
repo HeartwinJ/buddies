@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Server, Socket } from 'socket.io';
-import type { SessionUser } from '../../../shared/accounts.ts';
+import { INVITE_DAYS, type SessionUser } from '../../../shared/accounts.ts';
 import { pruneActivity, record, type ActivityInput } from './activity.ts';
 import type { AccountsConfig } from './config.ts';
 import { fromOurPages } from './origin.ts';
 import { dummyHash, verifyPassword } from './passwords.ts';
 import { SESSION_COOKIE, newSession, openSession, readCookie, sealSession, type Session } from './session.ts';
 import { trouble } from './trouble.ts';
-import { cleanUsername, seedOwner, touchUser, userById, userByName, type User } from './users.ts';
+import { cleanNote, cleanUsername, createInvite, inviteState, seedOwner, touchUser, userById, userByName, type User } from './users.ts';
 
 /** Which session a socket is signed in with. Only this module reads or writes it; others ask `accountOf`. */
 interface AccountData {
@@ -40,6 +40,8 @@ export class Accounts {
   /** Single-use codes that sign a live socket in (see `ticket`). */
   private tickets = new Map<string, { session: Session; expiresAt: number }>();
   private touchAgainAt = 0;
+  /** Tokens of the invites offered to people in rooms, by player id (see `offer`). */
+  private offers = new Map<string, string>();
 
   constructor(
     readonly db: DatabaseSync,
@@ -123,6 +125,21 @@ export class Accounts {
   endSession(session: Session) {
     this.db.prepare('INSERT OR IGNORE INTO ended_sessions (sid, expiresAt) VALUES (?, ?)').run(session.sid, session.expiresAt);
     this.recheck();
+  }
+
+  // ---------- invites offered in a room ----------
+
+  /** An invite for someone in a room, good for a day. Asking again gives the same one while it can still be used. */
+  offer(owner: User, playerId: string, nickname: string): string {
+    const now = this.now();
+    for (const [id, token] of this.offers) if (inviteState(this.db, token, now) !== 'valid') this.offers.delete(id);
+    const open = this.offers.get(playerId);
+    if (open) return open;
+    const note = cleanNote(nickname);
+    const { token } = createInvite(this.db, note, INVITE_DAYS.min * 24 * 60 * 60_000, now);
+    this.offers.set(playerId, token);
+    this.log({ kind: 'invite.created', actorId: owner.id, detail: note });
+    return token;
   }
 
   // ---------- live sockets ----------
