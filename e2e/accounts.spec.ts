@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { ACCOUNTS_URL, OWNER, createRoom, expectNoHorizontalScroll, joinRoom, openPanel, watchErrors } from './helpers';
+import { ACCOUNTS_URL, OWNER, createRoom, expectNoHorizontalScroll, isPhone, joinRoom, openPanel, watchErrors } from './helpers';
 
 // The server with accounts keeps its database between runs, so every test makes its own people.
 const unique = (name: string) => `${name}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -75,6 +75,44 @@ test.describe('with accounts', () => {
     expect(await page.evaluate(() => document.cookie)).toBe('');
     await page.reload();
     await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('the owner opens sign-up, someone joins without an invite, and it closes again', async ({ page, browser }, info) => {
+    // The switch is the whole server's, so only one project may flip it at a time.
+    test.skip(isPhone(info), 'covered on desktop');
+    const check = watchErrors(page);
+    const o = await owner(browser, info);
+    await o.page.goto('/admin');
+    const toggle = o.page.getByRole('switch', { name: 'Open sign-up' });
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).not.toBeChecked();
+    await page.goto('/');
+    try {
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+
+      // This page was loaded before.
+      const username = unique('joe');
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.getByRole('button', { name: 'Create an account' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Create account' });
+      await dialog.getByLabel('Username').fill(username);
+      await dialog.getByLabel('Password', { exact: true }).fill(PASSWORD);
+      await dialog.getByLabel('Password again').fill(PASSWORD);
+      await dialog.getByRole('button', { name: 'Create account' }).click();
+      await expect(accountButton(page, username)).toBeVisible();
+      check();
+
+      await expect(toggle).toBeEnabled();
+      await toggle.click();
+      await expect(toggle).not.toBeChecked();
+      const late = await newPage(browser, info);
+      expect(await api(late.page, 'POST', '/signup', { username: unique('late'), password: PASSWORD })).toMatchObject({ status: 403, body: { error: 'signups_closed' } });
+      await late.ctx.close();
+    } finally {
+      await api(o.page, 'PATCH', '/admin/settings', { signUps: false });
+    }
+    await o.ctx.close();
   });
 
   test('an invite link makes an account, once', async ({ page, browser }, info) => {
@@ -231,7 +269,7 @@ test.describe('with accounts', () => {
 test('without accounts there is no sign-in, and guests play the same', async ({ page, browser, baseURL }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Create a room' })).toBeVisible();
-  expect((await api(page, 'GET', '/session')).body).toEqual({ accounts: false, user: null });
+  expect((await api(page, 'GET', '/session')).body).toEqual({ accounts: false, signUps: false, user: null });
   await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
   expect((await api(page, 'POST', '/login', OWNER)).status).toBe(404);
   expect((await api(page, 'GET', '/admin/users')).status).toBe(404);

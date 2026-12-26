@@ -77,6 +77,11 @@ const MIGRATIONS = [
     finished INTEGER NOT NULL,
     PRIMARY KEY (slot, gameId)
   ) WITHOUT ROWID;`,
+  // 3: what the owner can change on the admin page
+  `CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  ) WITHOUT ROWID;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

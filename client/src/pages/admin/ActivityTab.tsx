@@ -34,6 +34,12 @@ export function describe(e: ActivityEvent): string {
       return e.target ? `Wrong password for ${e.target}` : 'Failed sign-in with an unknown username';
     case 'login.locked':
       return 'Too many failed sign-ins: blocked for 10 minutes';
+    case 'user.joined':
+      return `${actor} signed up`;
+    case 'signups.opened':
+      return `${actor} opened sign-up to everyone`;
+    case 'signups.closed':
+      return `${actor} closed sign-up`;
     case 'user.renamed':
       return `${actor} renamed ${e.detail} to ${target}`;
     case 'user.disabled':
@@ -72,7 +78,7 @@ export function describe(e: ActivityEvent): string {
 
 function iconOf({ kind }: ActivityEvent) {
   if (kind === 'login.failed' || kind === 'login.locked') return <IconAlertTriangle size={16} />;
-  const icons = { login: <IconLogin2 size={16} />, user: <IconUser size={16} />, invite: <IconLink size={16} />, reset: <IconKey size={16} />, room: <IconDoor size={16} /> };
+  const icons = { login: <IconLogin2 size={16} />, user: <IconUser size={16} />, signups: <IconUser size={16} />, invite: <IconLink size={16} />, reset: <IconKey size={16} />, room: <IconDoor size={16} /> };
   return icons[kind.split('.')[0] as keyof typeof icons];
 }
 

@@ -1,5 +1,5 @@
 import express, { type Request, type Response } from 'express';
-import { INVITE_DAYS, isValidPassword, type AccountInfo, type AdminUser, type SessionInfo } from '../../../shared/accounts.ts';
+import { INVITE_DAYS, isValidPassword, type AccountInfo, type AdminSettings, type AdminUser, type SessionInfo } from '../../../shared/accounts.ts';
 import type { Accounts } from './accounts.ts';
 import { publicUser } from './accounts.ts';
 import { isActivityKind, listActivity } from './activity.ts';
@@ -24,6 +24,9 @@ import {
   revokeInvite,
   setDisabled,
   setPassword,
+  setSignUps,
+  signUp,
+  signUpsOpen,
   userById,
   userByName,
   type User,
@@ -41,6 +44,7 @@ const ipOf = (req: Request) => req.ip ?? 'unknown';
  *
  *   GET  /session                       who am I (works for guests)
  *   POST /login {username, password}    POST /logout
+ *   POST /signup {username, password}    only while the owner has sign-up open
  *   POST /account/ticket                a one-time code to sign the page's live socket in with
  *   GET  /account                       POST /account/password {current, next}    POST /account/sign-out-others
  *   POST /invites/check {token}         POST /invites/accept {token, username, password}
@@ -53,18 +57,18 @@ const ipOf = (req: Request) => req.ip ?? 'unknown';
  */
 export function accountRoutes(accounts: Accounts | null, sections?: express.Router): express.Router {
   const api = express.Router();
-  api.use(['/session', '/login', '/logout', '/account', '/invites', '/resets', '/admin'], (req, res, next) => {
+  api.use(['/session', '/login', '/logout', '/signup', '/account', '/invites', '/resets', '/admin'], (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (!accounts && req.baseUrl !== '/api/session') return refuse(res, 404, 'accounts_off');
     if (req.method !== 'GET' && req.method !== 'HEAD' && !fromOurPages(req.headers)) return refuse(res, 403, 'cross_site');
     next();
   });
   if (!accounts) {
-    api.get('/session', (_req, res) => void res.json({ accounts: false, user: null } satisfies SessionInfo));
+    api.get('/session', (_req, res) => void res.json({ accounts: false, signUps: false, user: null } satisfies SessionInfo));
     return api;
   }
   const { db, now } = accounts;
-  api.use(['/login', '/account', '/invites', '/resets', '/admin'], express.json({ limit: '10kb' }));
+  api.use(['/login', '/signup', '/account', '/invites', '/resets', '/admin'], express.json({ limit: '10kb' }));
 
   const signIns = new RateLimiter(10);
   /** Successful ones too, by account: each is logged, and holds up others with its hashing. */
@@ -75,7 +79,9 @@ export function accountRoutes(accounts: Accounts | null, sections?: express.Rout
   const links = new RateLimiter(20);
   /** Passwords sent along with a good link. Friends joining from one house share an address. */
   const linkUses = new RateLimiter(20);
-  setInterval(() => [signIns, goodSignIns, passwordChanges, signOutOthers, links, linkUses].forEach((l) => l.prune(now())), 10 * 60_000).unref();
+  /** Accounts made without an invite. */
+  const signUps = new RateLimiter(10, 60 * 60_000);
+  setInterval(() => [signIns, goodSignIns, passwordChanges, signOutOthers, links, linkUses, signUps].forEach((l) => l.prune(now())), 10 * 60_000).unref();
 
   const tooMany = (res: Response, wait: number) => {
     res.set('Retry-After', String(wait)).status(429).json({ error: 'rate_limited', retryAfter: wait });
@@ -106,7 +112,7 @@ export function accountRoutes(accounts: Accounts | null, sections?: express.Rout
 
   api.get('/session', (req, res) => {
     const me = accounts.fromCookies(req.headers.cookie);
-    res.json({ accounts: true, user: me && publicUser(me.user) } satisfies SessionInfo);
+    res.json({ accounts: true, signUps: signUpsOpen(db), user: me && publicUser(me.user) } satisfies SessionInfo);
   });
 
   api.post('/login', async (req, res) => {
@@ -228,6 +234,37 @@ export function accountRoutes(accounts: Accounts | null, sections?: express.Rout
     return !!wait;
   };
 
+  /** Counted, so that neither invites nor signing up can be used to look up who has an account here. */
+  const nameTaken = (req: Request, res: Response) => {
+    links.hit(limitKey(ipOf(req)), now());
+    refuse(res, 409, 'taken');
+  };
+
+  api.post('/signup', async (req, res) => {
+    if (!signUpsOpen(db)) return refuse(res, 403, 'signups_closed');
+    if (linksBlocked(req, res)) return;
+    const username = cleanUsername(req.body?.username);
+    if (!username) return refuse(res, 400, 'bad_username');
+    const password: unknown = req.body?.password;
+    if (!isValidPassword(password)) return refuse(res, 400, 'bad_password');
+    if (userByName(db, username)) return nameTaken(req, res);
+    const key = limitKey(ipOf(req));
+    const wait = signUps.hit(key, now());
+    if (wait) return tooMany(res, wait);
+    const hash = await hashPassword(password).catch((err) => {
+      // Too busy: no account was made.
+      signUps.refund(key);
+      throw err;
+    });
+    // Checked again after hashing: sign-up may have been closed, or the name taken, meanwhile.
+    const user = signUp(db, username, hash, now());
+    if (user === 'taken') return nameTaken(req, res);
+    if (user === 'signups_closed') return refuse(res, 403, user);
+    accounts.log({ kind: 'user.joined', actorId: user.id, ip: ipOf(req) });
+    signIn(req, res, user);
+    res.json({ user: publicUser(user) });
+  });
+
   api.post('/invites/check', (req, res) => {
     if (linksBlocked(req, res)) return;
     const state = inviteState(db, tokenOf(req), now());
@@ -244,16 +281,11 @@ export function accountRoutes(accounts: Accounts | null, sections?: express.Rout
     if (!username) return refuse(res, 400, 'bad_username');
     const password: unknown = req.body?.password;
     if (!isValidPassword(password)) return refuse(res, 400, 'bad_password');
-    const taken = () => {
-      // Counted, so an invite can't be used to look up who has an account here.
-      links.hit(limitKey(ipOf(req)), now());
-      refuse(res, 409, 'taken');
-    };
-    if (userByName(db, username)) return taken();
+    if (userByName(db, username)) return nameTaken(req, res);
     if (usesBlocked(req, res)) return;
     // Checked again after hashing: another request may have used the link, or taken the name, meanwhile.
     const user = redeemInvite(db, token, username, await hashPassword(password), now());
-    if (user === 'taken') return taken();
+    if (user === 'taken') return nameTaken(req, res);
     if (typeof user === 'string') return badLink(req, res, user);
     accounts.log({ kind: 'invite.used', actorId: user.id, ip: ipOf(req) });
     signIn(req, res, user);
@@ -297,6 +329,7 @@ export function accountRoutes(accounts: Accounts | null, sections?: express.Rout
  *   GET  /users          PATCH /users/:id {username?, disabled?}      DELETE /users/:id
  *   POST /users/:id/sign-out                                          POST /users/:id/reset → a link
  *   GET  /invites        POST /invites {note?, days?} → a link        DELETE /invites/:id
+ *   GET  /settings       PATCH /settings {signUps}
  *   GET  /activity?kinds=a,b&before=id → {events, more}
  */
 function adminRoutes(accounts: Accounts, sections?: express.Router): express.Router {
@@ -390,6 +423,18 @@ function adminRoutes(accounts: Accounts, sections?: express.Router): express.Rou
     if (note === undefined) return refuse(res, 404, 'not_found');
     log(req, res, { kind: 'invite.revoked', detail: note });
     res.json({ ok: true });
+  });
+
+  admin.get('/settings', (_req, res) => void res.json({ signUps: signUpsOpen(db) } satisfies AdminSettings));
+
+  admin.patch('/settings', (req, res) => {
+    const open: unknown = req.body?.signUps;
+    if (typeof open !== 'boolean') return refuse(res, 400, 'bad_request');
+    if (open !== signUpsOpen(db)) {
+      setSignUps(db, open);
+      log(req, res, { kind: open ? 'signups.opened' : 'signups.closed' });
+    }
+    res.json({ signUps: open } satisfies AdminSettings);
   });
 
   admin.get('/activity', (req, res) => {
